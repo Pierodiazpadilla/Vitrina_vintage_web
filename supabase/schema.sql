@@ -47,6 +47,7 @@ create index if not exists products_category_idx on public.products (category);
 create or replace function public.set_updated_at()
 returns trigger
 language plpgsql
+set search_path = public
 as $$
 begin
   new.updated_at = now();
@@ -59,10 +60,17 @@ create trigger products_set_updated_at
   before update on public.products
   for each row execute function public.set_updated_at();
 
--- ─────────────────────────── admins ───────────────────────────
-create table if not exists public.admins (
-  user_id uuid primary key references auth.users (id) on delete cascade
+-- ─────────────────────────── admin_users ───────────────────────────
+-- Única fuente de verdad de quién es admin. Sin políticas de escritura: nadie se auto-registra desde la web.
+-- Ver supabase/migrations/20261128120000_admin_users.sql
+create table if not exists public.admin_users (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  email text,
+  created_at timestamptz not null default now()
 );
+
+revoke all on public.admin_users from anon, authenticated;
+grant select on public.admin_users to authenticated;
 
 create or replace function public.is_admin()
 returns boolean
@@ -71,12 +79,15 @@ stable
 security definer
 set search_path = public
 as $$
-  select exists (select 1 from public.admins where user_id = auth.uid());
+  select exists (select 1 from public.admin_users where user_id = auth.uid());
 $$;
+
+revoke execute on function public.is_admin() from public, anon;
+grant execute on function public.is_admin() to authenticated;
 
 -- ─────────────────────────── RLS ───────────────────────────
 alter table public.products enable row level security;
-alter table public.admins enable row level security;
+alter table public.admin_users enable row level security;
 
 drop policy if exists "products_public_read" on public.products;
 create policy "products_public_read" on public.products
@@ -109,10 +120,10 @@ create policy "products_admin_delete" on public.products
   for delete to authenticated
   using (public.is_admin());
 
-drop policy if exists "admins_self_read" on public.admins;
-create policy "admins_self_read" on public.admins
+drop policy if exists "admin_users_self_read" on public.admin_users;
+create policy "admin_users_self_read" on public.admin_users
   for select to authenticated
-  using (user_id = auth.uid());
+  using (user_id = (select auth.uid()));
 
 -- ─────────────────────────── Storage ───────────────────────────
 insert into storage.buckets (id, name, public)
@@ -139,5 +150,5 @@ create policy "catalog_admin_delete" on storage.objects
 -- 1. Authentication → Providers → Email: desactivar "Allow new users to sign up".
 -- 2. Authentication → Users → "Add user": crear el usuario del dueño (email + contraseña).
 -- 3. Copiar su UUID y ejecutar:
---      insert into public.admins (user_id) values ('<uuid-del-usuario>');
+--      insert into public.admin_users (user_id, email) values ('<uuid-del-usuario>', '<correo>');
 -- 4. Verificar: node scripts/verify-rls.mjs  → debe imprimir "RLS OK".

@@ -27,11 +27,11 @@ Las pruebas (`.env.test`) y el build de producción (`.env.production`) lo apaga
 
 ## Configurar Supabase (una sola vez)
 
-1. **SQL editor** → pegar y ejecutar `supabase/schema.sql` (es idempotente). Crea `products`, `admins`,
+1. **SQL editor** → pegar y ejecutar `supabase/schema.sql` (es idempotente). Crea `products`, `admin_users`,
    `is_admin()`, la RLS y el bucket público `catalog`.
 2. **Authentication → Providers → Email**: desactivar *Allow new users to sign up*.
 3. **Authentication → Users → Add user**: crear el usuario del dueño (correo + contraseña).
-4. En el SQL editor: `insert into public.admins (user_id) values ('<uuid-del-usuario>');`
+4. En el SQL editor: `insert into public.admin_users (user_id, email) values ('<uuid-del-usuario>', '<correo>');`
 5. `node scripts/verify-rls.mjs` → debe imprimir `RLS OK` (la anon key no puede escribir ni ver borradores).
 
 ## Importar el catálogo

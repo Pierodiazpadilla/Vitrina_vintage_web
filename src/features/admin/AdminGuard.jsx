@@ -1,9 +1,10 @@
 import { Navigate, useLocation } from 'react-router-dom'
 import { useAdminSession } from './auth.js'
 import LoadingFace from '../catalog/LoadingFace.jsx'
+import DeniedRedirect from './DeniedRedirect.jsx'
 
 export default function AdminGuard({ children }) {
-  const { status, user, signOut } = useAdminSession()
+  const { status } = useAdminSession()
   const location = useLocation()
 
   if (status === 'loading') return <LoadingFace label="Revisando tu sesión" />
@@ -19,15 +20,6 @@ export default function AdminGuard({ children }) {
     const next = encodeURIComponent(location.pathname + location.search)
     return <Navigate to={`/admin/login?next=${next}`} replace />
   }
-  if (status === 'not-admin') {
-    return (
-      <div className="mx-auto max-w-md px-4 py-16 text-center">
-        <p className="font-display text-4xl" aria-hidden="true">^ ^</p>
-        <h1 className="mt-4 font-title text-2xl font-bold">Esta cuenta no tiene acceso</h1>
-        <p className="mt-2 text-muted">{user?.email} no está registrada como administradora de la tienda.</p>
-        <button type="button" onClick={signOut} className="vv-btn vv-btn-ghost mt-6">Entrar con otra cuenta</button>
-      </div>
-    )
-  }
+  if (status !== 'admin') return <DeniedRedirect />
   return children
 }

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Navigate, useSearchParams } from 'react-router-dom'
 import { useAdminSession } from './auth.js'
 import { BRAND } from '../../shared/brand.js'
+import DeniedRedirect from './DeniedRedirect.jsx'
 
 const safeNext = (next) => (next && next.startsWith('/admin') && !next.startsWith('/admin/login') ? next : '/admin/revision')
 
@@ -14,6 +15,7 @@ export default function LoginPage() {
   const [busy, setBusy] = useState(false)
 
   if (status === 'admin') return <Navigate to={safeNext(params.get('next'))} replace />
+  if (status === 'not-admin') return <DeniedRedirect />
 
   async function onSubmit(e) {
     e.preventDefault()
@@ -36,7 +38,6 @@ export default function LoginPage() {
           <input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} className="vv-input" />
         </label>
         {error && <p role="alert" className="text-sm font-bold">{error}</p>}
-        {status === 'not-admin' && <p role="alert" className="text-sm font-bold">Esta cuenta no tiene acceso.</p>}
         <button type="submit" disabled={busy} className="vv-btn vv-btn-primary w-full">{busy ? 'Entrando…' : 'Entrar'}</button>
       </form>
     </main>

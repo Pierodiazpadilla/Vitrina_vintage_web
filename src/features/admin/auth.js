@@ -1,5 +1,6 @@
-// Sesión del admin con Supabase Auth. "admin" = existe su fila en `admins` (la RLS es la protección real).
-import { createContext, createElement, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+// Sesión del admin con Supabase Auth. "admin" = `public.is_admin()` (fila en `admin_users`), la misma
+// regla que usan las políticas RLS; la RLS sigue siendo la protección real.
+import { createContext, createElement, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase.js'
 
 const ERRORS = {
@@ -9,14 +10,24 @@ const ERRORS = {
 
 export function useAdminSessionState(client = supabase) {
   const [state, setState] = useState({ status: client ? 'loading' : 'unconfigured', user: null })
+  // Tras rechazar una cuenta cerramos su sesión; el SIGNED_OUT que llega después no debe borrar el "not-admin".
+  const denied = useRef(false)
 
   const check = useCallback(async (session) => {
     if (!session?.user) {
-      setState({ status: 'anon', user: null })
+      setState(denied.current ? { status: 'not-admin', user: null } : { status: 'anon', user: null })
       return
     }
-    const { data, error } = await client.from('admins').select('user_id').eq('user_id', session.user.id).maybeSingle()
-    setState({ status: !error && data ? 'admin' : 'not-admin', user: session.user })
+    const { data, error } = await client.rpc('is_admin')
+    if (!error && data === true) {
+      denied.current = false
+      setState({ status: 'admin', user: session.user })
+      return
+    }
+    // Usuario normal (futuro cliente): no conserva una sesión dentro del panel.
+    denied.current = true
+    setState({ status: 'not-admin', user: session.user })
+    await client.auth.signOut()
   }, [client])
 
   useEffect(() => {
@@ -33,6 +44,7 @@ export function useAdminSessionState(client = supabase) {
   }, [client, check])
 
   const signIn = useCallback(async (email, password) => {
+    denied.current = false
     const { error } = await client.auth.signInWithPassword({ email: email.trim(), password })
     if (error) return ERRORS[error.message] ?? error.message
     return null

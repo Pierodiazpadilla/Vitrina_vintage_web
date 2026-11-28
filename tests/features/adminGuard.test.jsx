@@ -9,9 +9,19 @@ describe('AdminGuard y login', () => {
     expect(screen.getByRole('button', { name: 'Entrar' })).toBeInTheDocument()
   })
 
-  it('una cuenta que no está en admins ve "Esta cuenta no tiene acceso"', () => {
-    renderAdmin('/admin/revision', { session: adminSession('not-admin') })
-    expect(screen.getByText('Esta cuenta no tiene acceso')).toBeInTheDocument()
+  it('un usuario normal (no está en admin_users) pierde la sesión y vuelve al inicio', async () => {
+    const session = adminSession('not-admin')
+    renderAdmin('/admin/revision', { session })
+    await waitFor(() => expect(screen.getByTestId('location').textContent).toBe('/'))
+    expect(session.signOut).toHaveBeenCalled()
+    expect(screen.queryByRole('navigation', { name: 'Panel' })).not.toBeInTheDocument()
+  })
+
+  it('un usuario normal que inicia sesión en /admin/login también vuelve al inicio', async () => {
+    const session = adminSession('not-admin')
+    renderAdmin('/admin/login?next=%2Fadmin%2Fnuevo', { session })
+    await waitFor(() => expect(screen.getByTestId('location').textContent).toBe('/'))
+    expect(session.signOut).toHaveBeenCalled()
   })
 
   it('el admin entra al panel', async () => {
