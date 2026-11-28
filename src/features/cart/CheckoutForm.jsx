@@ -3,11 +3,13 @@ import { Link } from 'react-router-dom'
 import {
   COUNTRIES,
   LOCATIONS,
-  LOCATION_LABELS,
   deliveryOptionsFor,
   paymentMethodsFor,
   deliveryById,
 } from '../../shared/checkoutRules.js'
+import { translator } from '../../shared/i18n/index.js'
+import { countryLabel, deliveryLabel, deliveryNote, locationLabel, paymentLabel, paymentNote } from '../../shared/labels.js'
+import { useLocale } from '../../lib/locale.jsx'
 
 export const NAME_MAX = 60
 export const CITY_MAX = 60
@@ -37,18 +39,18 @@ export function updateCheckout(state, patch) {
   return next
 }
 
-/** Lo que falta para poder enviar (vacío = listo). */
-export function missingFields(state) {
+/** Lo que falta para poder enviar (vacío = listo). `t` traduce (por defecto español). */
+export function missingFields(state, t = translator('es')) {
   const missing = []
-  if (!state.deliveryId) missing.push('modalidad de entrega')
-  if (state.deliveryId === 'punto-lima' && !state.pickupPoint) missing.push('punto de encuentro')
-  if (state.location === 'extranjero' && !state.country) missing.push('país')
-  if (!state.paymentId) missing.push('método de pago')
-  if (!state.name.trim()) missing.push('nombre')
+  if (!state.deliveryId) missing.push(t('missing.delivery'))
+  if (state.deliveryId === 'punto-lima' && !state.pickupPoint) missing.push(t('missing.pickup'))
+  if (state.location === 'extranjero' && !state.country) missing.push(t('missing.country'))
+  if (!state.paymentId) missing.push(t('missing.payment'))
+  if (!state.name.trim()) missing.push(t('missing.name'))
   if (state.deliveryId !== 'punto-lima' && !state.city.trim()) {
-    missing.push(state.location === 'lima' ? 'distrito' : 'ciudad')
+    missing.push(t(state.location === 'lima' ? 'missing.district' : 'missing.city'))
   }
-  if (!state.acceptedPolicies) missing.push('aceptar las políticas')
+  if (!state.acceptedPolicies) missing.push(t('missing.policies'))
   return missing
 }
 
@@ -78,16 +80,17 @@ function Step({ title, children }) {
 
 export default function CheckoutForm({ value, onChange, hasPreorder }) {
   const id = useId()
+  const { t } = useLocale()
   const set = (patch) => onChange(updateCheckout(value, patch))
   const deliveries = deliveryOptionsFor(value.location)
   const payments = paymentMethodsFor(value.location, value.deliveryId)
   const delivery = deliveryById(value.deliveryId)
-  const cityLabel = value.location === 'lima' ? 'Distrito' : 'Ciudad'
+  const cityLabel = value.location === 'lima' ? t('checkout.district') : t('checkout.city')
 
   return (
     <div className="space-y-6">
-      <Step title="¿Dónde recibes?">
-        <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Ubicación">
+      <Step title={t('checkout.where')}>
+        <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label={t('checkout.location')}>
           {LOCATIONS.map((loc) => {
             const checked = value.location === loc
             return (
@@ -99,68 +102,68 @@ export default function CheckoutForm({ value, onChange, hasPreorder }) {
                 style={{ border: 'var(--border-hard)' }}
               >
                 <input type="radio" name={`${id}-loc`} checked={checked} onChange={() => set({ location: loc })} className="sr-only" />
-                {LOCATION_LABELS[loc]}
+                {locationLabel(t, loc)}
               </label>
             )
           })}
         </div>
         {value.location === 'extranjero' && (
           <label className="block pt-2">
-            <span className="mb-1 block text-sm font-bold">País</span>
+            <span className="mb-1 block text-sm font-bold">{t('checkout.country')}</span>
             <select value={value.country} onChange={(e) => set({ country: e.target.value })} className="vv-input">
-              <option value="">Elige tu país</option>
-              {COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
+              <option value="">{t('checkout.chooseCountry')}</option>
+              {COUNTRIES.map((c) => <option key={c.code} value={c.code}>{countryLabel(t, c.code)}</option>)}
             </select>
           </label>
         )}
       </Step>
 
-      <Step title="Entrega">
+      <Step title={t('checkout.delivery')}>
         {deliveries.map((d) => (
           <Option
             key={d.id}
             name={`${id}-del`}
             checked={value.deliveryId === d.id}
             onChange={() => set({ deliveryId: d.id })}
-            title={d.id === 'punto-lima' ? 'Entrega gratuita en punto de encuentro' : d.label}
-            detail={d.shippingNote}
+            title={d.id === 'punto-lima' ? t('checkout.freePoint') : deliveryLabel(t, d)}
+            detail={deliveryNote(t, d)}
           />
         ))}
         {delivery?.pickupPoints && (
           <div className="pt-1">
             <label className="block">
-              <span className="mb-1 block text-sm font-bold">Punto de encuentro</span>
+              <span className="mb-1 block text-sm font-bold">{t('checkout.pickup')}</span>
               <select
                 value={value.pickupPoint}
                 onChange={(e) => set({ pickupPoint: e.target.value })}
                 aria-describedby={`${id}-pickup-help`}
                 className="vv-input"
               >
-                <option value="">Elige un punto</option>
+                <option value="">{t('checkout.choosePickup')}</option>
                 {delivery.pickupPoints.map((p) => <option key={p} value={p}>{p}</option>)}
               </select>
             </label>
-            <p id={`${id}-pickup-help`} className="mt-1 text-sm text-muted">Otras estaciones del Metropolitano, previa consulta.</p>
+            <p id={`${id}-pickup-help`} className="mt-1 text-sm text-muted">{t('checkout.pickupHelp')}</p>
           </div>
         )}
       </Step>
 
-      <Step title="Pago">
+      <Step title={t('checkout.payment')}>
         {payments.map((m) => (
           <Option
             key={m.id}
             name={`${id}-pay`}
             checked={value.paymentId === m.id}
             onChange={() => set({ paymentId: m.id })}
-            title={m.label}
-            detail={m.note}
+            title={paymentLabel(t, m)}
+            detail={paymentNote(t, m)}
           />
         ))}
       </Step>
 
-      <Step title="Tus datos">
+      <Step title={t('checkout.yourData')}>
         <label className="block">
-          <span className="mb-1 block text-sm font-bold">Nombre</span>
+          <span className="mb-1 block text-sm font-bold">{t('checkout.name')}</span>
           <input
             type="text"
             autoComplete="name"
@@ -187,9 +190,7 @@ export default function CheckoutForm({ value, onChange, hasPreorder }) {
 
       {hasPreorder && (
         <div className="rounded-brand bg-[var(--color-navy-tint)] p-3 text-sm leading-relaxed" data-testid="preorder-policy">
-          <strong>Tu lista tiene preventas.</strong> Se separan con el pago total. Si excepcionalmente pagas en partes y no completas
-          antes del cierre, pierdes el precio de preventa y los abonos no se devuelven. Si el fabricante la cancela o cambia, eliges
-          reembolso total o cambio.
+          <strong>{t('checkout.preorderStrong')}</strong> {t('checkout.preorderText')}
         </div>
       )}
 
@@ -201,11 +202,11 @@ export default function CheckoutForm({ value, onChange, hasPreorder }) {
           className="mt-0.5 h-6 w-6 shrink-0 accent-[var(--color-primary-dark)]"
         />
         <span>
-          He leído y acepto las{' '}
+          {t('checkout.accept1')}{' '}
           <Link to="/politicas" target="_blank" className="font-bold text-primary-dark underline">
-            Políticas de Compra, Envíos y Preventa
+            {t('checkout.acceptLink')}
           </Link>{' '}
-          de Vitrina Vintage
+          {t('checkout.accept2')}
         </span>
       </label>
     </div>

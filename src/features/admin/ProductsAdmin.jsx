@@ -1,35 +1,23 @@
 // Listado del panel: búsqueda (incluye borradores y ocultos), vendido, stock, destacar, editar y fotos (spec §10.3).
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { searchProducts } from '../../shared/search.js'
 import { STATUSES, useAdminApi } from './adminApi.js'
+import { appendUnique, removedImages } from '../../shared/imageList.js'
+import PhotoEditor from './PhotoEditor.jsx'
 import ProductForm from './ProductForm.jsx'
 import LoadingFace from '../catalog/LoadingFace.jsx'
 import { money } from '../catalog/productActions.js'
 
 const STATUS = { draft: 'Borrador', published: 'Publicado', sold: 'Vendido', hidden: 'Oculto' }
 
-function PhotoEditor({ images, onChange }) {
-  const move = (i, d) => {
-    const next = [...images]
-    const [x] = next.splice(i, 1)
-    next.splice(i + d, 0, x)
-    onChange(next)
-  }
-  if (!images.length) return <p className="text-sm text-muted">Sin fotos.</p>
-  return (
-    <ol className="flex flex-wrap gap-3" aria-label="Fotos (la primera es la portada)">
-      {images.map((img, i) => (
-        <li key={img.path ?? i} className="w-24 space-y-1 text-center">
-          <img src={img.thumb} alt={`Foto ${i + 1}`} className="h-24 w-24 rounded-brand bg-card object-cover" style={{ border: 'var(--border-hard)' }} />
-          <div className="flex justify-center gap-1">
-            <button type="button" disabled={i === 0} onClick={() => move(i, -1)} aria-label={`Mover foto ${i + 1} antes`} className="h-9 w-9 rounded-brand bg-card font-bold disabled:opacity-30" style={{ border: 'var(--border-hard)' }}>←</button>
-            <button type="button" disabled={i === images.length - 1} onClick={() => move(i, 1)} aria-label={`Mover foto ${i + 1} después`} className="h-9 w-9 rounded-brand bg-card font-bold disabled:opacity-30" style={{ border: 'var(--border-hard)' }}>→</button>
-            <button type="button" onClick={() => onChange(images.filter((_, j) => j !== i))} aria-label={`Quitar foto ${i + 1}`} className="h-9 w-9 rounded-brand bg-card font-bold" style={{ border: 'var(--border-hard)' }}>×</button>
-          </div>
-        </li>
-      ))}
-    </ol>
-  )
+/** Sube fotos nuevas durante la edición; quedan en `editing.images` hasta "Guardar cambios". */
+async function uploadExtra(api, code, fileList, onProgress) {
+  const { md5OfFile } = await import('./browserImages.js')
+  const files = [...fileList].filter((f) => f.type.startsWith('image/') || /\.(jpe?g|png|webp|heic)$/i.test(f.name))
+  const items = []
+  for (const file of files) items.push({ file, md5: await md5OfFile(file) })
+  const images = items.length ? await api.uploadImages(code, items, onProgress) : []
+  return { images, md5s: items.map((i) => i.md5) }
 }
 
 function Row({ row, api, onUpdated, onDeleted }) {
@@ -51,6 +39,39 @@ function Row({ row, api, onUpdated, onDeleted }) {
     } finally {
       setBusy(false)
     }
+  }
+
+  const [uploading, setUploading] = useState(null)
+  // Fotos subidas en esta edición: si no terminan guardadas, se borran de Storage.
+  const sessionUploads = useRef([])
+
+  async function addPhotos(fileList) {
+    await run(async () => {
+      const { images, md5s } = await uploadExtra(api, editing.code || row.code, fileList, (i, n) => setUploading(`Subiendo foto ${i + 1} de ${n}…`))
+      sessionUploads.current = [...sessionUploads.current, ...images]
+      setEditing((e) => ({
+        ...e,
+        images: appendUnique(e.images ?? [], images),
+        file_hashes: [...new Set([...(e.file_hashes ?? []), ...md5s])],
+      }))
+    })
+    setUploading(null)
+  }
+
+  /** Cerrar sin guardar: las fotos subidas en esta edición no quedan huérfanas en Storage. */
+  async function closeEditor() {
+    const orphans = removedImages(sessionUploads.current, row.images ?? [])
+    sessionUploads.current = []
+    setEditing(null)
+    if (orphans.length) await run(() => api.removeImageFiles(orphans))
+  }
+
+  async function save() {
+    if (!(await run(() => api.saveProduct(row.id, editing, row)))) return
+    const orphans = removedImages(sessionUploads.current, editing.images ?? [])
+    sessionUploads.current = []
+    setEditing(null)
+    if (orphans.length) await run(() => api.removeImageFiles(orphans))
   }
 
   const stock = Number(row.stock ?? 1)
@@ -115,7 +136,7 @@ function Row({ row, api, onUpdated, onDeleted }) {
         ) : (
           <button type="button" disabled={busy} onClick={() => run(() => api.publish(row.id, row))} className="vv-btn vv-btn-ghost min-h-[40px] text-sm">Publicar</button>
         )}
-        <button type="button" onClick={() => setEditing(editing ? null : { ...row, price: row.price ?? '', year: row.year ?? '' })} className="vv-btn vv-btn-ghost min-h-[40px] text-sm" aria-expanded={!!editing}>
+        <button type="button" disabled={busy} onClick={() => (editing ? closeEditor() : setEditing({ ...row, price: row.price ?? '', year: row.year ?? '' }))} className="vv-btn vv-btn-ghost min-h-[40px] text-sm" aria-expanded={!!editing}>
           {editing ? 'Cerrar' : 'Editar'}
         </button>
         <button
@@ -134,7 +155,15 @@ function Row({ row, api, onUpdated, onDeleted }) {
 
       {editing && (
         <div className="mt-4 space-y-4 pt-4" style={{ borderTop: 'var(--border-hard)' }}>
-          <PhotoEditor images={editing.images ?? []} onChange={(images) => setEditing({ ...editing, images })} />
+          <PhotoEditor
+            items={editing.images ?? []}
+            srcOf={(img) => img.thumb ?? img.full}
+            keyOf={(img) => img.path}
+            onChange={(images) => setEditing((e) => ({ ...e, images }))}
+            onAdd={addPhotos}
+            busy={busy}
+            note={uploading ?? 'La primera foto es la portada. Las fotos quitadas se borran al guardar.'}
+          />
           <label className="block max-w-xs">
             <span className="mb-1 block text-sm font-bold">Estado</span>
             <select
@@ -150,7 +179,7 @@ function Row({ row, api, onUpdated, onDeleted }) {
           <button
             type="button"
             disabled={busy}
-            onClick={async () => { if (await run(() => api.saveProduct(row.id, editing, row))) setEditing(null) }}
+            onClick={save}
             className="vv-btn vv-btn-primary"
           >
             Guardar cambios

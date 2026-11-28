@@ -32,7 +32,12 @@ Las pruebas (`.env.test`) y el build de producción (`.env.production`) lo apaga
 2. **Authentication → Providers → Email**: desactivar *Allow new users to sign up*.
 3. **Authentication → Users → Add user**: crear el usuario del dueño (correo + contraseña).
 4. En el SQL editor: `insert into public.admin_users (user_id, email) values ('<uuid-del-usuario>', '<correo>');`
-5. `node scripts/verify-rls.mjs` → debe imprimir `RLS OK` (la anon key no puede escribir ni ver borradores).
+5. `node scripts/verify-rls.mjs` → debe imprimir `RLS OK` (la anon key no puede escribir productos ni banners,
+   ni ver borradores, banners inactivos o `admin_users`, ni tocar el tipo de cambio).
+
+Los cambios posteriores al esquema están en `supabase/migrations/` (ya incluidos en `schema.sql`).
+Los banners de la portada se manejan en `/admin/banners`; sus imágenes van a `catalog/banners/`.
+El tipo de cambio fijo PEN → USD vive en `store_settings` (una sola fila) y se edita en `/admin/configuracion`.
 
 ## Importar el catálogo
 
@@ -61,6 +66,19 @@ npm run import                                      # todo (≈5 min de OCR)
   prellenado → borrador o publicar. Si la foto o el código ya existen, ofrece agregar las fotos al existente.
 - `/admin/productos` — Búsqueda (incluye borradores y ocultos), marcar vendido / −1 vendido / reponer,
   destacar en el inicio, editar, reordenar o quitar fotos, eliminar.
+- `/admin/banners` — Banners de la portada.
+- `/admin/configuracion` — Tipo de cambio fijo PEN → USD, con ejemplo en vivo antes de guardar.
+
+En crear/editar producto, la sección plegable **Traducción al inglés** llena `title_en`, `extras_en` y
+`condition_en`. Si quedan vacías, la tienda en inglés muestra el texto en español.
+
+## Idioma y moneda
+
+El header tiene dos selectores (`ES | EN` y `S/ | USD`) que se recuerdan en el navegador.
+Los textos de la tienda están en `src/shared/i18n/` (`es.js`, `en.js`; lo que falte en inglés cae al español)
+y las políticas en inglés en `src/features/policies/content.js`. Los precios se guardan y calculan en soles;
+en USD se dividen entre el tipo de cambio al mostrarlos (2 decimales), incluido el mensaje de WhatsApp,
+que además lleva el total en soles como referencia. El panel `/admin` sigue en español y en soles.
 
 ## Desplegar
 

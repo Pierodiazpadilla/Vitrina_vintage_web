@@ -76,6 +76,14 @@ body {
     }
   }
 
+  /* Fotos del catálogo: sin arrastrar, seleccionar ni "guardar imagen" con pulsación larga (iOS) */
+  .vv-protect {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-user-drag: none;
+  }
+
   /* Botones */
   .vv-btn {
     @apply vv-press inline-flex min-h-[44px] items-center justify-center gap-2 px-4 font-body text-[15px] font-bold leading-tight;

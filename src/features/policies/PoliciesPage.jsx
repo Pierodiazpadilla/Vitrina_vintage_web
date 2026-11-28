@@ -1,25 +1,28 @@
 import { useEffect, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { waLink } from '../../shared/whatsapp.js'
-import { BRAND, GENERAL_WA_MESSAGE } from '../../shared/brand.js'
-import { POLICY_TABS } from './content.js'
+import { generalMessage, waLink } from '../../shared/whatsapp.js'
+import { BRAND } from '../../shared/brand.js'
+import { policyTabs } from './content.js'
+import { useLocale } from '../../lib/locale.jsx'
 import { IconWhatsApp } from '../layout/icons.jsx'
 
 export default function PoliciesPage() {
   const { hash } = useLocation()
   const navigate = useNavigate()
   const tabRefs = useRef([])
+  const { t, lang } = useLocale()
+  const POLICY_TABS = policyTabs(lang)
   const fromHash = POLICY_TABS.findIndex((t) => `#${t.id}` === hash)
   const active = fromHash >= 0 ? fromHash : 0
   const tab = POLICY_TABS[active]
 
   useEffect(() => {
     const prev = document.title
-    document.title = `Guía de compra y envíos — ${BRAND.name}`
+    document.title = `${t('policies.docTitle')} — ${BRAND.name}`
     return () => {
       document.title = prev
     }
-  }, [])
+  }, [t])
 
   useEffect(() => {
     tabRefs.current[active]?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
@@ -41,15 +44,15 @@ export default function PoliciesPage() {
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-8">
-      <h1 className="font-display text-[26px] leading-tight sm:text-[36px]">GUÍA DE COMPRA Y ENVÍOS</h1>
+      <h1 className="font-display text-[26px] leading-tight sm:text-[36px]">{t('policies.title')}</h1>
       <hr className="vv-divider my-4 w-24" />
       <p className="max-w-prose text-[17px] text-muted">
-        Cómo entregamos, cómo pagas y qué pasa si algo sale mal. Si tienes una duda que no está aquí, escríbenos.
+        {t('policies.intro')}
       </p>
 
       <div
         role="tablist"
-        aria-label="Temas de la guía"
+        aria-label={t('policies.tabs')}
         className="vv-scroll-x -mx-4 mt-6 flex gap-2 overflow-x-auto px-4 pb-3 sm:mx-0 sm:flex-wrap sm:px-0"
         onKeyDown={onKeyDown}
       >
@@ -106,8 +109,8 @@ export default function PoliciesPage() {
         </div>
       </section>
 
-      <a href={waLink(GENERAL_WA_MESSAGE)} target="_blank" rel="noopener noreferrer" className="vv-btn vv-btn-primary mt-8">
-        <IconWhatsApp /> Preguntar por WhatsApp
+      <a href={waLink(generalMessage(lang))} target="_blank" rel="noopener noreferrer" className="vv-btn vv-btn-primary mt-8">
+        <IconWhatsApp /> {t('policies.ask')}
       </a>
     </div>
   )

@@ -1,12 +1,13 @@
 import { useId } from 'react'
 import { unitPrice } from '../../shared/pricing.js'
-import { money } from '../catalog/productActions.js'
+import { useLocale } from '../../lib/locale.jsx'
 
 export default function VariantPicker({ product, value, onChange }) {
   const name = useId()
+  const { t, money } = useLocale()
   return (
     <fieldset>
-      <legend className="mb-2 font-title text-base font-bold">Elige la versión</legend>
+      <legend className="mb-2 font-title text-base font-bold">{t('variant.legend')}</legend>
       <div className="flex flex-wrap gap-2">
         {product.variants.map((v) => {
           const checked = value === v.label

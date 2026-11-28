@@ -32,3 +32,10 @@ describe('browserImages', () => {
     expect(fitWithin(1000, 2000, 480)).toEqual({ w: 240, h: 480 })
   })
 })
+
+describe('browserImages — banners', () => {
+  it('fullMax permite una versión grande más ancha (banners 1600)', async () => {
+    const out = await toWebpVariants(new Blob(['x']), fakeEnv(3200, 1200), { fullMax: 1600 })
+    expect([out.w, out.h]).toEqual([1600, 600])
+  })
+})

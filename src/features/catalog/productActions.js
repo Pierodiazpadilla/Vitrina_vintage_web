@@ -1,25 +1,22 @@
 // Qué botón principal lleva cada producto, según su estado. Una sola fuente para tarjeta, hero y detalle.
 import { isPriceOnRequest, listPrice, unitPrice } from '../../shared/pricing.js'
 import { buildProductMessage, waLink } from '../../shared/whatsapp.js'
+import { formatPen } from '../../shared/currency.js'
+import { translator } from '../../shared/i18n/index.js'
 
-export function primaryAction(product, variant = null) {
+/** @param {{ lang?, currency?, rate? }} [locale]  idioma y moneda del botón y del mensaje */
+export function primaryAction(product, variant = null, locale = {}) {
   let kind = 'pedir'
-  let label = 'Pedir por WhatsApp'
-  let short = 'Pedir'
-  if (product.status === 'sold') {
-    kind = 'avisar'
-    label = 'Avísame si llega otro'
-    short = 'Avísame'
-  } else if (isPriceOnRequest(product)) {
-    kind = 'consultar'
-    label = 'Consultar por WhatsApp'
-    short = 'Consultar'
-  } else if (product.is_preorder) {
-    kind = 'reservar'
-    label = 'Reservar por WhatsApp'
-    short = 'Reservar'
+  if (product.status === 'sold') kind = 'avisar'
+  else if (isPriceOnRequest(product)) kind = 'consultar'
+  else if (product.is_preorder) kind = 'reservar'
+  const t = translator(locale.lang)
+  return {
+    kind,
+    label: t(`action.${kind}.label`),
+    short: t(`action.${kind}.short`),
+    href: waLink(buildProductMessage(product, { variant, kind, ...locale })),
   }
-  return { kind, label, short, href: waLink(buildProductMessage(product, { variant, kind })) }
 }
 
 /** Se puede sumar a la lista: no vendido, con precio. */
@@ -44,4 +41,5 @@ export function displayPrice(product, variant = null) {
   return { final, list, from: false }
 }
 
-export const money = (n) => `S/ ${Number(n).toFixed(2)}`
+/** Soles (panel de admin). La tienda usa useLocale().money, que respeta la moneda elegida. */
+export const money = formatPen

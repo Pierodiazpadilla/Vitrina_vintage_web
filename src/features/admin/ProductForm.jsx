@@ -1,5 +1,5 @@
 // Formulario de producto compartido por revisión, alta y edición.
-import { useId } from 'react'
+import { useId, useState } from 'react'
 import { CATEGORIES } from '../../shared/catalogRules.js'
 import { TAG_LABELS } from '../catalog/Badges.jsx'
 
@@ -23,6 +23,42 @@ function Field({ label, children, wide = false, hint }) {
       {children}
       {hint && <span className="mt-1 block text-xs text-muted">{hint}</span>}
     </label>
+  )
+}
+
+const EN_FIELDS = ['title_en', 'extras_en', 'condition_en']
+
+/** Traducción al inglés: plegada por defecto para no estorbar el flujo rápido; abierta si ya hay algo escrito. */
+function EnglishFields({ value, set }) {
+  const [open, setOpen] = useState(() => EN_FIELDS.some((k) => String(value[k] ?? '').trim()))
+  const field = (key, label, props = {}) => (
+    <Field label={label} wide={props.wide} hint={props.hint}>
+      {props.multiline ? (
+        <textarea value={value[key] ?? ''} onChange={(e) => set({ [key]: e.target.value })} rows={2} className="vv-input py-2" />
+      ) : (
+        <input type="text" value={value[key] ?? ''} onChange={(e) => set({ [key]: e.target.value })} placeholder={props.placeholder} className="vv-input" />
+      )}
+    </Field>
+  )
+  return (
+    <details
+      open={open}
+      onToggle={(e) => setOpen(e.currentTarget.open)}
+      className="rounded-brand bg-card"
+      style={{ border: 'var(--border-hard)' }}
+      data-testid="english-fields"
+    >
+      <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-2 px-3 text-sm font-bold">
+        Traducción al inglés (opcional)
+        <span aria-hidden="true" className="font-mono text-lg">{open ? '−' : '+'}</span>
+      </summary>
+      <div className="grid gap-3 px-3 pb-3 sm:grid-cols-2">
+        <p className="text-xs text-muted sm:col-span-2">Si lo dejas vacío, la tienda en inglés muestra el texto en español.</p>
+        {field('title_en', 'Título (EN)', { wide: true, placeholder: value.title ? `p. ej. ${value.title}` : undefined })}
+        {field('condition_en', 'Estado (EN)', { wide: true, placeholder: 'Sealed, Complete sticker set…' })}
+        {field('extras_en', 'Incluye (EN)', { wide: true, multiline: true })}
+      </div>
+    </details>
   )
 }
 
@@ -132,6 +168,8 @@ export default function ProductForm({ value, onChange, errors = [] }) {
         </label>
         {value.is_preorder && <Field label="Llega (fecha estimada)">{input('preorder_eta', { type: 'text', placeholder: 'Diciembre 2026' })}</Field>}
       </div>
+
+      <EnglishFields value={value} set={set} />
 
       {errors.length > 0 && (
         <div role="alert" className="rounded-brand bg-[var(--color-accent-tint)] p-3 text-sm" style={{ border: 'var(--border-hard)' }}>

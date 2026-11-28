@@ -69,4 +69,61 @@ describe('supabase/schema.sql', () => {
     expect(flat).toContain('create table if not exists public.products')
     expect((flat.match(/create policy/g) || []).length).toBe((flat.match(/drop policy if exists/g) || []).length)
   })
+
+  it('admin_users es la fuente de is_admin() y no acepta escrituras desde el cliente', () => {
+    expect(flat).toContain('create table if not exists public.admin_users')
+    expect(flat).toContain('alter table public.admin_users enable row level security')
+    expect(flat).toContain('select exists (select 1 from public.admin_users where user_id = auth.uid())')
+    expect(flat).toContain('revoke all on public.admin_users from anon, authenticated')
+    expect(flat).not.toMatch(/on public\.admin_users for (insert|update|delete)/)
+    expect(flat).not.toContain('public.admins ')
+  })
+
+  it('banners: lectura pública solo de activos y escritura exclusiva de is_admin()', () => {
+    expect(flat).toContain('create table if not exists public.banners')
+    for (const col of ['title text', 'subtitle text', 'image_url text not null', 'link_url text', 'is_active boolean not null default true', 'sort_order integer not null default 0']) {
+      expect(flat).toContain(col)
+    }
+    expect(flat).toContain('alter table public.banners enable row level security')
+    expect(flat).toMatch(/on public\.banners for select to anon, authenticated using \(is_active = true\)/)
+    for (const op of ['insert', 'update', 'delete']) {
+      expect(flat).toMatch(new RegExp(`on public\\.banners for ${op} to authenticated .*?is_admin\\(\\)`))
+    }
+  })
+
+  it('set_updated_at tiene search_path fijo', () => {
+    expect(flat).toMatch(/function public\.set_updated_at\(\) returns trigger language plpgsql set search_path = public/)
+  })
+
+  it('store_settings: fila única, lectura pública y solo is_admin() actualiza', () => {
+    expect(flat).toContain('create table if not exists public.store_settings')
+    expect(flat).toContain('id int primary key default 1 check (id = 1)')
+    expect(flat).toContain('usd_exchange_rate numeric(10,4) not null default 3.75 check (usd_exchange_rate > 0)')
+    expect(flat).toMatch(/insert into public\.store_settings \(id, usd_exchange_rate\) values \(1, 3\.75\) on conflict \(id\) do nothing/)
+    expect(flat).toContain('alter table public.store_settings enable row level security')
+    expect(flat).toContain('revoke insert, delete, truncate on public.store_settings from anon, authenticated')
+    expect(flat).toMatch(/on public\.store_settings for select to anon, authenticated using \(true\)/)
+    expect(flat).toMatch(/on public\.store_settings for update to authenticated using \(public\.is_admin\(\)\) with check \(public\.is_admin\(\)\)/)
+    expect(flat).not.toMatch(/on public\.store_settings for (insert|delete)/)
+  })
+
+  it('products tiene las traducciones opcionales al inglés', () => {
+    for (const col of ['title_en', 'extras_en', 'condition_en']) {
+      expect(flat).toContain(`alter table public.products add column if not exists ${col} text`)
+    }
+  })
+
+  it('la migración de la Fase 3 coincide con schema.sql', () => {
+    const migration = readFileSync(resolve(process.cwd(), 'supabase/migrations/20261128150000_store_settings_i18n.sql'), 'utf8')
+      .replace(/--[^\n]*/g, '').replace(/\s+/g, ' ').toLowerCase()
+    for (const piece of [
+      'create table if not exists public.store_settings',
+      'revoke insert, delete, truncate on public.store_settings from anon, authenticated',
+      'create policy "store_settings_admin_update" on public.store_settings for update to authenticated using (public.is_admin()) with check (public.is_admin())',
+      'alter table public.products add column if not exists title_en text',
+    ]) {
+      expect(migration).toContain(piece)
+      expect(flat).toContain(piece)
+    }
+  })
 })

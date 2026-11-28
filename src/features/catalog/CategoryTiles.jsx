@@ -5,6 +5,8 @@ import { NAV_ITEMS } from '../../shared/navigation.js'
 import { filterProducts, sortProducts } from '../../shared/search.js'
 import ProductImage from './ProductImage.jsx'
 import { navHref } from '../layout/Navbar.jsx'
+import { useLocale } from '../../lib/locale.jsx'
+import { navLabel } from '../../shared/labels.js'
 
 const imageKey = (img) => img.full || img.thumb || img.path
 
@@ -47,11 +49,12 @@ export function categoryTiles(products) {
 }
 
 export default function CategoryTiles({ products }) {
+  const { t } = useLocale()
   const tiles = categoryTiles(products)
   if (!tiles.length) return null
   return (
     <section aria-labelledby="explora" className="mx-auto max-w-6xl px-4 py-8">
-      <h2 id="explora" className="vv-section-title">EXPLORA LA VITRINA</h2>
+      <h2 id="explora" className="vv-section-title">{t('tiles.title')}</h2>
       <hr className="vv-divider mb-5 mt-3" />
       <ul className="vv-scroll-x -mx-4 flex gap-3 overflow-x-auto px-4 pb-3 sm:mx-0 sm:grid sm:grid-cols-4 sm:overflow-visible sm:px-0 lg:grid-cols-6">
         {tiles.map(({ item, count, cover }) => (
@@ -65,8 +68,8 @@ export default function CategoryTiles({ products }) {
                 <ProductImage image={cover} alt="" className="aspect-square w-full rounded-[3px] bg-card object-cover" />
               </div>
               <div className="px-2 py-2">
-                <p className="font-title text-[15px] font-bold leading-tight">{item.label}</p>
-                <p className="font-mono text-xs text-muted">{count} {count === 1 ? 'producto' : 'productos'}</p>
+                <p className="font-title text-[15px] font-bold leading-tight">{navLabel(t, item)}</p>
+                <p className="font-mono text-xs text-muted">{t('count.products', { n: count })}</p>
               </div>
             </Link>
           </li>

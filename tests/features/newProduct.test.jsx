@@ -79,4 +79,33 @@ describe('Nuevo producto', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Publicar' }))
     await waitFor(() => expect(api.createProduct).toHaveBeenCalledWith(expect.objectContaining({ is_preorder: true, price: '' }), 'published'))
   })
+
+  it('★ portada y orden: se suben en el orden elegido; el OCR leyó la primera', async () => {
+    const api = fakeApi()
+    await pick(api, [photo('a.jpg'), photo('b.jpg')])
+    expect(browserOcr.read).toHaveBeenCalledWith(expect.objectContaining({ name: 'a.jpg' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Usar foto 2 como portada' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar borrador' }))
+    await waitFor(() => expect(api.uploadImages).toHaveBeenCalled())
+    expect(api.uploadImages.mock.calls[0][1].map((i) => i.file.name)).toEqual(['b.jpg', 'a.jpg'])
+    await waitFor(() => expect(api.createProduct).toHaveBeenCalledWith(expect.objectContaining({ file_hashes: ['bbbbbbbbbbbbbbbb', '3f9a1c2b00000000'] }), 'draft'))
+    expect(URL.revokeObjectURL).not.toHaveBeenCalled() // reordenar no rompe las vistas previas
+  })
+
+  it('agregar más fotos no vuelve a leer el OCR ni borra lo escrito; quitar actualiza los md5', async () => {
+    const api = fakeApi()
+    const title = await pick(api, [photo('a.jpg')])
+    await userEvent.clear(title)
+    await userEvent.type(title, 'Mi título')
+    browserOcr.read.mockClear()
+    fireEvent.change(screen.getByTestId('add-photos'), { target: { files: [photo('b.jpg'), photo('a.jpg')] } })
+    expect(await screen.findByAltText('Foto 2')).toBeInTheDocument()
+    expect(screen.queryByAltText('Foto 3')).toBeNull() // a.jpg repetida se ignora
+    expect(browserOcr.read).not.toHaveBeenCalled()
+    expect(screen.getByRole('textbox', { name: 'Título' })).toHaveValue('Mi título')
+    await userEvent.click(screen.getByRole('button', { name: 'Quitar foto 1' }))
+    expect(URL.revokeObjectURL).toHaveBeenCalledTimes(1)
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar borrador' }))
+    await waitFor(() => expect(api.createProduct).toHaveBeenCalledWith(expect.objectContaining({ file_hashes: ['bbbbbbbbbbbbbbbb'] }), 'draft'))
+  })
 })

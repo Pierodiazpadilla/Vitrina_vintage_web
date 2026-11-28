@@ -159,3 +159,107 @@ describe('toPatch y folderOf', () => {
     expect(folderOf({ source_files: [] })).toBe('Cargados a mano')
   })
 })
+
+describe('adminApi — fotos y banners', () => {
+  const img = (p) => ({ path: `products/DB1/${p}`, full: `/${p}-full.webp`, thumb: `/${p}-thumb.webp` })
+
+  it('saveProduct borra de Storage solo las fotos quitadas, después de guardar', async () => {
+    const saved = { id: 'id1', images: [img('b')] }
+    const { client, storageCalls } = fakeClient({ data: saved, error: null })
+    await createAdminApi(client).saveProduct('id1', { images: [img('b')] }, { images: [img('a'), img('b')] })
+    expect(storageCalls).toEqual([['remove', 'catalog', ['products/DB1/a-full.webp', 'products/DB1/a-thumb.webp']]])
+  })
+
+  it('saveProduct sin cambios de fotos no toca Storage; si falla el update tampoco', async () => {
+    const ok = fakeClient({ data: { id: 'id1' }, error: null })
+    await createAdminApi(ok.client).saveProduct('id1', { title: 'x' }, { images: [img('a')] })
+    expect(ok.storageCalls).toEqual([])
+    const bad = fakeClient({ data: null, error: { message: 'boom' } })
+    await expect(createAdminApi(bad.client).saveProduct('id1', { images: [] }, { images: [img('a')] })).rejects.toThrow('boom')
+    expect(bad.storageCalls).toEqual([])
+  })
+
+  it('deleteProduct borra full + thumb de cada foto', async () => {
+    const { client, storageCalls } = fakeClient({ data: null, error: null })
+    await createAdminApi(client).deleteProduct({ id: 'id1', images: [img('a')] })
+    expect(storageCalls[0]).toEqual(['remove', 'catalog', ['products/DB1/a-full.webp', 'products/DB1/a-thumb.webp']])
+  })
+
+  it('toBannerPatch limpia textos y valida el enlace', async () => {
+    const { toBannerPatch } = await import('../../src/features/admin/adminApi.js')
+    expect(toBannerPatch({ title: '  Preventa ', subtitle: '', link_url: '/?cat=anime', is_active: 1, sort_order: '2', extra: 'x' }))
+      .toEqual({ title: 'Preventa', subtitle: null, link_url: '/?cat=anime', is_active: true, sort_order: 2 })
+    expect(() => toBannerPatch({ link_url: 'javascript:alert(1)' })).toThrow()
+  })
+
+  const bannerDeps = { toWebpVariants: vi.fn(async () => ({ full: 'blob', thumb: 'blob', w: 1600, h: 600 })), randomId: () => 'r1' }
+
+  it('createBanner sube a catalog/banners/ y crea la fila con la URL pública', async () => {
+    const { client, calls, storageCalls, op } = fakeClient((q) => ({ data: { id: 'b1', ...op(q, 'insert')?.[1] }, error: null }))
+    const row = await createAdminApi(client, bannerDeps).createBanner({ title: 'Mundial', link_url: '/p/x', is_active: true, sort_order: 3 }, new Blob(['x']))
+    expect(bannerDeps.toWebpVariants).toHaveBeenCalledWith(expect.anything(), {}, { fullMax: 1600 })
+    expect(storageCalls[0]).toEqual(['upload', 'catalog', 'banners/r1.webp', { contentType: 'image/webp', upsert: false }])
+    expect(calls[0].table).toBe('banners')
+    expect(row).toMatchObject({ title: 'Mundial', link_url: '/p/x', sort_order: 3, image_url: 'https://cdn.test/banners/r1.webp' })
+  })
+
+  it('createBanner con enlace inválido no sube nada', async () => {
+    const { client, storageCalls } = fakeClient()
+    await expect(createAdminApi(client, bannerDeps).createBanner({ link_url: 'javascript:x' }, new Blob(['x']))).rejects.toThrow()
+    await expect(createAdminApi(client, bannerDeps).createBanner({ title: 'x' }, null)).rejects.toThrow('Elige una imagen')
+    expect(storageCalls).toEqual([])
+  })
+
+  it('createBanner: si falla la fila, borra la imagen subida', async () => {
+    const { client, storageCalls } = fakeClient({ data: null, error: { message: 'rls' } })
+    await expect(createAdminApi(client, bannerDeps).createBanner({ title: 'x' }, new Blob(['x']))).rejects.toThrow('rls')
+    expect(storageCalls.map((c) => c[0])).toEqual(['upload', 'remove'])
+    expect(storageCalls[1][2]).toEqual(['banners/r1.webp'])
+  })
+
+  it('deleteBanner borra la fila y solo imágenes de banners/', async () => {
+    const { client, calls, storageCalls, op } = fakeClient({ data: null, error: null })
+    const api = createAdminApi(client)
+    await api.deleteBanner({ id: 'b1', image_url: 'https://x.supabase.co/storage/v1/object/public/catalog/banners/r1.webp' })
+    expect(op(calls[0], 'delete')).toBeTruthy()
+    expect(storageCalls).toEqual([['remove', 'catalog', ['banners/r1.webp']]])
+    await api.deleteBanner({ id: 'b2', image_url: 'https://x.supabase.co/storage/v1/object/public/catalog/products/A/a-full.webp' })
+    expect(storageCalls).toHaveLength(1)
+  })
+
+  it('reorderBanners actualiza solo las filas indicadas', async () => {
+    const { client, calls, op } = fakeClient({ data: null, error: null })
+    await createAdminApi(client).reorderBanners([{ id: 'a', sort_order: 1 }, { id: 'b', sort_order: 0 }])
+    expect(calls.map((q) => [op(q, 'update')[1], op(q, 'eq')[2]])).toEqual([[{ sort_order: 1 }, 'a'], [{ sort_order: 0 }, 'b']])
+  })
+})
+
+describe('adminApi — traducciones y tipo de cambio', () => {
+  it('toPatch acepta las traducciones al inglés y vacías quedan en null', () => {
+    const patch = toPatch({ title: 'Álbum', title_en: '  World Cup album ', extras_en: '   ', condition_en: '' })
+    expect(patch).toMatchObject({ title_en: 'World Cup album', extras_en: null, condition_en: null })
+  })
+
+  it('updateExchangeRate valida y actualiza solo la fila 1 de store_settings', async () => {
+    const { client, calls, op } = fakeClient({ data: { id: 1, usd_exchange_rate: 3.8 }, error: null })
+    const row = await createAdminApi(client).updateExchangeRate('3,80')
+    expect(row.usd_exchange_rate).toBe(3.8)
+    expect(calls[0].table).toBe('store_settings')
+    expect(op(calls[0], 'update')).toEqual(['update', { usd_exchange_rate: 3.8 }])
+    expect(op(calls[0], 'eq')).toEqual(['eq', 'id', 1])
+  })
+
+  it('updateExchangeRate con un valor inválido no llama al cliente', async () => {
+    const { client, calls } = fakeClient()
+    await expect(createAdminApi(client).updateExchangeRate('0')).rejects.toThrow(/mayor que 0/)
+    await expect(createAdminApi(client).updateExchangeRate('abc')).rejects.toThrow(/números/)
+    expect(calls).toHaveLength(0)
+  })
+
+  it('getSettings lee la fila 1', async () => {
+    const { client, calls, op } = fakeClient({ data: { id: 1, usd_exchange_rate: '3.7500' }, error: null })
+    expect(await createAdminApi(client).getSettings()).toEqual({ id: 1, usd_exchange_rate: '3.7500' })
+    expect(calls[0].table).toBe('store_settings')
+    expect(op(calls[0], 'eq')).toEqual(['eq', 'id', 1])
+  })
+})

@@ -3,17 +3,23 @@ import { stockBadge } from '../../shared/pricing.js'
 import { useCart } from '../cart/cartStore.js'
 import Badges, { OverlayBadges, Sticker } from './Badges.jsx'
 import Price from './Price.jsx'
-import ProductImage from './ProductImage.jsx'
+import ProductImage, { ProtectLayer } from './ProductImage.jsx'
 import { canAddToList, hasVariants, primaryAction } from './productActions.js'
 import { IconWhatsApp } from '../layout/icons.jsx'
+import { useLocale } from '../../lib/locale.jsx'
+
+/** Texto del aviso de stock en el idioma activo. */
+export const stockText = (t, badge, product) =>
+  (badge.tone === 'warm' ? t('stock.last') : t('stock.left', { n: Number(product.stock) }))
 
 function ListButton({ product }) {
   const { add, lines, openPanel } = useCart()
+  const { t } = useLocale()
   if (!canAddToList(product)) return null
   if (hasVariants(product)) {
     return (
       <Link to={`/p/${product.code.toLowerCase()}`} className="vv-btn vv-btn-ghost w-full text-sm">
-        Elegir versión
+        {t('card.chooseVersion')}
       </Link>
     )
   }
@@ -21,20 +27,22 @@ function ListButton({ product }) {
   if (inList) {
     return (
       <button type="button" onClick={openPanel} className="vv-btn vv-btn-ghost w-full text-sm">
-        ✓ En mi lista
+        {t('card.inList')}
       </button>
     )
   }
   return (
     <button type="button" onClick={() => add(product)} className="vv-btn vv-btn-ghost w-full text-sm">
-      + a mi lista
+      {t('card.add')}
     </button>
   )
 }
 
 export default function ProductCard({ product, featured = false, priority = false }) {
+  const { t, text, options } = useLocale()
   const href = `/p/${product.code.toLowerCase()}`
-  const action = primaryAction(product)
+  const action = primaryAction(product, null, options)
+  const extras = text(product, 'extras')
   const stock = stockBadge(product)
   const sold = product.status === 'sold'
   const image = product.images?.[0]
@@ -60,10 +68,11 @@ export default function ProductCard({ product, featured = false, priority = fals
           priority={priority}
           className={`aspect-square w-full object-contain ${sold ? 'grayscale' : ''} ${featured ? 'sm:h-full sm:aspect-auto' : ''}`}
         />
+        <ProtectLayer />
         <OverlayBadges product={product} />
         {featured && (
           <span className="absolute right-0 top-2 bg-navy px-2 py-1 font-display text-[11px] text-card">
-            {Number(product.discount_percent) > 0 ? 'OFERTA' : 'DESTACADO'}
+            {Number(product.discount_percent) > 0 ? t('card.offer') : t('card.featured')}
           </span>
         )}
       </Link>
@@ -71,19 +80,19 @@ export default function ProductCard({ product, featured = false, priority = fals
       <div className="flex flex-1 flex-col gap-2 p-3">
         <h3 className={`font-title font-semibold leading-snug text-navy ${featured ? 'text-lg sm:text-xl' : 'line-clamp-2 text-[15px]'}`}>
           <Link to={href} className="after:absolute after:inset-0 after:content-['']">
-            {product.title}
+            {text(product, 'title')}
           </Link>
         </h3>
         <Badges product={product} limit={featured ? 4 : 2} />
-        {featured && product.extras && <p className="text-sm text-muted">Incluye {product.extras}.</p>}
+        {featured && extras && <p className="text-sm text-muted">{t('card.includes', { extras })}</p>}
 
         <div className="mt-auto space-y-1 pt-1">
           <Price product={product} />
           {product.is_preorder && product.preorder_eta && (
-            <p className="font-mono text-xs text-muted">Llega: {product.preorder_eta}</p>
+            <p className="font-mono text-xs text-muted">{t('product.eta', { eta: product.preorder_eta })}</p>
           )}
           {stock && !sold && (
-            <Sticker tone={stock.tone === 'warm' ? 'warm' : 'plain'} mono>{stock.label}</Sticker>
+            <Sticker tone={stock.tone === 'warm' ? 'warm' : 'plain'} mono>{stockText(t, stock, product)}</Sticker>
           )}
         </div>
 

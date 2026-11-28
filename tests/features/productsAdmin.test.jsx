@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { draftRow, fakeApi, renderAdmin } from './adminHelpers.jsx'
 
@@ -16,6 +16,10 @@ async function setup(overrides = {}) {
   await screen.findByTestId('row-DB1082', {}, { timeout: 5000 })
   return api
 }
+
+vi.mock('../../src/features/admin/browserImages.js', () => ({
+  md5OfFile: vi.fn(async (f) => `md5-${f.name}`),
+}))
 
 afterEach(() => vi.restoreAllMocks())
 
@@ -106,5 +110,82 @@ describe('Productos (admin)', () => {
     // image_url = images[0].full lo calcula toPatch dentro de saveProduct
     const { toPatch } = await import('../../src/features/admin/adminApi.js')
     expect(toPatch(patch).image_url).toBe('/b-full.webp')
+  })
+
+  it('★ elige la portada sin desordenar el resto', async () => {
+    const api = await setup()
+    const row = screen.getByTestId('row-DB1082')
+    await userEvent.click(within(row).getByRole('button', { name: 'Editar' }))
+    expect(within(row).getByRole('button', { name: 'Usar foto 1 como portada' })).toBeDisabled()
+    await userEvent.click(within(row).getByRole('button', { name: 'Usar foto 2 como portada' }))
+    await userEvent.click(within(row).getByRole('button', { name: 'Guardar cambios' }))
+    await waitFor(() => expect(api.saveProduct).toHaveBeenCalled())
+    const [, patch, current] = api.saveProduct.mock.calls[0]
+    expect(patch.images.map((i) => i.path)).toEqual(['products/DB1082/b', 'products/DB1082/a'])
+    expect(current.images).toHaveLength(2) // la API compara contra esto para borrar las quitadas
+  })
+
+  it('agregar fotos en la edición las sube y las suma al final (con su md5)', async () => {
+    const extra = { path: 'products/DB1082/c', full: '/c-full.webp', thumb: '/c-thumb.webp', w: 1, h: 1 }
+    const api = await setup({ uploadImages: vi.fn(async () => [extra]) })
+    const row = screen.getByTestId('row-DB1082')
+    await userEvent.click(within(row).getByRole('button', { name: 'Editar' }))
+    fireEvent.change(within(row).getByTestId('add-photos'), { target: { files: [new File(['x'], 'c.jpg', { type: 'image/jpeg' })] } })
+    await waitFor(() => expect(within(row).getByAltText('Foto 3')).toBeInTheDocument())
+    expect(api.uploadImages).toHaveBeenCalledWith('DB1082', [expect.objectContaining({ md5: 'md5-c.jpg' })], expect.any(Function))
+    await userEvent.click(within(row).getByRole('button', { name: 'Guardar cambios' }))
+    await waitFor(() => expect(api.saveProduct).toHaveBeenCalled())
+    const [, patch] = api.saveProduct.mock.calls[0]
+    expect(patch.images.map((i) => i.path)).toEqual(['products/DB1082/a', 'products/DB1082/b', 'products/DB1082/c'])
+    expect(patch.file_hashes).toEqual(['m1', 'md5-c.jpg'])
+    expect(api.removeImageFiles).not.toHaveBeenCalled()
+  })
+
+  it('subir una foto y quitarla antes de guardar no la deja huérfana en Storage', async () => {
+    const extra = { path: 'products/DB1082/c', full: '/c-full.webp', thumb: '/c-thumb.webp', w: 1, h: 1 }
+    const api = await setup({ uploadImages: vi.fn(async () => [extra]) })
+    const row = screen.getByTestId('row-DB1082')
+    await userEvent.click(within(row).getByRole('button', { name: 'Editar' }))
+    fireEvent.change(within(row).getByTestId('add-photos'), { target: { files: [new File(['x'], 'c.jpg', { type: 'image/jpeg' })] } })
+    await userEvent.click(await within(row).findByRole('button', { name: 'Quitar foto 3' }))
+    await userEvent.click(within(row).getByRole('button', { name: 'Guardar cambios' }))
+    await waitFor(() => expect(api.removeImageFiles).toHaveBeenCalledWith([extra]))
+  })
+
+  it('cerrar sin guardar borra las fotos subidas en esa edición', async () => {
+    const extra = { path: 'products/DB1082/c', full: '/c-full.webp', thumb: '/c-thumb.webp', w: 1, h: 1 }
+    const api = await setup({ uploadImages: vi.fn(async () => [extra]) })
+    const row = screen.getByTestId('row-DB1082')
+    await userEvent.click(within(row).getByRole('button', { name: 'Editar' }))
+    fireEvent.change(within(row).getByTestId('add-photos'), { target: { files: [new File(['x'], 'c.jpg', { type: 'image/jpeg' })] } })
+    await within(row).findByAltText('Foto 3')
+    await userEvent.click(within(row).getByRole('button', { name: 'Cerrar' }))
+    await waitFor(() => expect(api.removeImageFiles).toHaveBeenCalledWith([extra]))
+    expect(api.saveProduct).not.toHaveBeenCalled()
+  })
+
+  it('"Traducción al inglés" está plegada y guarda title_en / extras_en / condition_en', async () => {
+    const api = await setup()
+    const row = screen.getByTestId('row-DB1082')
+    await userEvent.click(within(row).getByRole('button', { name: 'Editar' }))
+    const details = within(row).getByTestId('english-fields')
+    expect(details).not.toHaveAttribute('open')
+    await userEvent.click(within(details).getByText('Traducción al inglés (opcional)'))
+    expect(details).toHaveAttribute('open')
+    await userEvent.type(within(details).getByLabelText('Título (EN)'), 'Dragon Ball Z 3 albums')
+    await userEvent.type(within(details).getByLabelText('Estado (EN)'), 'Sealed')
+    await userEvent.click(within(row).getByRole('button', { name: 'Guardar cambios' }))
+    await waitFor(() => expect(api.saveProduct).toHaveBeenCalled())
+    const [, patch] = api.saveProduct.mock.calls[0]
+    expect(patch).toMatchObject({ title_en: 'Dragon Ball Z 3 albums', condition_en: 'Sealed' })
+  })
+
+  it('si ya tiene traducción, la sección abre sola', async () => {
+    await setup({ listAll: vi.fn(async () => [draftRow({ code: 'DB1082', status: 'published', title_en: 'Saved title' })]) })
+    const row = screen.getByTestId('row-DB1082')
+    await userEvent.click(within(row).getByRole('button', { name: 'Editar' }))
+    const details = within(row).getByTestId('english-fields')
+    expect(details).toHaveAttribute('open')
+    expect(within(details).getByLabelText('Título (EN)')).toHaveValue('Saved title')
   })
 })

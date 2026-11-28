@@ -1,0 +1,179 @@
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
+import App from '../../src/App.jsx'
+import { CART_KEY } from '../../src/features/cart/cartStore.js'
+import { CURRENCY_KEY, LANG_KEY } from '../../src/lib/locale.jsx'
+import { fetchStoreSettings, normalizeSettings } from '../../src/lib/storeSettings.js'
+import { DEFAULT_USD_RATE } from '../../src/shared/currency.js'
+import { PRODUCTS } from '../fixtures/products.js'
+import { LocationProbe } from './helpers.jsx'
+
+const WITH_EN = PRODUCTS.map((p) => (p.code === 'DB1082'
+  ? { ...p, title_en: 'Dragon Ball Z 3 albums', condition_en: 'Sealed' }
+  : p))
+
+function renderStore(path = '/', { settings = { usd_exchange_rate: 4 }, products = WITH_EN } = {}) {
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <App catalog={{ products, loading: false, error: null }} settings={settings} />
+      <LocationProbe />
+    </MemoryRouter>,
+  )
+}
+
+const prefs = (lang, currency) => {
+  if (lang) localStorage.setItem(LANG_KEY, JSON.stringify(lang))
+  if (currency) localStorage.setItem(CURRENCY_KEY, JSON.stringify(currency))
+}
+
+beforeEach(() => localStorage.clear())
+afterEach(() => { document.documentElement.lang = '' })
+
+describe('Selectores del header', () => {
+  it('por defecto español y soles', () => {
+    renderStore()
+    expect(screen.getByTestId('lang-switch')).toHaveAttribute('data-value', 'es')
+    expect(screen.getByTestId('currency-switch')).toHaveAttribute('data-value', 'PEN')
+    expect(within(screen.getByTestId('card-DB1082')).getByText('S/ 250.00')).toBeInTheDocument()
+  })
+
+  it('cambiar a EN traduce la interfaz, lo recuerda y marca <html lang>', async () => {
+    renderStore()
+    await userEvent.click(screen.getByRole('button', { name: /Idioma: Español/ }))
+    expect(screen.getByRole('region', { name: 'CATALOG' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /My order list, 0 items/ })).toBeInTheDocument()
+    expect(within(screen.getByRole('navigation', { name: 'Categories' })).getByRole('link', { name: 'Pre-orders' })).toBeInTheDocument()
+    expect(screen.getAllByRole('searchbox', { name: 'Search the catalog' }).length).toBeGreaterThan(0)
+    expect(screen.getByText('SAFE PURCHASE')).toBeInTheDocument()
+    expect(screen.getByText(/COLLECTORS LIKE YOU/)).toBeInTheDocument()
+    expect(JSON.parse(localStorage.getItem(LANG_KEY))).toBe('en')
+    await waitFor(() => expect(document.documentElement.lang).toBe('en'))
+    // y vuelve
+    await userEvent.click(screen.getByRole('button', { name: /Language: English/ }))
+    expect(screen.getByRole('region', { name: 'CATÁLOGO' })).toBeInTheDocument()
+  })
+
+  it('cambiar a USD convierte los precios con el tipo de cambio de store_settings', async () => {
+    renderStore('/', { settings: { usd_exchange_rate: '4.0000' } })
+    await userEvent.click(screen.getByRole('button', { name: /Moneda: Soles/ }))
+    const card = screen.getByTestId('card-DB1082')
+    expect(within(card).getByText('$ 62.50 USD')).toBeInTheDocument() // 250 / 4
+    expect(within(card).queryByText(/S\//)).toBeNull()
+    // descuento: VR1149 S/ 250 −35 % = S/ 162.50 → $ 40.63; antes S/ 250 → $ 62.50
+    const offer = screen.getByTestId('card-VR1149')
+    expect(within(offer).getByText('$ 40.63 USD')).toBeInTheDocument()
+    expect(within(offer).getByLabelText('Antes $ 62.50 USD')).toBeInTheDocument()
+    expect(JSON.parse(localStorage.getItem(CURRENCY_KEY))).toBe('USD')
+  })
+
+  it('preferencias guardadas se respetan al volver; un valor corrupto cae al default', () => {
+    prefs('en', 'USD')
+    const { unmount } = renderStore()
+    expect(screen.getByTestId('lang-switch')).toHaveAttribute('data-value', 'en')
+    expect(within(screen.getByTestId('card-DB1082')).getByText('$ 62.50 USD')).toBeInTheDocument()
+    unmount()
+    prefs('fr', 'EUR')
+    renderStore()
+    expect(screen.getByTestId('lang-switch')).toHaveAttribute('data-value', 'es')
+    expect(screen.getByTestId('currency-switch')).toHaveAttribute('data-value', 'PEN')
+  })
+})
+
+describe('Productos en inglés', () => {
+  it('tarjeta: title_en cuando existe; si no, el título en español', () => {
+    prefs('en')
+    renderStore()
+    expect(within(screen.getByTestId('card-DB1082')).getByRole('link', { name: 'Dragon Ball Z 3 albums' })).toBeInTheDocument()
+    expect(within(screen.getByTestId('card-VR1111')).getByRole('link', { name: 'Álbum STRANGER THINGS' })).toBeInTheDocument()
+    expect(within(screen.getByTestId('card-DB1082')).getByText('Sealed')).toBeInTheDocument()
+  })
+
+  it('detalle: título, estado, datos y botones traducidos', async () => {
+    prefs('en', 'USD')
+    renderStore('/p/db1082')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Dragon Ball Z 3 albums' })).toBeInTheDocument()
+    expect(screen.getByText('Code DB1082')).toBeInTheDocument()
+    expect(screen.getByText('$ 62.50 USD')).toBeInTheDocument()
+    const facts = screen.getByText('Condition').closest('dl')
+    expect(within(facts).getByText('Sealed')).toBeInTheDocument()
+    expect(within(facts).getByText('Category')).toBeInTheDocument()
+    const order = screen.getByRole('link', { name: /Order on WhatsApp/ })
+    const text = decodeURIComponent(order.getAttribute('href'))
+    expect(text).toContain("I'd like to order this product")
+    expect(text).toContain('Dragon Ball Z 3 albums — $ 62.50 USD')
+    expect(screen.getByRole('button', { name: '+ to my list' })).toBeInTheDocument()
+  })
+
+  it('preventa sin precio: "Price on request" sin convertir', () => {
+    prefs('en', 'USD')
+    renderStore('/p/pv0001')
+    expect(screen.getAllByText('Price on request').length).toBeGreaterThan(0)
+    expect(screen.getByRole('link', { name: /Ask on WhatsApp/ })).toBeInTheDocument()
+  })
+})
+
+describe('Mi lista en USD', () => {
+  it('líneas, recargo de Mercado Pago y total convertidos; faltantes en inglés', async () => {
+    prefs('en', 'USD')
+    localStorage.setItem(CART_KEY, JSON.stringify([{ code: 'DB1082', variant: null, qty: 1 }]))
+    renderStore()
+    await userEvent.click(screen.getByRole('button', { name: /My order list/ }))
+    const dialog = await screen.findByRole('dialog', { name: /MY LIST/ }, { timeout: 5000 })
+    expect(within(within(dialog).getByTestId('line-DB1082')).getByText('$ 62.50 USD')).toBeInTheDocument()
+    await userEvent.click(within(dialog).getByRole('radio', { name: /Card \(Mercado Pago link\)/ }))
+    const summary = within(dialog).getByTestId('order-summary')
+    // 7 % de S/ 250 = S/ 17.50 → $ 4.38; total S/ 267.50 → $ 66.88
+    expect(summary).toHaveTextContent('Card (Mercado Pago link) surcharge (+7%)')
+    expect(summary).toHaveTextContent('$ 4.38 USD')
+    expect(within(summary).getByTestId('order-total')).toHaveTextContent('$ 66.88 USD')
+    expect(within(dialog).getByText(/Missing: meeting point, name, accept the policies\./)).toBeInTheDocument()
+  })
+
+  it('PayPal: la comisión fija se suma al total en dólares', async () => {
+    prefs('en', 'USD')
+    localStorage.setItem(CART_KEY, JSON.stringify([{ code: 'DB1082', variant: null, qty: 1 }]))
+    renderStore()
+    await userEvent.click(screen.getByRole('button', { name: /My order list/ }))
+    const dialog = await screen.findByRole('dialog', { name: /MY LIST/ }, { timeout: 5000 })
+    await userEvent.click(within(dialog).getByRole('radio', { name: 'Abroad' }))
+    await userEvent.selectOptions(within(dialog).getByRole('combobox', { name: 'Country' }), 'US')
+    await userEvent.click(within(dialog).getByRole('radio', { name: /PayPal/ }))
+    // S/ 250 + 8 % = S/ 270 → $ 67.50 + $ 10 fijos = $ 77.50
+    expect(within(dialog).getByTestId('order-total')).toHaveTextContent('$ 77.50 USD')
+    expect(within(dialog).getByTestId('order-summary')).toHaveTextContent('PayPal fixed fee')
+  })
+})
+
+describe('Filtros de precio en USD', () => {
+  it('se escriben en dólares y se guardan en soles en la URL', async () => {
+    prefs('es', 'USD')
+    renderStore('/', { settings: { usd_exchange_rate: 4 } })
+    const aside = screen.getByRole('complementary', { name: 'Filtros' })
+    expect(within(aside).getByText('Precio (USD)')).toBeInTheDocument()
+    const min = within(aside).getByLabelText('Mínimo')
+    await userEvent.type(min, '20{Enter}')
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('min=80'))
+    expect(screen.getByRole('button', { name: 'Quitar filtro Desde $ 20 USD' })).toBeInTheDocument()
+  })
+})
+
+describe('store_settings en la tienda', () => {
+  it('normaliza el valor de Supabase y nunca deja un tipo de cambio inválido', () => {
+    expect(normalizeSettings({ usd_exchange_rate: '3.8000' })).toEqual({ usd_exchange_rate: 3.8 })
+    expect(normalizeSettings({ usd_exchange_rate: 0 })).toEqual({ usd_exchange_rate: DEFAULT_USD_RATE })
+    expect(normalizeSettings(null)).toEqual({ usd_exchange_rate: DEFAULT_USD_RATE })
+  })
+
+  it('fetchStoreSettings lee la fila 1; sin cliente devuelve el default', async () => {
+    const calls = []
+    const q = {
+      select: (c) => { calls.push(['select', c]); return q },
+      eq: (k, v) => { calls.push(['eq', k, v]); return q },
+      maybeSingle: async () => ({ data: { usd_exchange_rate: '3.9000' }, error: null }),
+    }
+    expect(await fetchStoreSettings({ from: (t) => { calls.push(['from', t]); return q } })).toEqual({ usd_exchange_rate: 3.9 })
+    expect(calls).toEqual([['from', 'store_settings'], ['select', 'usd_exchange_rate'], ['eq', 'id', 1]])
+    expect(await fetchStoreSettings(null)).toEqual({ usd_exchange_rate: DEFAULT_USD_RATE })
+  })
+})

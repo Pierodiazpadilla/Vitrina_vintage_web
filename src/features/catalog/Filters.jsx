@@ -1,40 +1,47 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { CATEGORIES } from '../../shared/catalogRules.js'
 import { filterProducts } from '../../shared/search.js'
-import { TAG_LABELS } from './Badges.jsx'
+import { categoryLabel, tagLabel } from '../../shared/labels.js'
+import { translator } from '../../shared/i18n/index.js'
+import { fromDisplayAmount, toDisplayAmount, toUsd } from '../../shared/currency.js'
+import { useLocale } from '../../lib/locale.jsx'
 import { IconClose, IconFilter } from '../layout/icons.jsx'
 
 const STATE_TAGS = ['sellado', 'completo', 'set-a-pegar', 'tapa-dura', 'tapa-blanda', 'combo', 'sobres']
 
-export const SORT_OPTIONS = [
-  { id: 'new', label: 'Novedades' },
-  { id: 'price-asc', label: 'Precio: menor a mayor' },
-  { id: 'price-desc', label: 'Precio: mayor a menor' },
-  { id: 'discount', label: 'Mayor descuento' },
-]
+export const SORT_IDS = ['new', 'price-asc', 'price-desc', 'discount']
+export const SORT_OPTIONS = SORT_IDS.map((id) => ({ id, label: translator('es')(`sort.${id}`) }))
+
+/** Los límites de precio viven en soles (URL); se muestran en la moneda elegida. */
+const filterPrice = (pen, { currency, rate }) => (currency === 'USD' ? `$ ${toUsd(pen, rate)} USD` : `S/ ${pen}`)
 
 const toggle = (list = [], value) => (list.includes(value) ? list.filter((v) => v !== value) : [...list, value])
 
-/** Chips de filtros activos (cada uno se quita con un toque). */
-export function activeChips(filters) {
+/**
+ * Chips de filtros activos (cada uno se quita con un toque).
+ * @param {{ lang?, currency?, rate? }} [locale]  idioma y moneda de las etiquetas (por defecto español y soles)
+ */
+export function activeChips(filters, { lang = 'es', currency = 'PEN', rate } = {}) {
+  const t = translator(lang)
+  const price = (pen) => filterPrice(pen, { currency, rate })
   const chips = []
   if (filters.q) chips.push({ key: 'q', label: `“${filters.q}”`, clear: (f) => ({ ...f, q: undefined }) })
   for (const c of filters.cat ?? []) {
-    chips.push({ key: `cat-${c}`, label: CATEGORIES[c] ?? c, clear: (f) => ({ ...f, cat: toggle(f.cat, c) }) })
+    chips.push({ key: `cat-${c}`, label: categoryLabel(t, c), clear: (f) => ({ ...f, cat: toggle(f.cat, c) }) })
   }
   if (filters.orig) {
-    chips.push({ key: 'orig', label: filters.orig === 'original' ? 'Originales' : 'Réplicas', clear: (f) => ({ ...f, orig: undefined }) })
+    chips.push({ key: 'orig', label: t(filters.orig === 'original' ? 'filters.originals' : 'filters.replicas'), clear: (f) => ({ ...f, orig: undefined }) })
   }
   if (filters.era) {
-    chips.push({ key: 'era', label: filters.era === 'retro' ? 'Retro' : 'Modernos', clear: (f) => ({ ...f, era: undefined }) })
+    chips.push({ key: 'era', label: t(filters.era === 'retro' ? 'filters.retro' : 'filters.modern'), clear: (f) => ({ ...f, era: undefined }) })
   }
-  for (const t of filters.tags ?? []) {
-    chips.push({ key: `tag-${t}`, label: TAG_LABELS[t] ?? t, clear: (f) => ({ ...f, tags: toggle(f.tags, t) }) })
+  for (const tag of filters.tags ?? []) {
+    chips.push({ key: `tag-${tag}`, label: tagLabel(t, tag), clear: (f) => ({ ...f, tags: toggle(f.tags, tag) }) })
   }
-  if (filters.preorder) chips.push({ key: 'pre', label: 'Preventas', clear: (f) => ({ ...f, preorder: undefined }) })
-  if (filters.discount) chips.push({ key: 'off', label: 'Con descuento', clear: (f) => ({ ...f, discount: undefined }) })
-  if (filters.min != null) chips.push({ key: 'min', label: `Desde S/ ${filters.min}`, clear: (f) => ({ ...f, min: undefined }) })
-  if (filters.max != null) chips.push({ key: 'max', label: `Hasta S/ ${filters.max}`, clear: (f) => ({ ...f, max: undefined }) })
+  if (filters.preorder) chips.push({ key: 'pre', label: t('filters.preorders'), clear: (f) => ({ ...f, preorder: undefined }) })
+  if (filters.discount) chips.push({ key: 'off', label: t('filters.withDiscount'), clear: (f) => ({ ...f, discount: undefined }) })
+  if (filters.min != null) chips.push({ key: 'min', label: t('filters.minChip', { price: price(filters.min) }), clear: (f) => ({ ...f, min: undefined }) })
+  if (filters.max != null) chips.push({ key: 'max', label: t('filters.maxChip', { price: price(filters.max) }), clear: (f) => ({ ...f, max: undefined }) })
   return chips
 }
 
@@ -66,12 +73,16 @@ function Group({ title, children }) {
   )
 }
 
+/** `value` y `onCommit` en soles; el campo muestra y acepta la moneda elegida. */
 function PriceInput({ label, value, onCommit }) {
-  const [draft, setDraft] = useState(value ?? '')
-  useEffect(() => setDraft(value ?? ''), [value])
+  const { currency, rate } = useLocale()
+  const shown = value == null ? '' : toDisplayAmount(value, { currency, rate })
+  const [draft, setDraft] = useState(shown)
+  useEffect(() => setDraft(shown), [shown])
   const commit = () => {
     const n = draft === '' ? undefined : Number(draft)
-    if (n === undefined || (Number.isFinite(n) && n >= 0)) onCommit(n)
+    if (n === undefined) onCommit(undefined)
+    else if (Number.isFinite(n) && n >= 0) onCommit(fromDisplayAmount(n, { currency, rate }))
   }
   return (
     <label className="flex-1 text-sm">
@@ -97,46 +108,47 @@ export function FilterFields({ filters, onChange, products }) {
   const cats = Object.keys(CATEGORIES).filter((c) => count({ cat: [c] }) > 0)
   const tags = STATE_TAGS.filter((t) => count({ tags: [t] }) > 0)
   const name = useId()
+  const { t, currency } = useLocale()
   const set = (patch) => onChange({ ...filters, ...patch })
 
   return (
     <div>
       {cats.length > 0 && (
-        <Group title="Categoría">
+        <Group title={t('filters.category')}>
           {cats.map((c) => (
             <Check key={c} checked={(filters.cat ?? []).includes(c)} onChange={() => set({ cat: toggle(filters.cat, c) })} count={count({ cat: [c] })}>
-              {CATEGORIES[c]}
+              {categoryLabel(t, c)}
             </Check>
           ))}
         </Group>
       )}
-      <Group title="Licencia">
-        <Radio name={`${name}-orig`} checked={!filters.orig} onChange={() => set({ orig: undefined })}>Todos</Radio>
-        <Radio name={`${name}-orig`} checked={filters.orig === 'original'} onChange={() => set({ orig: 'original' })}>Originales</Radio>
-        <Radio name={`${name}-orig`} checked={filters.orig === 'replica'} onChange={() => set({ orig: 'replica' })}>Réplicas</Radio>
+      <Group title={t('filters.license')}>
+        <Radio name={`${name}-orig`} checked={!filters.orig} onChange={() => set({ orig: undefined })}>{t('filters.all')}</Radio>
+        <Radio name={`${name}-orig`} checked={filters.orig === 'original'} onChange={() => set({ orig: 'original' })}>{t('filters.originals')}</Radio>
+        <Radio name={`${name}-orig`} checked={filters.orig === 'replica'} onChange={() => set({ orig: 'replica' })}>{t('filters.replicas')}</Radio>
       </Group>
-      <Group title="Época">
-        <Radio name={`${name}-era`} checked={!filters.era} onChange={() => set({ era: undefined })}>Todas</Radio>
-        <Radio name={`${name}-era`} checked={filters.era === 'retro'} onChange={() => set({ era: 'retro' })}>Retro</Radio>
-        <Radio name={`${name}-era`} checked={filters.era === 'moderna'} onChange={() => set({ era: 'moderna' })}>Modernos</Radio>
+      <Group title={t('filters.era')}>
+        <Radio name={`${name}-era`} checked={!filters.era} onChange={() => set({ era: undefined })}>{t('filters.allEras')}</Radio>
+        <Radio name={`${name}-era`} checked={filters.era === 'retro'} onChange={() => set({ era: 'retro' })}>{t('filters.retro')}</Radio>
+        <Radio name={`${name}-era`} checked={filters.era === 'moderna'} onChange={() => set({ era: 'moderna' })}>{t('filters.modern')}</Radio>
       </Group>
       {tags.length > 0 && (
-        <Group title="Estado">
-          {tags.map((t) => (
-            <Check key={t} checked={(filters.tags ?? []).includes(t)} onChange={() => set({ tags: toggle(filters.tags, t) })}>
-              {TAG_LABELS[t]}
+        <Group title={t('filters.state')}>
+          {tags.map((tag) => (
+            <Check key={tag} checked={(filters.tags ?? []).includes(tag)} onChange={() => set({ tags: toggle(filters.tags, tag) })}>
+              {tagLabel(t, tag)}
             </Check>
           ))}
         </Group>
       )}
-      <Group title="Compra">
-        <Check checked={!!filters.preorder} onChange={() => set({ preorder: filters.preorder ? undefined : true })}>Solo preventas</Check>
-        <Check checked={!!filters.discount} onChange={() => set({ discount: filters.discount ? undefined : true })}>Con descuento</Check>
+      <Group title={t('filters.purchase')}>
+        <Check checked={!!filters.preorder} onChange={() => set({ preorder: filters.preorder ? undefined : true })}>{t('filters.onlyPreorders')}</Check>
+        <Check checked={!!filters.discount} onChange={() => set({ discount: filters.discount ? undefined : true })}>{t('filters.withDiscount')}</Check>
       </Group>
-      <Group title="Precio (S/)">
+      <Group title={t('filters.price', { symbol: currency === 'USD' ? 'USD' : 'S/' })}>
         <div className="flex gap-3">
-          <PriceInput label="Mínimo" value={filters.min} onCommit={(min) => set({ min })} />
-          <PriceInput label="Máximo" value={filters.max} onCommit={(max) => set({ max })} />
+          <PriceInput label={t('filters.minLabel')} value={filters.min} onCommit={(min) => set({ min })} />
+          <PriceInput label={t('filters.maxLabel')} value={filters.max} onCommit={(max) => set({ max })} />
         </div>
       </Group>
     </div>
@@ -146,6 +158,7 @@ export function FilterFields({ filters, onChange, products }) {
 /** Panel inferior en móvil. */
 export function FilterSheet({ open, onClose, resultCount, ...fieldProps }) {
   const closeRef = useRef(null)
+  const { t } = useLocale()
   useEffect(() => {
     if (!open) return
     closeRef.current?.focus()
@@ -160,12 +173,12 @@ export function FilterSheet({ open, onClose, resultCount, ...fieldProps }) {
   }, [open, onClose])
   if (!open) return null
   return (
-    <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label="Filtros">
-      <button type="button" className="absolute inset-0 h-full w-full bg-[var(--color-scrim)]" aria-label="Cerrar filtros" tabIndex={-1} onClick={onClose} />
+    <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label={t('filters.dialog')}>
+      <button type="button" className="absolute inset-0 h-full w-full bg-[var(--color-scrim)]" aria-label={t('filters.close')} tabIndex={-1} onClick={onClose} />
       <div className="vv-sheet absolute inset-x-0 bottom-0 flex max-h-[88vh] flex-col rounded-t-[10px] bg-surface" style={{ borderTop: 'var(--divider)' }}>
         <div className="flex items-center justify-between px-4 py-3">
-          <h2 className="font-display text-lg">FILTROS</h2>
-          <button ref={closeRef} type="button" onClick={onClose} className="vv-btn vv-btn-ghost h-11 w-11 p-0" aria-label="Cerrar filtros">
+          <h2 className="font-display text-lg">{t('filters.heading')}</h2>
+          <button ref={closeRef} type="button" onClick={onClose} className="vv-btn vv-btn-ghost h-11 w-11 p-0" aria-label={t('filters.close')}>
             <IconClose />
           </button>
         </div>
@@ -174,7 +187,7 @@ export function FilterSheet({ open, onClose, resultCount, ...fieldProps }) {
         </div>
         <div className="p-4" style={{ borderTop: 'var(--border-hard)' }}>
           <button type="button" onClick={onClose} className="vv-btn vv-btn-primary w-full">
-            Ver {resultCount} {resultCount === 1 ? 'resultado' : 'resultados'}
+            {t('filters.seeResults', { n: resultCount })}
           </button>
         </div>
       </div>
@@ -184,25 +197,26 @@ export function FilterSheet({ open, onClose, resultCount, ...fieldProps }) {
 
 /** Barra superior del catálogo: contador, filtros (móvil), orden y vendidos. */
 export function FilterToolbar({ filters, onChange, resultCount, onOpenSheet }) {
-  const chips = activeChips(filters)
+  const { t, options } = useLocale()
+  const chips = activeChips(filters, options)
   const sortId = useId()
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         <p className="mr-auto font-mono text-sm text-muted" aria-live="polite">
-          {resultCount} {resultCount === 1 ? 'producto' : 'productos'}
+          {t('count.products', { n: resultCount })}
         </p>
         <button type="button" onClick={onOpenSheet} className="vv-btn vv-btn-ghost lg:hidden">
-          <IconFilter /> Filtros{chips.length > 0 && <span className="font-mono">({chips.length})</span>}
+          <IconFilter /> {t('filters.button')}{chips.length > 0 && <span className="font-mono">({chips.length})</span>}
         </button>
-        <label htmlFor={sortId} className="sr-only">Ordenar</label>
+        <label htmlFor={sortId} className="sr-only">{t('filters.sort')}</label>
         <select
           id={sortId}
           value={filters.sort ?? 'new'}
           onChange={(e) => onChange({ ...filters, sort: e.target.value === 'new' ? undefined : e.target.value })}
           className="vv-input w-auto pr-8 text-sm"
         >
-          {SORT_OPTIONS.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+          {SORT_IDS.map((id) => <option key={id} value={id}>{t(`sort.${id}`)}</option>)}
         </select>
       </div>
       <div className="flex flex-wrap items-center gap-2">
@@ -213,7 +227,7 @@ export function FilterToolbar({ filters, onChange, resultCount, onOpenSheet }) {
             onChange={() => onChange({ ...filters, sold: filters.sold ? undefined : true })}
             className="h-5 w-5 accent-[var(--color-primary-dark)]"
           />
-          Mostrar vendidos
+          {t('filters.showSold')}
         </label>
         {chips.map((chip) => (
           <button
@@ -221,7 +235,7 @@ export function FilterToolbar({ filters, onChange, resultCount, onOpenSheet }) {
             type="button"
             onClick={() => onChange(chip.clear(filters))}
             className="inline-flex min-h-[44px] items-center gap-1 rounded-brand bg-navy px-2 text-sm font-bold text-card"
-            aria-label={`Quitar filtro ${chip.label}`}
+            aria-label={t('filters.remove', { label: chip.label })}
           >
             {chip.label} <IconClose width="14" height="14" />
           </button>
@@ -232,7 +246,7 @@ export function FilterToolbar({ filters, onChange, resultCount, onOpenSheet }) {
             onClick={() => onChange({ sort: filters.sort, sold: filters.sold })}
             className="min-h-[44px] px-2 text-sm font-bold text-primary-dark underline underline-offset-4"
           >
-            Limpiar
+            {t('filters.clear')}
           </button>
         )}
       </div>

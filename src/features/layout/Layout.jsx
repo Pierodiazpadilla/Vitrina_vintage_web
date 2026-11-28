@@ -5,12 +5,14 @@ import Navbar from './Navbar.jsx'
 import Footer from './Footer.jsx'
 import FloatingWhatsApp from './FloatingWhatsApp.jsx'
 import LoadingFace from '../catalog/LoadingFace.jsx'
+import { useLocale } from '../../lib/locale.jsx'
 
 const CartPanel = lazy(() => import('../cart/CartPanel.jsx'))
 
 export default function Layout() {
   const { pathname, hash } = useLocation()
   const { panelOpen } = useCart()
+  const { t } = useLocale()
   const onProduct = pathname.startsWith('/p/')
 
   // Con #ancla, a esa sección; al cambiar de página sin ancla, arriba.
@@ -32,7 +34,7 @@ export default function Layout() {
   return (
     <>
       <a href="#contenido" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:bg-card focus:p-2">
-        Saltar al contenido
+        {t('layout.skip')}
       </a>
       <Navbar />
       <main id="contenido">

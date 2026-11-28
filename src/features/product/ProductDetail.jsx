@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { CATEGORIES } from '../../shared/catalogRules.js'
 import { maxQty, stockBadge } from '../../shared/pricing.js'
 import { BRAND } from '../../shared/brand.js'
 import { useCart } from '../cart/cartStore.js'
@@ -10,6 +9,9 @@ import { canAddToList, hasVariants, primaryAction } from '../catalog/productActi
 import { IconArrow, IconWhatsApp } from '../layout/icons.jsx'
 import Gallery from './Gallery.jsx'
 import VariantPicker from './VariantPicker.jsx'
+import { useLocale } from '../../lib/locale.jsx'
+import { categoryLabel } from '../../shared/labels.js'
+import { stockText } from '../catalog/ProductCard.jsx'
 
 /** "a · b + c, d" → ["a", "b", "c", "d"] */
 export function splitExtras(extras) {
@@ -31,23 +33,24 @@ function setMeta(property, content) {
   el.setAttribute('content', content)
 }
 
-function useDocumentMeta(product) {
+function useDocumentMeta(product, title) {
   useEffect(() => {
     const prev = document.title
-    document.title = `${product.title} (${product.code}) — ${BRAND.name}`
-    setMeta('og:title', product.title)
+    document.title = `${title} (${product.code}) — ${BRAND.name}`
+    setMeta('og:title', title)
     setMeta('og:type', 'product')
     const img = product.images?.[0]?.full
     if (img) setMeta('og:image', new URL(img, window.location.origin).href)
     return () => {
       document.title = prev
     }
-  }, [product])
+  }, [product, title])
 }
 
 function AddButton({ product, variant, needsVariant }) {
   const { add, lines, openPanel } = useCart()
   const [added, setAdded] = useState(false)
+  const { t } = useLocale()
   useEffect(() => setAdded(false), [variant])
   if (!canAddToList(product)) return null
   const line = lines.find((l) => l.code === product.code && l.variant === (variant ?? null))
@@ -56,7 +59,7 @@ function AddButton({ product, variant, needsVariant }) {
   if (added || full) {
     return (
       <button type="button" onClick={openPanel} className="vv-btn vv-btn-ghost flex-1">
-        ✓ Ver mi lista
+        {t('detail.viewList')}
       </button>
     )
   }
@@ -67,55 +70,57 @@ function AddButton({ product, variant, needsVariant }) {
       onClick={() => setAdded(add(product, variant))}
       className="vv-btn vv-btn-ghost flex-1"
     >
-      {needsVariant ? 'Elige una versión' : '+ a mi lista'}
+      {needsVariant ? t('detail.chooseVersion') : t('card.add')}
     </button>
   )
 }
 
 export default function ProductDetail({ product }) {
   const [variant, setVariant] = useState(null)
-  useDocumentMeta(product)
+  const { t, text, options } = useLocale()
+  const title = text(product, 'title')
+  useDocumentMeta(product, title)
   const multi = hasVariants(product)
   const needsVariant = multi && !variant
-  const action = primaryAction(product, variant)
+  const action = primaryAction(product, variant, options)
   const stock = stockBadge(product)
   const sold = product.status === 'sold'
-  const includes = splitExtras(product.extras)
+  const includes = splitExtras(text(product, 'extras'))
 
   const facts = [
-    ['Código', product.code],
-    ['Categoría', CATEGORIES[product.category]],
-    ['Licencia', product.is_original === true ? 'Original' : product.is_original === false ? 'Réplica' : null],
-    ['Editorial', product.editorial],
-    ['Año', product.year],
-    ['Estado', product.condition],
+    [t('fact.code'), product.code],
+    [t('fact.category'), product.category ? categoryLabel(t, product.category) : null],
+    [t('fact.license'), product.is_original === true ? t('product.original') : product.is_original === false ? t('product.replica') : null],
+    [t('fact.editorial'), product.editorial],
+    [t('fact.year'), product.year],
+    [t('fact.condition'), text(product, 'condition')],
   ].filter(([, v]) => v != null && v !== '')
 
   return (
     <article className="mx-auto max-w-6xl px-4 pb-32 pt-4 lg:pb-12">
       <Link to="/#catalogo" className="mb-4 inline-flex min-h-[44px] items-center gap-1 font-bold text-primary-dark">
-        <IconArrow dir="left" width="16" height="16" /> Volver al catálogo
+        <IconArrow dir="left" width="16" height="16" /> {t('detail.back')}
       </Link>
 
       <div className="grid gap-8 lg:grid-cols-2 lg:gap-12">
-        <Gallery images={product.images ?? []} title={product.title}>
+        <Gallery images={product.images ?? []} title={title}>
           <OverlayBadges product={product} />
         </Gallery>
 
         <div className="space-y-5">
           <div className="space-y-3">
             <Badges product={product} limit={6} withMeta={false} />
-            <h1 className="font-title text-[26px] font-bold leading-tight sm:text-[32px]">{product.title}</h1>
-            <p className="font-mono text-sm text-muted">Código {product.code}</p>
+            <h1 className="font-title text-[26px] font-bold leading-tight sm:text-[32px]">{title}</h1>
+            <p className="font-mono text-sm text-muted">{t('detail.code', { code: product.code })}</p>
           </div>
 
           <div className="space-y-2">
             <Price product={product} variant={variant} size="lg" />
             {product.is_preorder && product.preorder_eta && (
-              <p className="font-mono text-sm">Llega: {product.preorder_eta}</p>
+              <p className="font-mono text-sm">{t('product.eta', { eta: product.preorder_eta })}</p>
             )}
-            {stock && !sold && <Sticker tone={stock.tone === 'warm' ? 'warm' : 'plain'} mono>{stock.label}</Sticker>}
-            {sold && <p className="font-bold">Este producto ya se vendió. Te avisamos si llega otro igual.</p>}
+            {stock && !sold && <Sticker tone={stock.tone === 'warm' ? 'warm' : 'plain'} mono>{stockText(t, stock, product)}</Sticker>}
+            {sold && <p className="font-bold">{t('detail.soldNote')}</p>}
           </div>
 
           {multi && !sold && <VariantPicker product={product} value={variant} onChange={setVariant} />}
@@ -138,7 +143,7 @@ export default function ProductDetail({ product }) {
 
           {includes.length > 0 && (
             <section aria-labelledby="incluye">
-              <h2 id="incluye" className="font-display text-lg">INCLUYE</h2>
+              <h2 id="incluye" className="font-display text-lg">{t('detail.includes')}</h2>
               <ul className="mt-2 space-y-1.5">
                 {includes.map((item) => (
                   <li key={item} className="flex gap-2 text-[16px]">
@@ -162,13 +167,13 @@ export default function ProductDetail({ product }) {
           <div className="space-y-2 text-[15px] leading-relaxed text-muted">
             {product.is_preorder && (
               <p>
-                <strong className="text-navy">Preventa:</strong> se separa con el pago total. Si el fabricante la cancela o cambia, eliges
-                reembolso total o cambio. <Link to="/politicas#preventas" className="font-bold text-primary-dark underline">Política de preventa</Link>
+                <strong className="text-navy">{t('detail.preorderLabel')}</strong> {t('detail.preorderText')}{' '}
+                <Link to="/politicas#preventas" className="font-bold text-primary-dark underline">{t('detail.preorderLink')}</Link>
               </p>
             )}
             <p>
-              Reclamos dentro de los {BRAND.claimDays} días calendario posteriores a la entrega o envío.{' '}
-              <Link to="/politicas#garantia" className="font-bold text-primary-dark underline">Garantía y reclamos</Link>
+              {t('detail.claims', { days: BRAND.claimDays })}{' '}
+              <Link to="/politicas#garantia" className="font-bold text-primary-dark underline">{t('detail.claimsLink')}</Link>
             </p>
           </div>
         </div>

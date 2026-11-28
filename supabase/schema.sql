@@ -36,8 +36,17 @@ create table if not exists public.products (
   admin_edited boolean not null default false,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  published_at timestamptz
+  published_at timestamptz,
+  -- Traducciones opcionales al inglés (vacías = la tienda muestra el español)
+  title_en text,
+  extras_en text,
+  condition_en text
 );
+
+-- Bases creadas antes de la Fase 3 (supabase/migrations/20261128150000_store_settings_i18n.sql)
+alter table public.products add column if not exists title_en text;
+alter table public.products add column if not exists extras_en text;
+alter table public.products add column if not exists condition_en text;
 
 create index if not exists products_file_hashes_idx on public.products using gin (file_hashes);
 create index if not exists products_source_key_idx on public.products (source_key);
@@ -124,6 +133,94 @@ drop policy if exists "admin_users_self_read" on public.admin_users;
 create policy "admin_users_self_read" on public.admin_users
   for select to authenticated
   using (user_id = (select auth.uid()));
+
+-- ─────────────────────────── banners ───────────────────────────
+-- Banners promocionales (/admin/banners). Imágenes en catalog/banners/ (políticas de Storage de abajo).
+create table if not exists public.banners (
+  id uuid primary key default gen_random_uuid(),
+  title text,
+  subtitle text,
+  image_url text not null,
+  link_url text check (link_url is null or link_url ~ '^(/[^/]|/$|https?://)'),
+  is_active boolean not null default true,
+  sort_order integer not null default 0,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists banners_active_order_idx on public.banners (is_active, sort_order);
+
+drop trigger if exists banners_set_updated_at on public.banners;
+create trigger banners_set_updated_at
+  before update on public.banners
+  for each row execute function public.set_updated_at();
+
+alter table public.banners enable row level security;
+
+-- Visitantes: solo lectura (la RLS además filtra a los activos). Segunda barrera además de la RLS.
+revoke insert, update, delete, truncate, references, trigger on public.banners from anon;
+
+drop policy if exists "banners_public_read" on public.banners;
+create policy "banners_public_read" on public.banners
+  for select to anon, authenticated
+  using (is_active = true);
+
+drop policy if exists "banners_admin_read" on public.banners;
+create policy "banners_admin_read" on public.banners
+  for select to authenticated
+  using (public.is_admin());
+
+drop policy if exists "banners_admin_insert" on public.banners;
+create policy "banners_admin_insert" on public.banners
+  for insert to authenticated
+  with check (public.is_admin());
+
+drop policy if exists "banners_admin_update" on public.banners;
+create policy "banners_admin_update" on public.banners
+  for update to authenticated
+  using (public.is_admin())
+  with check (public.is_admin());
+
+drop policy if exists "banners_admin_delete" on public.banners;
+create policy "banners_admin_delete" on public.banners
+  for delete to authenticated
+  using (public.is_admin());
+
+-- ─────────────────────────── store_settings ───────────────────────────
+-- Configuración de la tienda en una sola fila (id = 1): tipo de cambio fijo PEN → USD (/admin/configuracion).
+-- Ver supabase/migrations/20261128150000_store_settings_i18n.sql
+create table if not exists public.store_settings (
+  id int primary key default 1 check (id = 1),
+  usd_exchange_rate numeric(10,4) not null default 3.75 check (usd_exchange_rate > 0),
+  updated_at timestamptz default now()
+);
+
+insert into public.store_settings (id, usd_exchange_rate)
+values (1, 3.75)
+on conflict (id) do nothing;
+
+drop trigger if exists store_settings_set_updated_at on public.store_settings;
+create trigger store_settings_set_updated_at
+  before update on public.store_settings
+  for each row execute function public.set_updated_at();
+
+alter table public.store_settings enable row level security;
+
+-- Nadie crea ni borra la fila desde el cliente; anon solo lee. Segunda barrera además de la RLS.
+revoke insert, delete, truncate on public.store_settings from anon, authenticated;
+revoke update, references, trigger on public.store_settings from anon;
+grant select on public.store_settings to anon, authenticated;
+
+drop policy if exists "store_settings_public_read" on public.store_settings;
+create policy "store_settings_public_read" on public.store_settings
+  for select to anon, authenticated
+  using (true);
+
+drop policy if exists "store_settings_admin_update" on public.store_settings;
+create policy "store_settings_admin_update" on public.store_settings
+  for update to authenticated
+  using (public.is_admin())
+  with check (public.is_admin());
 
 -- ─────────────────────────── Storage ───────────────────────────
 insert into storage.buckets (id, name, public)

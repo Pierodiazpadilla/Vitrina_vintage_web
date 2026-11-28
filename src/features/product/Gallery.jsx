@@ -1,61 +1,87 @@
 import { useRef, useState } from 'react'
 import ProductImage from '../catalog/ProductImage.jsx'
 import { IconArrow } from '../layout/icons.jsx'
+import ZoomImage from './ZoomImage.jsx'
+import { useLocale } from '../../lib/locale.jsx'
+
+export const SWIPE_MIN = 40
 
 export default function Gallery({ images = [], title, children }) {
+  const { t } = useLocale()
   const [index, setIndex] = useState(0)
+  const [zoom, setZoom] = useState(null) // null | 'hover' | 'tap'
+  const tapZoom = zoom === 'tap'
   const touch = useRef(null)
   const count = images.length
-  const go = (delta) => setIndex((i) => (i + delta + count) % count)
-  const current = images[Math.min(index, Math.max(0, count - 1))]
+  const go = (delta) => {
+    setZoom(null)
+    setIndex((i) => (i + delta + count) % count)
+  }
+  const pick = (i) => {
+    setZoom(null)
+    setIndex(i)
+  }
+  const safeIndex = Math.min(index, Math.max(0, count - 1))
+  const current = images[safeIndex]
+  const alt = count > 1 ? t('gallery.alt', { title, n: safeIndex + 1, count }) : title
 
   return (
     <div>
       <div
         className="vv-box relative overflow-hidden"
-        aria-roledescription="galería"
-        aria-label={`Fotos de ${title}`}
+        aria-roledescription={t('gallery.role')}
+        aria-label={t('gallery.label', { title })}
+        onKeyDown={(e) => {
+          if (count < 2) return
+          if (e.key === 'ArrowLeft') go(-1)
+          if (e.key === 'ArrowRight') go(1)
+        }}
         onTouchStart={(e) => { touch.current = e.touches[0].clientX }}
         onTouchEnd={(e) => {
-          if (touch.current == null || count < 2) return
-          const dx = e.changedTouches[0].clientX - touch.current
+          const start = touch.current
           touch.current = null
-          if (Math.abs(dx) > 40) go(dx < 0 ? 1 : -1)
+          // Con zoom el dedo recorre la foto: no cambia de foto.
+          if (start == null || count < 2 || zoom) return
+          const dx = e.changedTouches[0].clientX - start
+          if (Math.abs(dx) > SWIPE_MIN) go(dx < 0 ? 1 : -1)
         }}
       >
-        <ProductImage
+        <ZoomImage
           key={current?.full ?? 'none'}
           image={current}
-          alt={count > 1 ? `${title}, foto ${index + 1} de ${count}` : title}
-          variant="full"
-          priority
+          alt={alt}
+          onZoomChange={setZoom}
           className="aspect-square w-full bg-card object-contain"
         />
-        {children}
-        {count > 1 && (
+        {!tapZoom && children}
+        {count > 1 && !tapZoom && (
           <>
-            <button type="button" onClick={() => go(-1)} aria-label="Foto anterior" className="vv-btn vv-btn-ghost absolute left-2 top-1/2 h-11 w-11 -translate-y-1/2 p-0">
+            <button type="button" onClick={() => go(-1)} aria-label={t('gallery.prev')} className="vv-btn vv-btn-ghost absolute left-2 top-1/2 h-11 w-11 -translate-y-1/2 p-0">
               <IconArrow dir="left" width="18" height="18" />
             </button>
-            <button type="button" onClick={() => go(1)} aria-label="Foto siguiente" className="vv-btn vv-btn-ghost absolute right-2 top-1/2 h-11 w-11 -translate-y-1/2 p-0">
+            <button type="button" onClick={() => go(1)} aria-label={t('gallery.next')} className="vv-btn vv-btn-ghost absolute right-2 top-1/2 h-11 w-11 -translate-y-1/2 p-0">
               <IconArrow dir="right" width="18" height="18" />
             </button>
-            <span className="absolute bottom-2 right-2 rounded-[3px] bg-navy px-2 py-1 font-mono text-xs text-card" aria-live="polite">
-              {index + 1}/{count}
-            </span>
           </>
         )}
+        {count > 1 && (
+          <span className="pointer-events-none absolute bottom-2 right-2 rounded-[3px] bg-navy px-2 py-1 font-mono text-xs text-card" aria-live="polite">
+            {safeIndex + 1}/{count}
+          </span>
+        )}
       </div>
+      <p className="mt-2 hidden text-xs text-muted md:block" aria-hidden="true">{t('gallery.hintMouse')}</p>
+      <p className="mt-2 text-xs text-muted md:hidden" aria-hidden="true">{t('gallery.hintTouch')}</p>
       {count > 1 && (
-        <ul className="mt-3 flex gap-2" aria-label="Elegir foto">
+        <ul className="vv-scroll-x mt-3 flex snap-x gap-2 overflow-x-auto pb-1" aria-label={t('gallery.pick')}>
           {images.map((img, i) => (
-            <li key={img.full ?? i}>
+            <li key={img.full ?? i} className="shrink-0 snap-start">
               <button
                 type="button"
-                onClick={() => setIndex(i)}
-                aria-label={`Ver foto ${i + 1}`}
-                aria-pressed={i === index}
-                className={`block h-16 w-16 overflow-hidden rounded-brand bg-card ${i === index ? 'shadow-hard-sm' : 'opacity-60'}`}
+                onClick={() => pick(i)}
+                aria-label={t('gallery.view', { n: i + 1 })}
+                aria-pressed={i === safeIndex}
+                className={`relative block h-16 w-16 overflow-hidden rounded-brand bg-card ${i === safeIndex ? 'shadow-hard-sm' : 'opacity-60'}`}
                 style={{ border: 'var(--border-hard)' }}
               >
                 <ProductImage image={img} alt="" className="h-full w-full object-cover" />

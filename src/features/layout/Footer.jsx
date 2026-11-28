@@ -1,11 +1,13 @@
 import { Link } from 'react-router-dom'
-import { BRAND, GENERAL_WA_MESSAGE, SOCIAL_LINKS } from '../../shared/brand.js'
-import { waLink, WHATSAPP_NUMBER } from '../../shared/whatsapp.js'
+import { BRAND, SOCIAL_LINKS } from '../../shared/brand.js'
+import { generalMessage, waLink, WHATSAPP_NUMBER } from '../../shared/whatsapp.js'
+import { useLocale } from '../../lib/locale.jsx'
 import { IconWhatsApp } from './icons.jsx'
 
 const prettyPhone = (n) => `+${n.slice(0, 2)} ${n.slice(2, 5)} ${n.slice(5, 8)} ${n.slice(8)}`
 
 export default function Footer() {
+  const { t, lang } = useLocale()
   const linked = SOCIAL_LINKS.filter((s) => s.url)
   const unlinked = SOCIAL_LINKS.filter((s) => !s.url).map((s) => s.label)
 
@@ -15,23 +17,23 @@ export default function Footer() {
         <div>
           <img src={BRAND.logo} alt="Vitrina Vintage" width="460" height="182" loading="lazy" className="h-16 w-auto" />
           <p className="mt-3 max-w-xs text-sm text-muted">
-            Álbumes, sets a pegar, cards y sobres de colección. Si algo es réplica, lo decimos en la publicación.
+            {t('footer.about')}
           </p>
         </div>
 
         <div>
-          <h2 className="font-title text-lg font-bold">Compra con calma</h2>
+          <h2 className="font-title text-lg font-bold">{t('footer.buyCalm')}</h2>
           <ul className="mt-2 space-y-1 text-[15px]">
-            <li><Link className="inline-block py-2 font-bold text-primary-dark underline-offset-4 hover:underline" to="/politicas">Guía de compra y envíos</Link></li>
-            <li><Link className="inline-block py-2 text-navy underline-offset-4 hover:underline" to="/politicas#preventas">Cómo funcionan las preventas</Link></li>
-            <li><Link className="inline-block py-2 text-navy underline-offset-4 hover:underline" to="/politicas#garantia">Reclamos dentro de {BRAND.claimDays} días</Link></li>
+            <li><Link className="inline-block py-2 font-bold text-primary-dark underline-offset-4 hover:underline" to="/politicas">{t('footer.guide')}</Link></li>
+            <li><Link className="inline-block py-2 text-navy underline-offset-4 hover:underline" to="/politicas#preventas">{t('footer.preorders')}</Link></li>
+            <li><Link className="inline-block py-2 text-navy underline-offset-4 hover:underline" to="/politicas#garantia">{t('footer.claims', { days: BRAND.claimDays })}</Link></li>
           </ul>
         </div>
 
         <div>
-          <h2 className="font-title text-lg font-bold">Escríbenos</h2>
+          <h2 className="font-title text-lg font-bold">{t('footer.write')}</h2>
           <a
-            href={waLink(GENERAL_WA_MESSAGE)}
+            href={waLink(generalMessage(lang))}
             target="_blank"
             rel="noopener noreferrer"
             className="vv-btn vv-btn-primary mt-3"
@@ -40,24 +42,24 @@ export default function Footer() {
           </a>
           {linked.length > 0 && (
             <>
-              <h2 className="mt-6 font-title text-lg font-bold">Síguenos</h2>
-              <ul className="mt-2 flex flex-wrap gap-2" aria-label="Redes sociales">
+              <h2 className="mt-6 font-title text-lg font-bold">{t('footer.follow')}</h2>
+              <ul className="mt-2 flex flex-wrap gap-2" aria-label={t('footer.social')}>
                 {linked.map((s) => (
                   <li key={s.id}>
                     <a className="vv-btn vv-btn-ghost" href={s.url} target="_blank" rel="noopener noreferrer">{s.label}</a>
                   </li>
                 ))}
               </ul>
-              <p className="mt-3 text-sm text-muted">En Facebook están las calificaciones de compradores de Lima, provincias y el extranjero.</p>
+              <p className="mt-3 text-sm text-muted">{t('footer.ratings')}</p>
             </>
           )}
           {unlinked.length > 0 && (
-            <p className="mt-4 text-sm text-muted">Búscanos como Vitrina Vintage en {unlinked.join(', ')}.</p>
+            <p className="mt-4 text-sm text-muted">{t('footer.findUs', { list: unlinked.join(', ') })}</p>
           )}
         </div>
       </div>
       <p className="mx-auto mt-8 max-w-6xl px-4 font-display text-xs text-muted">
-        © {new Date().getFullYear()} VITRINA VINTAGE · COLECCIONISTAS COMO TÚ
+        © {new Date().getFullYear()} VITRINA VINTAGE · {t('footer.tagline')}
       </p>
     </footer>
   )

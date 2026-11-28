@@ -18,8 +18,9 @@ const toBlob = (canvas, quality) =>
 /**
  * @param {Blob} file
  * @param {{ createImageBitmap?: Function, createCanvas?: (w, h) => HTMLCanvasElement }} env  inyectable en pruebas
+ * @param {{ fullMax?: number }} [options]  lado mayor de la versión grande (banners usan más que productos)
  */
-export async function toWebpVariants(file, env = {}) {
+export async function toWebpVariants(file, env = {}, { fullMax = FULL_MAX } = {}) {
   const decode = env.createImageBitmap ?? ((f) => createImageBitmap(f, { imageOrientation: 'from-image' }))
   const makeCanvas = env.createCanvas ?? ((w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h }))
   const bitmap = await decode(file)
@@ -29,7 +30,7 @@ export async function toWebpVariants(file, env = {}) {
     canvas.getContext('2d').drawImage(bitmap, 0, 0, size.w, size.h)
     return { blob: await toBlob(canvas, quality), ...size }
   }
-  const full = await render(FULL_MAX, 0.8)
+  const full = await render(fullMax, 0.8)
   const thumb = await render(THUMB_MAX, 0.75)
   bitmap.close?.()
   return { full: full.blob, thumb: thumb.blob, w: full.w, h: full.h }

@@ -3,6 +3,7 @@
 import { createContext, createElement, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { safeStorage } from '../../lib/storage.js'
 import { isPriceOnRequest, maxQty, unitPrice } from '../../shared/pricing.js'
+import { translator } from '../../shared/i18n/index.js'
 
 export const CART_KEY = 'vv:cart:v1'
 
@@ -39,38 +40,41 @@ function reducer(lines, action) {
   }
 }
 
-/** Revisa cada línea contra el catálogo actual. Pura: devuelve las líneas válidas y los avisos. */
-export function revalidateLines(lines, products) {
+/**
+ * Revisa cada línea contra el catálogo actual. Pura: devuelve las líneas válidas y los avisos.
+ * @param {Function} [t]  traductor de los avisos (por defecto español)
+ */
+export function revalidateLines(lines, products, t = translator('es')) {
   const byCode = new Map(products.map((p) => [p.code, p]))
   const kept = []
   const notices = []
   for (const line of lines) {
     const p = byCode.get(line.code)
     if (!p || p.status === 'hidden') {
-      notices.push(`${line.code} ya no está disponible`)
+      notices.push(t('notice.unavailable', { code: line.code }))
       continue
     }
     if (p.status === 'sold') {
-      notices.push(`${line.code} ya fue vendido`)
+      notices.push(t('notice.sold', { code: line.code }))
       continue
     }
     if (isPriceOnRequest(p)) {
-      notices.push(`${line.code} ya no tiene precio publicado; consúltalo por WhatsApp`)
+      notices.push(t('notice.onRequest', { code: line.code }))
       continue
     }
     if (unitPrice(p, line.variant) == null) {
       notices.push(line.variant
-        ? `${line.code}: la versión «${line.variant}» ya no está disponible`
-        : `${line.code} ya no tiene precio publicado`)
+        ? t('notice.variantGone', { code: line.code, variant: line.variant })
+        : t('notice.noPrice', { code: line.code }))
       continue
     }
     const max = maxQty(p)
     if (max <= 0) {
-      notices.push(`${line.code} ya fue vendido`)
+      notices.push(t('notice.sold', { code: line.code }))
       continue
     }
     if (line.qty > max) {
-      notices.push(`${line.code}: solo quedan ${max}, ajustamos tu cantidad`)
+      notices.push(t('notice.capped', { code: line.code, n: max }))
       kept.push({ ...line, qty: max })
       continue
     }
@@ -121,8 +125,8 @@ export function CartProvider({ products = [], children }) {
     dispatch({ type: 'replace', lines: [] })
   }, [])
 
-  const revalidate = useCallback((currentProducts) => {
-    const result = revalidateLines(linesRef.current, currentProducts)
+  const revalidate = useCallback((currentProducts, t) => {
+    const result = revalidateLines(linesRef.current, currentProducts, t)
     linesRef.current = result.lines
     dispatch({ type: 'replace', lines: result.lines })
     return result

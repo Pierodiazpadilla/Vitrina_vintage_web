@@ -2,12 +2,15 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { visibleNavItems } from '../../shared/navigation.js'
 import { filtersToParams } from '../../shared/search.js'
-import { waLink } from '../../shared/whatsapp.js'
-import { BRAND, GENERAL_WA_MESSAGE } from '../../shared/brand.js'
+import { generalMessage, waLink } from '../../shared/whatsapp.js'
+import { BRAND } from '../../shared/brand.js'
+import { navLabel } from '../../shared/labels.js'
+import { useLocale } from '../../lib/locale.jsx'
 import { useCatalog } from '../../lib/catalogContext.jsx'
 import { useCart } from '../cart/cartStore.js'
 import SearchBox from '../catalog/SearchBox.jsx'
 import { IconBag, IconWhatsApp } from './icons.jsx'
+import PrefsSwitch from './PrefsSwitch.jsx'
 
 export const navHref = (item) => `/?${filtersToParams(item.filters).toString()}#catalogo`
 
@@ -22,6 +25,7 @@ function isActive(item, location) {
 export default function Navbar() {
   const { products, loading } = useCatalog()
   const { count, openPanel } = useCart()
+  const { t, lang } = useLocale()
   const location = useLocation()
   const items = visibleNavItems(products)
   const [compact, setCompact] = useState(false)
@@ -41,22 +45,23 @@ export default function Navbar() {
 
   return (
     <header className="sticky top-0 z-30 bg-surface" style={{ borderBottom: 'var(--divider)' }}>
-      <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 pb-2 pt-2 lg:gap-6 lg:pb-3 lg:pt-3">
-        <Link to="/" className="shrink-0" aria-label="Vitrina Vintage, ir al inicio">
+      <div className="mx-auto flex max-w-6xl items-center gap-2 px-4 pb-2 pt-2 sm:gap-3 lg:gap-6 lg:pb-3 lg:pt-3">
+        <Link to="/" className="shrink-0" aria-label={t('nav.home')}>
           <img
             src={BRAND.logo}
             alt="Vitrina Vintage"
             width="460"
             height="182"
-            className="h-11 w-auto lg:h-14"
+            className="h-9 w-auto min-[400px]:h-11 lg:h-14"
           />
         </Link>
 
         <SearchBox className="hidden flex-1 lg:block lg:max-w-md" />
 
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
+          <PrefsSwitch />
           <a
-            href={waLink(GENERAL_WA_MESSAGE)}
+            href={waLink(generalMessage(lang))}
             target="_blank"
             rel="noopener noreferrer"
             className="vv-btn vv-btn-ghost hidden lg:inline-flex"
@@ -66,11 +71,11 @@ export default function Navbar() {
           <button
             type="button"
             onClick={openPanel}
-            className="vv-btn vv-btn-navy relative px-3"
-            aria-label={`Mi lista de pedido, ${count} ${count === 1 ? 'producto' : 'productos'}`}
+            className="vv-btn vv-btn-navy relative px-2 sm:px-3"
+            aria-label={t('nav.cart', { n: count })}
           >
             <IconBag />
-            <span className="hidden sm:inline">Mi lista</span>
+            <span className="hidden sm:inline">{t('nav.myList')}</span>
             <span
               data-testid="cart-count"
               className="min-w-[1.5rem] rounded-[3px] bg-card px-1 font-mono text-sm font-bold text-navy"
@@ -87,7 +92,7 @@ export default function Navbar() {
 
       {(items.length > 0 || loading) && (
         <nav
-          aria-label="Categorías"
+          aria-label={t('nav.categories')}
           className={`overflow-hidden transition-[max-height] duration-150 lg:max-h-none ${compact ? 'max-h-0' : 'max-h-16'}`}
         >
           <ul className="vv-scroll-x mx-auto flex max-w-6xl gap-2 overflow-x-auto px-4 pb-3">
@@ -105,7 +110,7 @@ export default function Navbar() {
                     }`}
                     style={{ border: 'var(--border-hard)' }}
                   >
-                    {item.label}
+                    {navLabel(t, item)}
                   </Link>
                 </li>
               )

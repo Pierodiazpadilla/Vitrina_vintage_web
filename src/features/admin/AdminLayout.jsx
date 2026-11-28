@@ -6,6 +6,8 @@ const LINKS = [
   { to: '/admin/revision', label: 'Revisión rápida' },
   { to: '/admin/nuevo', label: 'Nuevo producto' },
   { to: '/admin/productos', label: 'Productos' },
+  { to: '/admin/banners', label: 'Banners' },
+  { to: '/admin/configuracion', label: 'Configuración' },
 ]
 
 export default function AdminLayout() {

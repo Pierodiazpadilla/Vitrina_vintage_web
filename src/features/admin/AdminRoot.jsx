@@ -10,6 +10,8 @@ import LoadingFace from '../catalog/LoadingFace.jsx'
 const ReviewQueue = lazy(() => import('./ReviewQueue.jsx'))
 const NewProduct = lazy(() => import('./NewProduct.jsx'))
 const ProductsAdmin = lazy(() => import('./ProductsAdmin.jsx'))
+const BannersAdmin = lazy(() => import('./BannersAdmin.jsx'))
+const SettingsAdmin = lazy(() => import('./SettingsAdmin.jsx'))
 
 function useNoIndex() {
   useEffect(() => {
@@ -38,6 +40,8 @@ export default function AdminRoot({ session }) {
           <Route path="revision" element={<Suspense fallback={<LoadingFace />}><ReviewQueue /></Suspense>} />
           <Route path="nuevo" element={<Suspense fallback={<LoadingFace />}><NewProduct /></Suspense>} />
           <Route path="productos" element={<Suspense fallback={<LoadingFace />}><ProductsAdmin /></Suspense>} />
+          <Route path="banners" element={<Suspense fallback={<LoadingFace />}><BannersAdmin /></Suspense>} />
+          <Route path="configuracion" element={<Suspense fallback={<LoadingFace />}><SettingsAdmin /></Suspense>} />
           <Route path="*" element={<Navigate to="revision" replace />} />
         </Route>
       </Routes>

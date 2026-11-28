@@ -1,0 +1,154 @@
+import { LANGS, MESSAGES, localized, translate, translator } from '../../src/shared/i18n/index.js'
+import { categoryLabel, countryLabel, deliveryLabel, navLabel, paymentNote, tagLabel } from '../../src/shared/labels.js'
+import { CATEGORIES } from '../../src/shared/catalogRules.js'
+import { COUNTRIES, DELIVERY_OPTIONS, PAYMENT_METHODS, LOCATIONS } from '../../src/shared/checkoutRules.js'
+import { TAG_LABELS } from '../../src/shared/labels.js'
+import { NAV_ITEMS } from '../../src/shared/navigation.js'
+import { buildOrderMessage, buildProductMessage, generalMessage, GENERAL_MESSAGE } from '../../src/shared/whatsapp.js'
+import { primaryAction } from '../../src/features/catalog/productActions.js'
+import { activeChips } from '../../src/features/catalog/Filters.jsx'
+import { revalidateLines } from '../../src/features/cart/cartStore.js'
+import { missingFields, INITIAL_CHECKOUT } from '../../src/features/cart/CheckoutForm.jsx'
+import { PRODUCTS } from '../fixtures/products.js'
+
+const byCode = (code) => PRODUCTS.find((p) => p.code === code)
+
+describe('translate / translator', () => {
+  it('traduce, interpola y cae al español y luego al texto de los datos', () => {
+    expect(translate('en', 'cart.title')).toBe('MY LIST')
+    expect(translate('es', 'cart.title')).toBe('MI LISTA')
+    expect(translate('en', 'count.products', { n: 1 })).toBe('1 product')
+    expect(translate('es', 'count.products', { n: 3 })).toBe('3 productos')
+    expect(translate('en', 'category.futbol', null, 'Mundiales y Fútbol')).toBe('World Cups & Football')
+    // en español no hay clave: se usa el texto que ya viene en los datos
+    expect(translate('es', 'category.futbol', null, 'Mundiales y Fútbol')).toBe('Mundiales y Fútbol')
+    expect(translate('en', 'no.existe', null, 'respaldo')).toBe('respaldo')
+    expect(translate('en', 'no.existe')).toBe('no.existe')
+  })
+
+  it('un idioma desconocido usa español', () => {
+    expect(translator('fr')('cart.title')).toBe('MI LISTA')
+    expect(translator()('cart.title')).toBe('MI LISTA')
+  })
+
+  it('toda la interfaz en español tiene su versión en inglés', () => {
+    expect(LANGS).toEqual(['es', 'en'])
+    const missing = Object.keys(MESSAGES.es).filter((k) => !(k in MESSAGES.en))
+    expect(missing).toEqual([])
+  })
+
+  it('los datos del catálogo y del checkout tienen etiqueta en inglés', () => {
+    const t = translator('en')
+    const es = translator('es')
+    for (const slug of Object.keys(CATEGORIES)) expect(categoryLabel(t, slug)).not.toBe(`category.${slug}`)
+    for (const tag of Object.keys(TAG_LABELS)) expect(tagLabel(t, tag)).not.toBe(TAG_LABELS[tag])
+    for (const c of COUNTRIES) expect(MESSAGES.en[`country.${c.code}`]).toBeTruthy()
+    for (const d of DELIVERY_OPTIONS) {
+      for (const f of ['label', 'note', 'message']) expect(MESSAGES.en[`delivery.${d.id}.${f}`]).toBeTruthy()
+    }
+    for (const m of PAYMENT_METHODS) {
+      expect(MESSAGES.en[`payment.${m.id}.label`]).toBeTruthy()
+      if (m.note) expect(paymentNote(t, m)).toBe(MESSAGES.en[`payment.${m.id}.note`])
+      else expect(paymentNote(t, m)).toBe(null)
+    }
+    for (const loc of LOCATIONS) expect(MESSAGES.en[`location.${loc}`]).toBeTruthy()
+    for (const item of NAV_ITEMS) expect(navLabel(t, item)).not.toMatch(/^nav\./)
+    // en español, las etiquetas salen de los datos
+    expect(categoryLabel(es, 'variado')).toBe('Variados')
+    expect(countryLabel(es, 'US')).toBe('Estados Unidos')
+    expect(countryLabel(t, 'US')).toBe('United States')
+    expect(deliveryLabel(es, DELIVERY_OPTIONS[0])).toBe(DELIVERY_OPTIONS[0].label)
+  })
+})
+
+describe('localized: textos de producto con fallback', () => {
+  const p = { title: 'Álbum Mundial', title_en: 'World Cup album', extras: 'Póster', extras_en: '   ', condition: 'Sellado', condition_en: null }
+
+  it('en inglés usa *_en cuando hay texto', () => {
+    expect(localized(p, 'title', 'en')).toBe('World Cup album')
+  })
+
+  it('sin traducción cargada (null, vacía o solo espacios) cae al español', () => {
+    expect(localized(p, 'extras', 'en')).toBe('Póster')
+    expect(localized(p, 'condition', 'en')).toBe('Sellado')
+    expect(localized({ title: 'Solo español' }, 'title', 'en')).toBe('Solo español')
+  })
+
+  it('en español siempre el español', () => {
+    expect(localized(p, 'title', 'es')).toBe('Álbum Mundial')
+    expect(localized(p, 'title')).toBe('Álbum Mundial')
+    expect(localized(null, 'title', 'en')).toBe('')
+  })
+})
+
+describe('WhatsApp en inglés y en dólares', () => {
+  const EN_USD = { lang: 'en', currency: 'USD', rate: 3.75 }
+  const order = (extra = {}) => ({
+    lines: [{ product: { ...byCode('DB1082'), title_en: 'Dragon Ball Z 3 albums' }, variant: null, qty: 1 }],
+    location: 'extranjero',
+    country: 'US',
+    deliveryId: 'dhl',
+    paymentId: 'paypal',
+    name: 'Ana',
+    city: 'Miami',
+    acceptedPolicies: true,
+    ...extra,
+  })
+
+  it('el mensaje general sigue igual en español y se traduce en inglés', () => {
+    expect(GENERAL_MESSAGE).toBe(generalMessage('es'))
+    expect(generalMessage('en')).toBe('Hi *Vitrina Vintage*, I have a question about an album in the catalog.')
+  })
+
+  it('pedido: título en inglés, montos en USD, recargos convertidos y total en soles como referencia', () => {
+    const msg = buildOrderMessage(order(), EN_USD)
+    expect(msg).toContain("I'd like to place this order:")
+    expect(msg).toContain('- [DB1082] Dragon Ball Z 3 albums (x1) — $ 66.67 USD')
+    // PayPal en América: 8 % de S/ 250 = S/ 20 → $ 5.33 USD; total S/ 270 → $ 72.00 + $10 fijos = $ 82.00 USD
+    expect(msg).toContain('*Subtotal:* $ 66.67 USD')
+    expect(msg).toContain('*Payment fee:* $ 5.33 USD (PayPal +8%) + $10 USD fixed PayPal fee')
+    expect(msg).toContain('*Total:* $ 82.00 USD (S/ 270.00)')
+    expect(msg).toContain('*Delivery:* DHL international — Miami, United States (shipping to be quoted, about $55–80 USD)')
+    expect(msg).toContain('*Customer:* Ana')
+    expect(msg).toContain('I accept the purchase, shipping and pre-order policies (claims period: 5 days).')
+    expect(msg).not.toMatch(/S\/ 250/)
+  })
+
+  it('en español y soles el pedido no cambia (sin referencia extra)', () => {
+    const msg = buildOrderMessage(order())
+    expect(msg).toContain('- [DB1082] Dragon Ball Z 3 álbum (x1) — S/ 250.00')
+    expect(msg).toContain('*Total:* S/ 270.00 + $10 USD')
+  })
+
+  it('producto sin traducción usa el título en español; precio a consultar no se convierte', () => {
+    const msg = buildProductMessage(byCode('VR1111'), { kind: 'pedir', ...EN_USD })
+    expect(msg).toBe("Hi *Vitrina Vintage*, I'd like to order this product:\n\n- [VR1111] Álbum STRANGER THINGS — $ 13.33 USD\n\nIs it still available?")
+    const ask = buildProductMessage(byCode('PV0001'), { kind: 'consultar', ...EN_USD })
+    expect(ask).not.toMatch(/\$|S\//)
+    expect(ask).toContain('price and arrival date')
+  })
+
+  it('primaryAction traduce la etiqueta y arma el mensaje en el idioma y moneda elegidos', () => {
+    const a = primaryAction(byCode('VR1111'), null, EN_USD)
+    expect(a).toMatchObject({ kind: 'pedir', label: 'Order on WhatsApp', short: 'Order' })
+    expect(decodeURIComponent(a.href)).toContain('$ 13.33 USD')
+    expect(primaryAction(byCode('PV0001'), null, { lang: 'en' }).label).toBe('Ask on WhatsApp')
+    expect(primaryAction(byCode('VR1111')).label).toBe('Pedir por WhatsApp')
+  })
+})
+
+describe('textos derivados en inglés', () => {
+  it('chips de filtros con precio en USD', () => {
+    const chips = activeChips({ cat: ['futbol'], min: 75, preorder: true }, { lang: 'en', currency: 'USD', rate: 3.75 })
+    expect(chips.map((c) => c.label)).toEqual(['World Cups & Football', 'Pre-orders', 'From $ 20 USD'])
+    expect(activeChips({ min: 50 }).map((c) => c.label)).toEqual(['Desde S/ 50'])
+  })
+
+  it('avisos de la lista y campos faltantes', () => {
+    const t = translator('en')
+    const { notices } = revalidateLines([{ code: 'NOPE', variant: null, qty: 1 }], PRODUCTS, t)
+    expect(notices).toEqual(['NOPE is no longer available'])
+    expect(missingFields(INITIAL_CHECKOUT, t)).toEqual(['meeting point', 'payment method', 'name', 'accept the policies'])
+    expect(missingFields(INITIAL_CHECKOUT)).toContain('método de pago')
+  })
+})

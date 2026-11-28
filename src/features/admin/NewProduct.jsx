@@ -1,5 +1,5 @@
 // Alta de producto desde el celular o la PC: fotos → OCR en el navegador → formulario prellenado (spec §10.2).
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { parseBanner } from '../../shared/parseBanner.js'
 import { licenseFromText } from '../../shared/catalogRules.js'
@@ -9,6 +9,9 @@ import { useAdminApi, ValidationError } from './adminApi.js'
 import { md5OfFile } from './browserImages.js'
 import * as browserOcr from './browserOcr.js'
 import ProductForm from './ProductForm.jsx'
+import PhotoEditor from './PhotoEditor.jsx'
+
+const isImage = (f) => f.type.startsWith('image/') || /\.(jpe?g|png|webp|heic)$/i.test(f.name)
 
 export function formFromOcr(reads, md5s) {
   const parsed = mergeParsed(reads.map((r) => parseBanner(r.text, { confidence: r.confidence })))
@@ -48,20 +51,54 @@ export default function NewProduct() {
   const [message, setMessage] = useState(null)
   const [done, setDone] = useState(null)
 
-  useEffect(() => () => items.forEach((i) => i.url && URL.revokeObjectURL?.(i.url)), [items])
+  // Vistas previas locales: se liberan al quitar la foto o al salir (no al reordenar).
+  const previews = useRef(new Set())
+  useEffect(() => () => previews.current.forEach((u) => URL.revokeObjectURL?.(u)), [])
+  const release = (list) => list.forEach((i) => {
+    if (i.url) URL.revokeObjectURL?.(i.url)
+    previews.current.delete(i.url)
+  })
+
+  async function toItems(files, skip = new Set()) {
+    const loaded = []
+    for (const file of files) {
+      const md5 = await md5OfFile(file)
+      if (skip.has(md5)) continue
+      skip.add(md5)
+      const url = URL.createObjectURL?.(file) ?? ''
+      if (url) previews.current.add(url)
+      loaded.push({ file, md5, url })
+    }
+    return loaded
+  }
+
+  /** Reordenar / portada / quitar antes de subir. La primera es la portada y la que se subió primero al OCR. */
+  function changeItems(next) {
+    release(items.filter((i) => !next.includes(i)))
+    if (!next.length) return reset()
+    setItems(next)
+    setForm((f) => f && { ...f, file_hashes: next.map((i) => i.md5) })
+  }
+
+  /** Fotos extra con el formulario ya prellenado: no se vuelve a leer el OCR. */
+  async function addMore(fileList) {
+    const extra = await toItems([...fileList].filter(isImage), new Set(items.map((i) => i.md5)))
+    if (!extra.length) return
+    const next = [...items, ...extra]
+    setItems(next)
+    setForm((f) => f && { ...f, file_hashes: next.map((i) => i.md5) })
+  }
 
   async function onFiles(fileList) {
-    const files = [...fileList].filter((f) => f.type.startsWith('image/') || /\.(jpe?g|png|webp|heic)$/i.test(f.name))
+    const files = [...fileList].filter(isImage)
     if (!files.length) return
+    release(items)
     setMessage(null)
     setDone(null)
     setForm(null)
     setDuplicates([])
     setErrors([])
-    const loaded = []
-    for (const file of files) {
-      loaded.push({ file, md5: await md5OfFile(file), url: URL.createObjectURL?.(file) ?? '' })
-    }
+    const loaded = await toItems(files)
     setItems(loaded)
     const reads = []
     try {
@@ -117,7 +154,8 @@ export default function NewProduct() {
     }
   }
 
-  const reset = () => {
+  function reset() {
+    release(items)
     setItems([])
     setForm(null)
     setDone(null)
@@ -155,7 +193,19 @@ export default function NewProduct() {
       </div>
       <p className="text-sm text-muted">La primera foto es la portada. Leemos el banner (precio, código, editorial) y prellenamos los datos.</p>
 
-      {items.length > 0 && (
+      {items.length > 0 && form && (
+        <PhotoEditor
+          items={items}
+          srcOf={(i) => i.url}
+          keyOf={(i) => i.md5}
+          onChange={changeItems}
+          onAdd={addMore}
+          busy={!!busy}
+          note="★ elige la portada. El texto ya se leyó de la primera foto; agregar o reordenar no cambia los datos."
+        />
+      )}
+
+      {items.length > 0 && !form && (
         <ul className="flex flex-wrap gap-2" aria-label="Fotos elegidas">
           {items.map((i) => (
             <li key={i.md5}><img src={i.url} alt={i.file.name} className="h-20 w-20 rounded-brand bg-card object-cover" style={{ border: 'var(--border-hard)' }} /></li>

@@ -62,6 +62,14 @@ export function fakeApi(overrides = {}) {
     uploadImages: vi.fn(async () => [{ path: 'p', full: '/f.webp', thumb: '/t.webp', w: 1, h: 1 }]),
     findDuplicates: vi.fn(async () => []),
     appendImages: vi.fn(async (row) => row),
+    removeImageFiles: vi.fn(async () => undefined),
+    listBanners: vi.fn(async () => []),
+    createBanner: vi.fn(async (form) => ({ id: 'b-new', image_url: '/b.webp', ...form })),
+    updateBanner: vi.fn(async (id, patch) => ({ id, image_url: '/b.webp', ...patch })),
+    deleteBanner: vi.fn(async () => undefined),
+    reorderBanners: vi.fn(async () => undefined),
+    getSettings: vi.fn(async () => ({ id: 1, usd_exchange_rate: '3.7500', updated_at: '2026-11-28T12:00:00Z' })),
+    updateExchangeRate: vi.fn(async (rate) => ({ id: 1, usd_exchange_rate: Number(rate), updated_at: '2026-11-28T13:00:00Z' })),
     ...overrides,
   }
 }

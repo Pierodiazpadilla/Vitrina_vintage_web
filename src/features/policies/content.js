@@ -133,3 +133,139 @@ export const POLICY_TABS = [
     ],
   },
 ]
+
+// English version of the same policies (same tab ids, so /politicas#preventas works in both languages).
+export const POLICY_TABS_EN = [
+  {
+    id: 'lima',
+    label: 'Lima: free',
+    intro: 'Free deliveries at meeting points in Lima. Here you can pay cash on delivery.',
+    blocks: [
+      { title: 'Free meeting points', items: [...PICKUP_POINTS, 'Other Metropolitano stations, on request.'] },
+      {
+        title: 'Motorbike courier arranged by the store (InDrive)',
+        text: 'We choose verified drivers. We quote the delivery first; delivery is paid on arrival and the product is paid before dispatch.',
+      },
+      {
+        title: 'Motorbike courier arranged by you',
+        text: 'If you book your own courier to the point we indicate, you take full responsibility for tracking, paying the courier and receiving the package.',
+      },
+      {
+        title: 'Payments in Peru',
+        items: [
+          'Cash: only for free cash-on-delivery handovers in Lima.',
+          'Bank transfer: BCP, BBVA, Interbank or Scotiabank.',
+          'Digital wallets: Yape and Plin.',
+          'Credit card through a secure Mercado Pago link: an approximate 7% fee charged by the gateway is added.',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'envios-peru',
+    label: 'Shipping in Peru',
+    intro: 'We only work with Olva Courier and Shalom. The buyer covers shipping and the product is paid before shipping.',
+    blocks: [
+      {
+        title: 'Olva Courier',
+        text: 'Delivers to an agency or your address. The product and the shipping cost (quoted and approved by you) are paid before shipping.',
+      },
+      {
+        title: 'Shalom',
+        text: 'Only delivers to the agency in the district you choose. The product is paid before shipping; shipping is paid on pickup at destination.',
+      },
+      {
+        title: 'If something happens on the way',
+        text: 'In case of accidents, theft, loss or damage in transit, the store is not directly responsible, but we step in and handle everything needed so the courier compensates you or addresses your claim.',
+      },
+      {
+        title: 'Delivery times',
+        text: "They depend on each carrier (traffic, logistics delays, internal scheduling). We can't speed up their processes, but we follow up until delivery.",
+      },
+    ],
+  },
+  {
+    id: 'internacional',
+    label: 'International DHL',
+    intro: 'We ship abroad exclusively with DHL. The product and the quoted shipping are paid before dispatch.',
+    blocks: [
+      {
+        title: 'Destinations with proven shipments',
+        text: 'Mexico, Costa Rica, Chile, Bolivia, Spain, Argentina, Brazil, Italy, El Salvador, Ecuador, France and the United States.',
+      },
+      {
+        title: 'Reference rate',
+        text: 'About $55–80 USD for a 3 to 4 kg package. It varies with weight, volume, city and postal code.',
+      },
+      {
+        title: 'To save on freight',
+        text: 'Group several collections to make the most of the quoted weight, even in group purchases between collectors. We also ship single products.',
+      },
+      {
+        title: 'Payments from abroad',
+        items: [
+          'Western Union or MoneyGram: you cover, in your country, the fee for sending money to Peru.',
+          'PayPal: a fixed $10 USD withdrawal fee (mandatory) and an approximate 8% deposit fee, which normally applies across the Americas and not in Europe or Asia (confirmed at the time of purchase).',
+          'Compare which option suits you best based on the fees in your country.',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'preventas',
+    label: 'Pre-orders',
+    intro: 'Applies to Vitrina Vintage and REX ¡Colecciónalos!. By buying a pre-order you declare that you have read and accepted these conditions.',
+    blocks: [
+      { title: 'Reservation', text: 'Any pre-order product is reserved with full payment.' },
+      {
+        title: 'Partial payments (exceptional)',
+        text: "If we exceptionally accept split payments, completing the payment before the pre-order closes is your responsibility: we don't send reminders. If you don't complete it in time, you lose the pre-order price, you pay the current regular price and the amounts paid are not refunded.",
+      },
+      {
+        title: 'Pre-orders without a closing date',
+        text: "We may close them at any time without notice. If you haven't finished paying by then, you move to the regular price and payments are not refunded.",
+      },
+      {
+        title: 'Cancellation or change due to force majeure',
+        text: 'If the pre-order is changed or cancelled for reasons beyond the store (manufacturer, distributor, importer, production, availability or logistics), you choose between a full refund of what you paid or an exchange for another product.',
+      },
+      {
+        title: "If we don't deliver",
+        text: "If the product doesn't match what was offered or isn't delivered on the stated date or range, you can ask for a full refund or an exchange for another product.",
+      },
+    ],
+  },
+  {
+    id: 'garantia',
+    label: 'Warranty and claims',
+    intro: 'Every collection is checked before delivery. The listing details the price, whether it is complete or incomplete and exactly what it includes.',
+    blocks: [
+      {
+        title: 'Claims period: 5 days',
+        text: 'Claims are only accepted within 5 calendar days after delivery or shipping of a complete collection, partial collection or lot (album with sticker set, card set, etc.), according to the conditions of the original listing.',
+      },
+      {
+        title: 'Originals and replicas',
+        text: 'Most products are original. If an item is a replica, reprint or unofficial, the listing says so and it carries the Replica label.',
+      },
+      {
+        title: 'Sealed boxes and packs',
+        text: "They are never opened or tampered with. We can't answer for chance: number of specials, duplicates, factory-stuck stickers or whether you complete the collection with 1 to 5 boxes.",
+      },
+      {
+        title: 'Exchanges and cancellations',
+        items: [
+          'If you change your mind about a purchase without a deposit or want an exchange, let us know the same day.',
+          'With a deposit or advance payment, cancellation is not accepted: the product is taken off sale for other customers and the deposit is not refunded.',
+        ],
+      },
+      {
+        title: 'Ratings',
+        text: 'You can see recent ratings from buyers in Lima, the provinces and abroad in the "Ratings" section of our Facebook page, as well as on Instagram and TikTok.',
+      },
+    ],
+  },
+]
+
+/** Pestañas de la guía en el idioma activo. */
+export const policyTabs = (lang) => (lang === 'en' ? POLICY_TABS_EN : POLICY_TABS)

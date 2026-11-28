@@ -2,8 +2,13 @@
 import { createContext, useContext } from 'react'
 import { supabase } from '../../lib/supabase.js'
 import { validateForPublish } from '../../shared/validation.js'
+import { removedImages, storagePathsOf } from '../../shared/imageList.js'
+import { normalizeLink, storagePathFromUrl } from '../../shared/banners.js'
+import { parseRate } from '../../shared/currency.js'
 
 export const BUCKET = 'catalog'
+/** Lado mayor de la imagen de banner (recomendado 1600×600). */
+export const BANNER_MAX = 1600
 
 /** Estados válidos (mismo check que supabase/schema.sql). */
 export const STATUSES = ['published', 'draft', 'sold', 'hidden']
@@ -29,8 +34,24 @@ const union = (a = [], b = []) => [...new Set([...(a ?? []), ...(b ?? [])])]
 export const EDITABLE = [
   'code', 'code_is_temp', 'title', 'price', 'discount_percent', 'category', 'is_original', 'era', 'condition',
   'tags', 'variants', 'editorial', 'year', 'extras', 'stock', 'is_preorder', 'preorder_eta', 'images', 'image_url',
-  'featured_rank',
+  'featured_rank', 'file_hashes', 'title_en', 'extras_en', 'condition_en',
 ]
+
+/** Columnas editables de un banner. */
+export const BANNER_EDITABLE = ['title', 'subtitle', 'link_url', 'is_active', 'sort_order']
+
+/** Limpia y valida lo que viene del formulario de banners (lanza Error si el enlace no es válido). */
+export function toBannerPatch(form) {
+  const patch = {}
+  for (const k of BANNER_EDITABLE) if (k in form) patch[k] = form[k]
+  for (const k of ['title', 'subtitle']) {
+    if (k in patch) patch[k] = String(patch[k] ?? '').trim() || null
+  }
+  if ('link_url' in patch) patch.link_url = normalizeLink(patch.link_url)
+  if ('is_active' in patch) patch.is_active = !!patch.is_active
+  if ('sort_order' in patch) patch.sort_order = Math.max(0, Math.floor(Number(patch.sort_order) || 0))
+  return patch
+}
 
 /** Limpia y tipa lo que viene del formulario. */
 export function toPatch(form) {
@@ -50,7 +71,7 @@ export function toPatch(form) {
     const prices = patch.variants.map((v) => v.price).filter((n) => n > 0)
     if (prices.length) patch.price = Math.min(...prices)
   }
-  for (const k of ['title', 'condition', 'editorial', 'extras', 'preorder_eta', 'era']) {
+  for (const k of ['title', 'condition', 'editorial', 'extras', 'preorder_eta', 'era', 'title_en', 'extras_en', 'condition_en']) {
     if (k in patch && typeof patch[k] === 'string') patch[k] = patch[k].trim() || null
   }
   if ('images' in patch) patch.image_url = patch.images?.[0]?.full ?? null
@@ -118,7 +139,22 @@ export function createAdminApi(client = supabase, deps = {}) {
         }
         if (status === 'sold') row.stock = 0
       }
-      return must(await table().update(row).eq('id', id).select('*').single())
+      const saved = must(await table().update(row).eq('id', id).select('*').single())
+      // Fotos quitadas en el editor: se borran de Storage solo después de guardar bien.
+      if ('images' in patch && current.images) {
+        await api.removeImageFiles(removedImages(current.images, saved?.images ?? row.images)).catch((e) => {
+          console.warn('No se pudieron borrar fotos quitadas de Storage:', e.message)
+        })
+      }
+      return saved
+    },
+
+    /** Borra de Storage los archivos (full + thumb) de estas fotos. */
+    async removeImageFiles(images) {
+      const paths = storagePathsOf(images)
+      if (!paths.length) return
+      const { error } = await client.storage.from(BUCKET).remove(paths)
+      if (error) throw new Error(error.message)
     },
 
     async createProduct(form, status = 'draft') {
@@ -190,11 +226,7 @@ export function createAdminApi(client = supabase, deps = {}) {
 
     /** Borra la fila y sus fotos de Storage. */
     async deleteProduct(product) {
-      const paths = (product.images ?? []).flatMap((img) => [`${img.path}-full.webp`, `${img.path}-thumb.webp`])
-      if (paths.length) {
-        const { error } = await client.storage.from(BUCKET).remove(paths)
-        if (error) throw new Error(error.message)
-      }
+      await api.removeImageFiles(product.images)
       must(await table().delete().eq('id', product.id))
     },
 
@@ -237,6 +269,65 @@ export function createAdminApi(client = supabase, deps = {}) {
         file_hashes: union(row.file_hashes, md5s),
         admin_edited: true,
       }).eq('id', row.id).select('*').single())
+    },
+
+    // ─────────────── Banners (public.banners + catalog/banners/) ───────────────
+
+    listBanners() {
+      return client.from('banners').select('*').order('sort_order', { ascending: true }).order('created_at', { ascending: true }).then(must)
+    },
+
+    /** Sube la imagen a catalog/banners/ y crea la fila. Si la fila falla, borra la imagen subida. */
+    async createBanner(form, file) {
+      if (!file) throw new Error('Elige una imagen para el banner.')
+      const patch = toBannerPatch(form)
+      const convert = deps.toWebpVariants ?? (await import('./browserImages.js')).toWebpVariants
+      const { full } = await convert(file, {}, { fullMax: BANNER_MAX })
+      const id = deps.randomId?.() ?? globalThis.crypto.randomUUID()
+      const path = `banners/${id}.webp`
+      const up = await client.storage.from(BUCKET).upload(path, full, { contentType: 'image/webp', upsert: false })
+      if (up.error) throw new Error(`No se pudo subir la imagen: ${up.error.message}`)
+      const image_url = client.storage.from(BUCKET).getPublicUrl(path).data.publicUrl
+      try {
+        return must(await client.from('banners').insert({ ...patch, image_url }).select('*').single())
+      } catch (e) {
+        await client.storage.from(BUCKET).remove([path])
+        throw e
+      }
+    },
+
+    async updateBanner(id, form) {
+      return must(await client.from('banners').update(toBannerPatch(form)).eq('id', id).select('*').single())
+    },
+
+    /** Borra la fila y su imagen (solo si vive en catalog/banners/). */
+    async deleteBanner(banner) {
+      must(await client.from('banners').delete().eq('id', banner.id))
+      const path = storagePathFromUrl(banner.image_url, BUCKET)
+      if (path?.startsWith('banners/')) {
+        const { error } = await client.storage.from(BUCKET).remove([path])
+        if (error) console.warn('No se pudo borrar la imagen del banner:', error.message)
+      }
+    },
+
+    // ─────────────── Configuración (public.store_settings, fila id = 1) ───────────────
+
+    async getSettings() {
+      return must(await client.from('store_settings').select('*').eq('id', 1).single())
+    },
+
+    /** Valida y guarda el tipo de cambio PEN → USD. Lanza Error con el motivo si no es válido. */
+    async updateExchangeRate(input) {
+      const parsed = parseRate(input)
+      if (!parsed.ok) throw new Error(parsed.error)
+      return must(await client.from('store_settings').update({ usd_exchange_rate: parsed.value }).eq('id', 1).select('*').single())
+    },
+
+    /** Guarda un nuevo orden: changes = [{ id, sort_order }] (solo las filas que cambiaron). */
+    async reorderBanners(changes) {
+      for (const { id, sort_order } of changes) {
+        must(await client.from('banners').update({ sort_order }).eq('id', id))
+      }
     },
   }
   return api

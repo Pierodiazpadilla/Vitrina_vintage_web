@@ -6,6 +6,7 @@ import ProductImage from './ProductImage.jsx'
 import Price from './Price.jsx'
 import { primaryAction } from './productActions.js'
 import { IconArrow, IconWhatsApp } from '../layout/icons.jsx'
+import { useLocale } from '../../lib/locale.jsx'
 
 const MAX_SLIDES = 4
 
@@ -25,17 +26,18 @@ export function heroProducts(products) {
 const pad = (n) => String(n).padStart(2, '0')
 
 function DPad({ onPrev, onNext, disabled }) {
+  const { t } = useLocale()
   const arm = 'absolute flex h-11 w-11 items-center justify-center bg-navy text-card disabled:opacity-60'
   return (
-    <div className="relative h-[132px] w-[132px] shrink-0" role="group" aria-label="Cambiar producto">
+    <div className="relative h-[132px] w-[132px] shrink-0" role="group" aria-label={t('hero.changeProduct')}>
       {/* brazos decorativos arriba/abajo */}
       <span aria-hidden="true" className="absolute left-[44px] top-0 h-11 w-11 rounded-t-[4px] bg-navy" />
       <span aria-hidden="true" className="absolute bottom-0 left-[44px] h-11 w-11 rounded-b-[4px] bg-navy" />
       <span aria-hidden="true" className="absolute left-[44px] top-[44px] h-11 w-11 bg-navy" />
-      <button type="button" onClick={onPrev} disabled={disabled} aria-label="Producto anterior" className={`${arm} left-0 top-[44px] rounded-l-[4px]`}>
+      <button type="button" onClick={onPrev} disabled={disabled} aria-label={t('hero.prev')} className={`${arm} left-0 top-[44px] rounded-l-[4px]`}>
         <IconArrow dir="left" width="18" height="18" />
       </button>
-      <button type="button" onClick={onNext} disabled={disabled} aria-label="Producto siguiente" className={`${arm} right-0 top-[44px] rounded-r-[4px]`}>
+      <button type="button" onClick={onNext} disabled={disabled} aria-label={t('hero.next')} className={`${arm} right-0 top-[44px] rounded-r-[4px]`}>
         <IconArrow dir="right" width="18" height="18" />
       </button>
     </div>
@@ -43,6 +45,7 @@ function DPad({ onPrev, onNext, disabled }) {
 }
 
 export default function Hero({ products }) {
+  const { t, text, options } = useLocale()
   const slides = heroProducts(products)
   const [index, setIndex] = useState(0)
   const touch = useRef(null)
@@ -54,10 +57,10 @@ export default function Hero({ products }) {
 
   if (!count) return null
   const current = slides[Math.min(index, count - 1)]
-  const action = primaryAction(current)
+  const action = primaryAction(current, null, options)
   const go = (delta) => setIndex((i) => (i + delta + count) % count)
   const allPreorders = slides.every((p) => p.is_preorder)
-  const heading = allPreorders ? 'NUEVAS PREVENTAS' : 'EN VITRINA'
+  const heading = allPreorders ? t('hero.titlePreorders') : t('hero.titleFeatured')
 
   const onTouchStart = (e) => { touch.current = e.touches[0].clientX }
   const onTouchEnd = (e) => {
@@ -69,7 +72,7 @@ export default function Hero({ products }) {
 
   return (
     <section
-      aria-roledescription="carrusel"
+      aria-roledescription={t('hero.carousel')}
       aria-label={heading.toLowerCase()}
       data-testid="hero"
       className="mx-auto grid max-w-6xl items-center gap-8 px-4 pb-10 pt-5 lg:grid-cols-[1fr_minmax(0,460px)] lg:gap-14 lg:pt-12"
@@ -83,19 +86,17 @@ export default function Hero({ products }) {
         <h1 className="font-display text-[28px] leading-[1.05] text-navy sm:text-[40px] lg:text-[52px]">{heading}</h1>
         <hr className="vv-divider my-4 w-24" />
         <p className="max-w-md text-[17px] leading-relaxed text-muted">
-          {allPreorders
-            ? 'Se separan con el pago total y te avisamos cuando llegan. Elige en la pantalla y reserva por WhatsApp.'
-            : 'Lo que más nos piden esta semana. Elige en la pantalla y pídelo por WhatsApp.'}
+          {allPreorders ? t('hero.textPreorders') : t('hero.textFeatured')}
         </p>
         {count > 1 && (
-          <ul className="mt-6 hidden gap-3 lg:flex" aria-label="Productos destacados">
+          <ul className="mt-6 hidden gap-3 lg:flex" aria-label={t('hero.featuredList')}>
             {slides.map((p, i) => (
               <li key={p.code}>
                 <button
                   type="button"
                   onClick={() => setIndex(i)}
                   aria-pressed={i === index}
-                  aria-label={p.title}
+                  aria-label={text(p, 'title')}
                   className={`vv-press block h-20 w-20 overflow-hidden rounded-brand bg-card ${i === index ? 'shadow-hard' : 'shadow-hard-sm opacity-70'}`}
                   style={{ border: 'var(--border-hard)' }}
                 >
@@ -106,7 +107,7 @@ export default function Hero({ products }) {
           </ul>
         )}
         <a href="#catalogo" className="mt-6 inline-flex min-h-[44px] items-center font-bold text-primary-dark underline underline-offset-4">
-          Ver todo el catálogo
+          {t('hero.seeAll')}
         </a>
       </div>
 
@@ -133,21 +134,21 @@ export default function Hero({ products }) {
             <ProductImage
               key={current.code}
               image={current.images?.[0]}
-              alt={current.title}
+              alt={text(current, 'title')}
               variant="full"
               sizes="(min-width: 1024px) 430px, 270px"
               priority
               className="aspect-[4/3] w-full object-contain"
             />
             {current.is_preorder && (
-              <span className="vv-sticker vv-sticker-cyan absolute left-2 top-2" style={{ transform: 'rotate(-2deg)' }}>Preventa</span>
+              <span className="vv-sticker vv-sticker-cyan absolute left-2 top-2" style={{ transform: 'rotate(-2deg)' }}>{t('product.preorder')}</span>
             )}
             {/* HUD inferior: nombre y precio */}
             <div className="absolute inset-x-0 bottom-0 bg-navy px-3 py-2 text-card">
-              <p className="line-clamp-1 font-title text-[15px] font-semibold">{current.title}</p>
+              <p className="line-clamp-1 font-title text-[15px] font-semibold">{text(current, 'title')}</p>
               <div className="flex items-baseline justify-between gap-2 [&_*]:!text-card">
                 <Price product={current} size="sm" />
-                {current.preorder_eta && <span className="hidden font-mono text-[11px] sm:inline">Llega: {current.preorder_eta}</span>}
+                {current.preorder_eta && <span className="hidden font-mono text-[11px] sm:inline">{t('product.eta', { eta: current.preorder_eta })}</span>}
               </div>
             </div>
           </Link>
@@ -163,13 +164,13 @@ export default function Hero({ products }) {
               rel="noopener noreferrer"
               className="vv-btn vv-btn-navy min-h-[56px] w-full text-base"
             >
-              <IconWhatsApp /> {action.kind === 'reservar' ? 'Reservar' : action.kind === 'consultar' ? 'Consultar precio' : 'Pedir'}
+              <IconWhatsApp /> {t(`hero.cta.${action.kind}`)}
             </a>
             <Link
               to={`/p/${current.code.toLowerCase()}`}
               className="vv-btn vv-btn-ghost w-full text-sm"
             >
-              Ver detalle
+              {t('hero.detail')}
             </Link>
           </div>
         </div>

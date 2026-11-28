@@ -7,7 +7,8 @@ const VISIBLE = new Set(['published', 'sold'])
 const compactCode = (s) => normalizeText(s).replace(/[\s-]/g, '')
 
 function haystack(p) {
-  return normalizeText([p.code, p.title, p.editorial, CATEGORIES[p.category], p.year].filter(Boolean).join(' '))
+  // incluye el título en inglés: quien navega en EN también encuentra por ese nombre
+  return normalizeText([p.code, p.title, p.title_en, p.editorial, CATEGORIES[p.category], p.year].filter(Boolean).join(' '))
 }
 
 /** Coincidencia exacta de código primero; luego productos que contienen todos los términos. */
