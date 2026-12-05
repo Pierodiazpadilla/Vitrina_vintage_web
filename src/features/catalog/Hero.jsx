@@ -64,8 +64,8 @@ function DPad({ onPrev, onNext, disabled }) {
   )
 }
 
-const CONSOLE_CLASS = 'mx-auto w-full max-w-[440px] rounded-[14px] rounded-br-[40px] bg-primary p-3.5 lg:max-w-none'
-const CONSOLE_STYLE = { border: 'var(--border-hard)', boxShadow: '6px 6px 0 var(--color-navy)' }
+const CONSOLE_CLASS = 'vv-theme-light mx-auto w-full max-w-[440px] rounded-[14px] rounded-br-[40px] bg-primary p-3.5 lg:max-w-none'
+const CONSOLE_STYLE = { border: 'var(--border-hard)', boxShadow: '6px 6px 0 var(--color-shadow)' }
 
 /** Cuadrícula de la portada: 8 + 4 columnas en escritorio; en móvil, banner arriba y consola debajo. */
 const GRID = 'mx-auto grid max-w-6xl grid-cols-1 items-stretch gap-5 px-4 pb-8 pt-5 lg:grid-cols-12 lg:pt-6'

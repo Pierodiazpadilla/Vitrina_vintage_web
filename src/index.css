@@ -2,7 +2,9 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
+/* .vv-theme-light: piezas que conservan los colores de marca también en modo oscuro (consola de la portada, leyenda del banner) */
+:root,
+.vv-theme-light {
   /* Marca */
   --color-primary: #1798B7;
   --color-primary-dark: #127A93;
@@ -14,9 +16,11 @@
   /* Derivados */
   --color-text: var(--color-navy);
   --color-text-muted: #4A5578;
+  --color-shadow: var(--color-navy); /* sombras duras (en oscuro se separan del borde) */
+  --color-ink: var(--color-navy);    /* texto sobre rellenos claros fijos (ámbar): siempre oscuro */
   --border-hard: 2px solid var(--color-navy);
-  --shadow-hard: 4px 4px 0 var(--color-navy);
-  --shadow-hard-sm: 2px 2px 0 var(--color-navy);
+  --shadow-hard: 4px 4px 0 var(--color-shadow);
+  --shadow-hard-sm: 2px 2px 0 var(--color-shadow);
   --radius: 6px;
 
   /* Derivados de interfaz (mezclas de los tokens de marca) */
@@ -25,12 +29,30 @@
   --color-accent-tint: color-mix(in srgb, var(--color-accent-warm) 18%, var(--color-card));
   --color-scrim: color-mix(in srgb, var(--color-navy) 55%, transparent);
   --divider: 4px solid var(--color-navy);
-  --shadow-lift: 8px 11px 0 var(--color-navy);
+  --shadow-lift: 8px 11px 0 var(--color-shadow);
 
   /* Relieve de la consola (caras planas, sin degradados) */
   --color-navy-deep: color-mix(in srgb, var(--color-navy) 55%, black);
   --color-navy-hi: color-mix(in srgb, var(--color-navy) 62%, var(--color-card));
   --color-card-deep: color-mix(in srgb, var(--color-navy) 40%, var(--color-card));
+  color-scheme: light;
+}
+
+/* Modo oscuro: "vitrina de noche". Se invierten los papeles: el azul marino pasa a ser el fondo y
+   la tinta (texto, bordes) se vuelve clara; el cian se aclara para mantener contraste AA. */
+:root[data-theme='dark'] {
+  --color-primary: #3BB9D8;
+  --color-primary-dark: #5FCDE6; /* relleno de CTA con texto oscuro (8:1) */
+  --color-navy: #E6ECF8;         /* tinta: texto, bordes, divisores */
+  --color-surface: #0E1430;
+  --color-card: #18213F;
+  --color-text-muted: #A6B1CC;
+  --color-shadow: #03060F;
+  --color-ink: #0E1430;
+  --color-scrim: color-mix(in srgb, #03060F 70%, transparent);
+  --color-navy-deep: #8D97B3;
+  --color-navy-hi: #FFFFFF;
+  color-scheme: dark;
 }
 
 html {
@@ -275,7 +297,7 @@ body {
   }
   .vv-sticker-cyan { background: var(--color-primary-dark); color: var(--color-card); }
   .vv-sticker-navy { background: var(--color-navy); color: var(--color-card); }
-  .vv-sticker-warm { background: var(--color-accent-warm); color: var(--color-navy); }
+  .vv-sticker-warm { background: var(--color-accent-warm); color: var(--color-ink); border-color: var(--color-ink); }
   .vv-sticker-mono { @apply font-mono font-medium; }
 
   /* Divisor grueso: eco de la barra del logo */

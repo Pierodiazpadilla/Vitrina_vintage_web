@@ -33,7 +33,7 @@ function Slide({ banner, index, count, current }) {
       <span aria-hidden="true" onContextMenu={blockContextMenu} className="vv-protect absolute inset-0" />
       {/* Título opcional superpuesto abajo a la izquierda (no le quita alto a la imagen) */}
       {(banner.title || banner.subtitle) && (
-        <span className="pointer-events-none absolute inset-x-0 bottom-0 block px-4 pb-3 pr-28 pt-10 text-card" style={CAPTION_SHADE}>
+        <span className="pointer-events-none absolute inset-x-0 bottom-0 block px-4 pb-3 pr-28 pt-10 text-card vv-theme-light" style={CAPTION_SHADE}>
           {banner.title && <span className="block font-title text-base font-bold leading-snug sm:text-lg">{banner.title}</span>}
           {banner.subtitle && <span className="block text-sm opacity-90">{banner.subtitle}</span>}
         </span>
@@ -80,7 +80,7 @@ export default function BannerCarousel({ banners = [], fill = false, className =
       <div
         data-testid="banner-frame"
         className={`relative aspect-video w-full overflow-hidden rounded-brand bg-card ${fill ? 'lg:aspect-auto lg:min-h-0 lg:flex-1' : ''}`}
-        style={{ border: 'var(--border-hard)', boxShadow: '6px 6px 0 var(--color-navy)' }}
+        style={{ border: 'var(--border-hard)', boxShadow: '6px 6px 0 var(--color-shadow)' }}
         onMouseEnter={() => setPaused(true)}
         onMouseLeave={() => setPaused(false)}
         onFocus={() => setPaused(true)}

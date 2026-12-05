@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { BRAND, SOCIAL_LINKS } from '../../shared/brand.js'
+import BrandLogo from './BrandLogo.jsx'
 import { generalMessage, waLink, WHATSAPP_NUMBER } from '../../shared/whatsapp.js'
 import { useLocale } from '../../lib/locale.jsx'
 import { IconWhatsApp } from './icons.jsx'
@@ -15,7 +16,7 @@ export default function Footer() {
     <footer className="mt-16 bg-card pb-28 lg:pb-10" style={{ borderTop: 'var(--divider)' }}>
       <div className="mx-auto grid max-w-6xl gap-8 px-4 pt-8 md:grid-cols-[1.2fr_1fr_1fr]">
         <div>
-          <img src={BRAND.logo} alt="Vitrina Vintage" width="460" height="182" loading="lazy" className="h-16 w-auto" />
+          <BrandLogo loading="lazy" className="h-16 w-auto" />
           <p className="mt-3 max-w-xs text-sm text-muted">
             {t('footer.about')}
           </p>

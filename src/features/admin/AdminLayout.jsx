@@ -1,6 +1,6 @@
 import { NavLink, Outlet } from 'react-router-dom'
 import { useAdminSession } from './auth.js'
-import { BRAND } from '../../shared/brand.js'
+import BrandLogo from '../layout/BrandLogo.jsx'
 
 const LINKS = [
   { to: '/admin/revision', label: 'Revisión rápida' },
@@ -18,7 +18,7 @@ export default function AdminLayout() {
     <div className="min-h-screen bg-surface">
       <header className="sticky top-0 z-30 bg-surface" style={{ borderBottom: 'var(--divider)' }}>
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-3 px-4 py-2">
-          <img src={BRAND.logo} alt="Vitrina Vintage" width="460" height="182" className="h-9 w-auto" />
+          <BrandLogo className="h-9 w-auto" />
           <nav aria-label="Panel" className="vv-scroll-x flex gap-2 overflow-x-auto">
             {LINKS.map((l) => (
               <NavLink

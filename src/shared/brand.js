@@ -2,7 +2,8 @@
 export const BRAND = {
   name: 'Vitrina Vintage',
   tagline: 'Coleccionistas como tú',
-  logo: '/images/logo_vitrina_vintage.jpeg',
+  logo: '/images/logo.png',
+  logoDark: '/images/logo-dark.png',
   claimDays: 5,
 }
 

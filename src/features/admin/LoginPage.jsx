@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Navigate, useSearchParams } from 'react-router-dom'
 import { useAdminSession } from './auth.js'
-import { BRAND } from '../../shared/brand.js'
+import BrandLogo from '../layout/BrandLogo.jsx'
 import DeniedRedirect from './DeniedRedirect.jsx'
 
 const safeNext = (next) => (next && next.startsWith('/admin') && !next.startsWith('/admin/login') ? next : '/admin/revision')
@@ -26,7 +26,7 @@ export default function LoginPage() {
 
   return (
     <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center px-4 py-10">
-      <img src={BRAND.logo} alt="Vitrina Vintage" width="460" height="182" className="mx-auto h-16 w-auto" />
+      <BrandLogo className="mx-auto h-16 w-auto" />
       <form onSubmit={onSubmit} className="vv-box mt-8 space-y-4 p-6">
         <h1 className="font-display text-xl">PANEL</h1>
         <label className="block">

@@ -5,7 +5,8 @@ import { Link, useLocation } from 'react-router-dom'
 import { COLLECTIONS, OFFERS_ITEM, PREORDERS_ITEM } from '../../shared/navigation.js'
 import { filtersToParams } from '../../shared/search.js'
 import { generalMessage, waLink } from '../../shared/whatsapp.js'
-import { BRAND } from '../../shared/brand.js'
+import BrandLogo from './BrandLogo.jsx'
+import ThemeToggle from './ThemeToggle.jsx'
 import { navLabel } from '../../shared/labels.js'
 import { useLocale } from '../../lib/locale.jsx'
 import { useCart } from '../cart/cartStore.js'
@@ -177,7 +178,7 @@ export default function Navbar() {
           </button>
 
           <Link to="/" className="shrink-0" aria-label={t('nav.home')}>
-            <img src={BRAND.logo} alt="Vitrina Vintage" width="460" height="182" className="h-11 w-auto min-[400px]:h-12 lg:h-[68px]" />
+            <BrandLogo className="h-11 w-auto min-[400px]:h-12 lg:h-[68px]" />
           </Link>
 
           <SearchBox className="mx-auto hidden w-full max-w-xl flex-1 lg:block" />
@@ -185,6 +186,7 @@ export default function Navbar() {
           <div className="ml-auto flex items-center gap-1.5 sm:gap-2 lg:ml-0">
             <ContactLink className="hidden lg:inline-flex" />
             <PrefsSwitch className="hidden sm:flex" />
+            <ThemeToggle />
             <AccountLink testId="account-link" className="hidden lg:inline-flex" />
             <button
               type="button"

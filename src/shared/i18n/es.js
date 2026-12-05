@@ -11,6 +11,8 @@ export default {
   'prefs.en': 'Inglés',
   'prefs.pen': 'Soles (PEN)',
   'prefs.usd': 'Dólares (USD)',
+  'prefs.themeDark': 'Activar modo oscuro',
+  'prefs.themeLight': 'Activar modo claro',
   'prefs.switchTo': ({ name }) => `cambiar a ${name}`,
 
   // Layout

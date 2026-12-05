@@ -5,6 +5,7 @@ import { CartProvider } from './features/cart/cartStore.js'
 import { BannersProvider } from './lib/banners.js'
 import { DEFAULT_SETTINGS, StoreSettingsProvider } from './lib/storeSettings.js'
 import { LocaleProvider } from './lib/locale.jsx'
+import { ThemeProvider } from './lib/theme.jsx'
 import { DhlRatesProvider } from './lib/dhlRates.js'
 import { CustomerProvider, staticCustomer } from './lib/customer.jsx'
 import Layout from './features/layout/Layout.jsx'
@@ -28,6 +29,7 @@ function WithCart({ children }) {
  */
 export default function App({ catalog, banners, settings, customer, dhlRates }) {
   return (
+    <ThemeProvider>
     <CatalogProvider value={catalog}>
       <BannersProvider value={banners ?? (catalog ? [] : undefined)}>
       <StoreSettingsProvider value={settings ?? (catalog ? DEFAULT_SETTINGS : undefined)}>
@@ -52,5 +54,6 @@ export default function App({ catalog, banners, settings, customer, dhlRates }) 
       </StoreSettingsProvider>
       </BannersProvider>
     </CatalogProvider>
+    </ThemeProvider>
   )
 }

@@ -8,6 +8,8 @@ export default {
   'prefs.en': 'English',
   'prefs.pen': 'Peruvian soles (PEN)',
   'prefs.usd': 'US dollars (USD)',
+  'prefs.themeDark': 'Switch to dark mode',
+  'prefs.themeLight': 'Switch to light mode',
   'prefs.switchTo': ({ name }) => `switch to ${name}`,
 
   'layout.skip': 'Skip to content',
