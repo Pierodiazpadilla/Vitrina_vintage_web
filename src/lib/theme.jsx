@@ -1,5 +1,5 @@
 // Tema claro / oscuro. El script inline de index.html ya pone data-theme en <html> antes del primer render
-// (sin parpadeo); este provider lo lee, lo cambia y lo recuerda en localStorage.
+// (sin parpadeo); este provider lo cambia y lo recuerda en localStorage. Por defecto: claro.
 import { createContext, useContext, useEffect, useMemo, useState } from 'react'
 import { safeStorage } from './storage.js'
 
@@ -9,10 +9,8 @@ export const isTheme = (t) => THEMES.includes(t)
 
 function initialTheme() {
   const saved = safeStorage.get(THEME_KEY, null)
-  if (isTheme(saved)) return saved
-  const fromDom = globalThis.document?.documentElement.dataset.theme
-  if (isTheme(fromDom)) return fromDom
-  return globalThis.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+  // Sin elección guardada, siempre claro (no se sigue el modo del sistema).
+  return isTheme(saved) ? saved : 'light'
 }
 
 const ThemeContext = createContext({ theme: 'light', setTheme: () => {}, toggleTheme: () => {} })
