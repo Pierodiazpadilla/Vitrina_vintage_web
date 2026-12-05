@@ -71,3 +71,19 @@ export function IconUser(props) {
     </svg>
   )
 }
+
+export function IconChevron(props) {
+  return (
+    <svg {...base} width="16" height="16" {...props} stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+      <path d="m6 9 6 6 6-6" />
+    </svg>
+  )
+}
+
+export function IconMenu(props) {
+  return (
+    <svg {...base} {...props} stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+      <path d="M4 7h16M4 12h16M4 17h16" />
+    </svg>
+  )
+}

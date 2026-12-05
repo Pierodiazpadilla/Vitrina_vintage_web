@@ -27,14 +27,17 @@ describe('Detalle de producto', () => {
     expect(add).toBeDisabled()
     await userEvent.click(screen.getByRole('radio', { name: /Tapa dura/ }))
     expect(screen.getByText('S/ 90.00', { selector: 'span.font-bold' })).toBeInTheDocument()
-    await userEvent.click(within(bar).getByRole('button', { name: '+ a mi lista' }))
+    await userEvent.click(within(bar).getByRole('button', { name: 'Agregar al carrito' }))
     expect(JSON.parse(localStorage.getItem(CART_KEY))).toEqual([{ code: 'TMP-3f9a1c2b', variant: 'Tapa dura', qty: 1 }])
-    expect(within(bar).getByRole('link', { name: /Pedir por WhatsApp/ }).getAttribute('href')).toContain(encodeURIComponent('(Tapa dura)'))
+    expect(within(bar).getByRole('button', { name: '✓ Ver mi lista' })).toBeInTheDocument()
   })
 
-  it('"+ a mi lista" agrega {code, variant: null}', async () => {
+  it('"Agregar al carrito" agrega {code, variant: null} y no hay WhatsApp en la ficha', async () => {
     renderApp('/p/vr1111')
-    await userEvent.click(within(screen.getByTestId('buy-bar')).getByRole('button', { name: '+ a mi lista' }))
+    const bar = screen.getByTestId('buy-bar')
+    expect(within(bar).queryByRole('link')).toBeNull()
+    expect(screen.getByRole('main').querySelector('a[href*="wa.me"]')).toBeNull()
+    await userEvent.click(within(bar).getByRole('button', { name: 'Agregar al carrito' }))
     expect(JSON.parse(localStorage.getItem(CART_KEY))).toEqual([{ code: 'VR1111', variant: null, qty: 1 }])
     expect(screen.getByTestId('cart-count')).toHaveTextContent('1')
   })
@@ -55,11 +58,11 @@ describe('Detalle de producto', () => {
     expect(within(section).getByText('Caja para figuritas')).toBeInTheDocument()
   })
 
-  it('barra inferior con el CTA; la preventa sin precio solo consulta', () => {
+  it('preventa sin precio: "Precio por confirmar" deshabilitado, sin WhatsApp', () => {
     renderApp('/p/pv0001')
     const bar = screen.getByTestId('buy-bar')
-    expect(within(bar).getByRole('link', { name: /Consultar por WhatsApp/ })).toBeInTheDocument()
-    expect(within(bar).queryByRole('button')).toBeNull()
+    expect(within(bar).getByRole('button', { name: 'Precio por confirmar' })).toBeDisabled()
+    expect(within(bar).queryByRole('link')).toBeNull()
   })
 
   it('splitExtras separa por · + y comas fuera de paréntesis', () => {

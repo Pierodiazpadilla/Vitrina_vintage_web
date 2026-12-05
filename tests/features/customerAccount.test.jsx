@@ -53,9 +53,9 @@ async function openPanel() {
 beforeEach(() => localStorage.clear())
 
 describe('Header: Ingresar / Mi cuenta', () => {
-  it('sin sesión muestra "Ingresar" (también como ícono en la fila del buscador en móvil)', () => {
+  it('sin sesión el ícono de cuenta se llama "Ingresar" (también en la fila del buscador en móvil)', () => {
     renderStore('/', fakeCustomer())
-    expect(screen.getByTestId('account-link')).toHaveTextContent('Ingresar')
+    expect(screen.getByTestId('account-link')).toHaveAccessibleName('Ingresar')
     expect(screen.getByTestId('account-link-mobile')).toHaveAccessibleName('Ingresar')
     expect(screen.getByTestId('account-link-mobile')).toHaveAttribute('href', '/cuenta')
   })
@@ -63,7 +63,7 @@ describe('Header: Ingresar / Mi cuenta', () => {
   it('con sesión muestra "Mi cuenta" y en inglés "My account"', () => {
     localStorage.setItem(LANG_KEY, JSON.stringify('en'))
     renderStore('/', fakeCustomer(signedIn()))
-    expect(screen.getByTestId('account-link')).toHaveTextContent('My account')
+    expect(screen.getByTestId('account-link')).toHaveAccessibleName('My account')
   })
 })
 

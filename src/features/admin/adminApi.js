@@ -9,7 +9,7 @@ import { parseDhlForm, parsePrice } from '../../shared/dhl.js'
 import { parseCouponForm } from '../../shared/coupons.js'
 
 export const BUCKET = 'catalog'
-/** Lado mayor de la imagen de banner (recomendado 1600×600). */
+/** Lado mayor de la imagen de banner (recomendado 1280×720, 16:9; se acepta hasta 1600 de ancho). */
 export const BANNER_MAX = 1600
 
 /** Estados válidos (mismo check que supabase/schema.sql). */

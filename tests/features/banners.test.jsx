@@ -40,7 +40,7 @@ describe('BannerCarousel', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Ver banner 3' }))
     expect(within(visibleSlide()).getByAltText('Banner c')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Ver banner 3' })).toHaveAttribute('aria-current', 'true')
-    const box = visibleSlide().closest('.vv-box')
+    const box = screen.getByTestId('banner-frame')
     fireEvent.touchStart(box, { touches: [{ clientX: 300 }] })
     fireEvent.touchEnd(box, { changedTouches: [{ clientX: 100 }] })
     expect(within(visibleSlide()).getByAltText('Banner a')).toBeInTheDocument()
@@ -52,7 +52,7 @@ describe('BannerCarousel', () => {
       renderCarousel([banner('a'), banner('b')])
       act(() => vi.advanceTimersByTime(AUTOPLAY_MS))
       expect(within(visibleSlide()).getByAltText('Banner b')).toBeInTheDocument()
-      fireEvent.mouseEnter(visibleSlide().closest('.vv-box'))
+      fireEvent.mouseEnter(screen.getByTestId('banner-frame'))
       act(() => vi.advanceTimersByTime(AUTOPLAY_MS * 3))
       expect(within(visibleSlide()).getByAltText('Banner b')).toBeInTheDocument()
     } finally {
@@ -91,6 +91,38 @@ describe('Portada con banners', () => {
   it('sin banners no hay sección de promociones', () => {
     renderHome(undefined)
     expect(screen.queryByRole('region', { name: 'Promociones' })).toBeNull()
+  })
+
+  it('bento: el banner va arriba junto a la consola, antes de "Explora la vitrina", y una sola vez', () => {
+    renderHome([banner('a'), banner('b')])
+    const bento = screen.getByTestId('hero-bento')
+    const promo = within(bento).getByRole('region', { name: 'Promociones' })
+    const consoleBox = within(bento).getByTestId('hero')
+    expect(promo.compareDocumentPosition(consoleBox) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getAllByRole('region', { name: 'Promociones' })).toHaveLength(1)
+    const explore = screen.getByRole('heading', { name: /explora la vitrina/i })
+    expect(bento.compareDocumentPosition(explore) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // marco 16:9 en móvil; en escritorio toma el alto de la consola y la imagen lo cubre entero
+    expect(within(promo).getByTestId('banner-frame').className).toMatch(/aspect-video.*lg:aspect-auto/)
+    expect(within(promo).getAllByRole('img')[0].className).toMatch(/h-full w-full.*object-cover/)
+    expect(promo.className).toMatch(/lg:col-span-8/)
+    expect(consoleBox.className).toMatch(/lg:col-span-4/)
+    // sin cuadro blanco de presentación, pero la página conserva su título
+    expect(screen.queryByTestId('hero-intro')).toBeNull()
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/preventas|destacados/i)
+  })
+
+  it('el título del banner va superpuesto sobre la imagen, no en una franja aparte', () => {
+    renderHome([banner('a', { subtitle: 'Reserva ya' })])
+    const slide = within(screen.getByRole('region', { name: 'Promociones' })).getByTestId('banner-0')
+    expect(within(slide).getByText('Reserva ya').closest('.absolute')).not.toBeNull()
+  })
+
+  it('sin banners activos la presentación de preventas ocupa la columna izquierda', () => {
+    renderHome([])
+    const intro = within(screen.getByTestId('hero-bento')).getByTestId('hero-intro')
+    expect(intro.className).toMatch(/lg:col-span-8/)
+    expect(within(intro).getByRole('heading', { level: 1 })).toBeInTheDocument()
   })
 })
 

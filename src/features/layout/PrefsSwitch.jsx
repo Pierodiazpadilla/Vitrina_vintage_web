@@ -14,7 +14,7 @@ function Toggle({ options, value, onChange, label, switchTo, testId }) {
       aria-label={`${label}: ${current.name} (${switchTo(next.name)})`}
       data-testid={testId}
       data-value={value}
-      className="vv-press inline-flex min-h-[44px] shrink-0 items-center gap-0.5 rounded-brand bg-card p-1 font-mono text-xs font-bold text-navy"
+      className="vv-press inline-flex min-h-[44px] shrink-0 items-center gap-0.5 rounded-brand bg-card p-1 font-mono text-xs font-bold text-navy shadow-hard-sm"
       style={{ border: 'var(--border-hard)' }}
     >
       {options.map((o) => (

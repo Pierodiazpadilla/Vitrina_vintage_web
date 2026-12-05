@@ -1,4 +1,5 @@
-// Banners de campañas / preventas arriba del catálogo. Sin banners activos no ocupa espacio.
+// Banners de campañas / preventas en la portada (bento junto a la consola). Sin banners activos no ocupa espacio.
+// Formato 16:9 (recomendado 1280×720) para que los flyers con texto se lean bien.
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { isInternalLink } from '../../shared/banners.js'
@@ -10,35 +11,37 @@ export const AUTOPLAY_MS = 6000
 
 const prefersReducedMotion = () => !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
 
+/** Velo inferior para leer el título sobre la foto (sutil: no tapa el flyer). */
+const CAPTION_SHADE = { background: 'linear-gradient(to top, color-mix(in srgb, var(--color-navy) 82%, transparent), transparent)' }
+
 function Slide({ banner, index, count, current }) {
   const { t } = useLocale()
   const alt = banner.title || t('banners.alt')
   const content = (
     <>
-      <span className="relative block">
-        <img
-          src={banner.image_url}
-          alt={alt}
-          width="1600"
-          height="600"
-          loading={index === 0 ? 'eager' : 'lazy'}
-          decoding="async"
-          draggable={false}
-          onContextMenu={blockContextMenu}
-          className="vv-protect aspect-[8/3] w-full select-none bg-[var(--color-navy-tint)] object-cover"
-        />
-        <span aria-hidden="true" onContextMenu={blockContextMenu} className="vv-protect absolute inset-0" />
-      </span>
+      <img
+        src={banner.image_url}
+        alt={alt}
+        width="1280"
+        height="720"
+        loading={index === 0 ? 'eager' : 'lazy'}
+        decoding="async"
+        draggable={false}
+        onContextMenu={blockContextMenu}
+        className="vv-protect absolute inset-0 h-full w-full select-none bg-[var(--color-navy-tint)] object-cover"
+      />
+      <span aria-hidden="true" onContextMenu={blockContextMenu} className="vv-protect absolute inset-0" />
+      {/* Título opcional superpuesto abajo a la izquierda (no le quita alto a la imagen) */}
       {(banner.title || banner.subtitle) && (
-        <span className="block bg-card px-4 py-2.5" style={{ borderTop: 'var(--border-hard)' }}>
-          {banner.title && <span className="block font-title text-base font-bold leading-snug text-navy sm:text-lg">{banner.title}</span>}
-          {banner.subtitle && <span className="block text-sm text-muted">{banner.subtitle}</span>}
+        <span className="pointer-events-none absolute inset-x-0 bottom-0 block px-4 pb-3 pr-28 pt-10 text-card" style={CAPTION_SHADE}>
+          {banner.title && <span className="block font-title text-base font-bold leading-snug sm:text-lg">{banner.title}</span>}
+          {banner.subtitle && <span className="block text-sm opacity-90">{banner.subtitle}</span>}
         </span>
       )}
     </>
   )
   const props = {
-    className: 'block',
+    className: 'absolute inset-0 block',
     'aria-roledescription': t('banners.slide'),
     'aria-label': t('banners.slideLabel', { n: index + 1, count, alt }),
   }
@@ -49,7 +52,12 @@ function Slide({ banner, index, count, current }) {
   return <li hidden={index !== current} data-testid={`banner-${index}`}>{body}</li>
 }
 
-export default function BannerCarousel({ banners = [] }) {
+/**
+ * @param {{ banners: object[], fill?: boolean, className?: string }} props
+ *   fill: en escritorio el marco toma el alto de su fila (la consola) y la imagen la cubre entera;
+ *         en móvil, y sin fill, el marco es 16:9.
+ */
+export default function BannerCarousel({ banners = [], fill = false, className = '' }) {
   const [current, setCurrent] = useState(0)
   const [paused, setPaused] = useState(false)
   const { t } = useLocale()
@@ -66,10 +74,13 @@ export default function BannerCarousel({ banners = [] }) {
 
   if (!count) return null
 
+  const arrow = 'vv-btn vv-btn-ghost absolute top-1/2 z-10 hidden h-11 w-11 -translate-y-1/2 p-0 sm:inline-flex'
   return (
-    <section aria-label={t('banners.region')} aria-roledescription={t('banners.carousel')} className="mx-auto max-w-6xl px-4 pt-6">
+    <section aria-label={t('banners.region')} aria-roledescription={t('banners.carousel')} className={`flex min-w-0 flex-col ${className}`}>
       <div
-        className="vv-box relative overflow-hidden"
+        data-testid="banner-frame"
+        className={`relative aspect-video w-full overflow-hidden rounded-brand bg-card ${fill ? 'lg:aspect-auto lg:min-h-0 lg:flex-1' : ''}`}
+        style={{ border: 'var(--border-hard)', boxShadow: '6px 6px 0 var(--color-navy)' }}
         onMouseEnter={() => setPaused(true)}
         onMouseLeave={() => setPaused(false)}
         onFocus={() => setPaused(true)}
@@ -91,35 +102,34 @@ export default function BannerCarousel({ banners = [] }) {
         </ul>
         {count > 1 && (
           <>
-            <button type="button" onClick={() => go(-1)} aria-label={t('banners.prev')} className="vv-btn vv-btn-ghost absolute left-2 top-[calc(50%-1.5rem)] hidden h-11 w-11 -translate-y-1/2 p-0 sm:inline-flex">
+            <button type="button" onClick={() => go(-1)} aria-label={t('banners.prev')} className={`${arrow} left-2`}>
               <IconArrow dir="left" width="18" height="18" />
             </button>
-            <button type="button" onClick={() => go(1)} aria-label={t('banners.next')} className="vv-btn vv-btn-ghost absolute right-2 top-[calc(50%-1.5rem)] hidden h-11 w-11 -translate-y-1/2 p-0 sm:inline-flex">
+            <button type="button" onClick={() => go(1)} aria-label={t('banners.next')} className={`${arrow} right-2`}>
               <IconArrow dir="right" width="18" height="18" />
             </button>
+            {/* Puntos dentro del marco, abajo a la derecha (área táctil de 44 px) */}
+            <div className="absolute bottom-0 right-1 z-10 flex" role="group" aria-label={t('banners.pick')}>
+              {banners.map((b, i) => (
+                <button
+                  key={b.id ?? i}
+                  type="button"
+                  onClick={() => setCurrent(i)}
+                  aria-label={t('banners.view', { n: i + 1 })}
+                  aria-current={i === index ? 'true' : undefined}
+                  className="flex h-11 w-8 items-center justify-center"
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`block h-3 rounded-[2px] ${i === index ? 'w-6 bg-navy' : 'w-3 bg-card'}`}
+                    style={{ border: '2px solid var(--color-navy)' }}
+                  />
+                </button>
+              ))}
+            </div>
           </>
         )}
       </div>
-      {count > 1 && (
-        <div className="mt-1 flex justify-center" role="group" aria-label={t('banners.pick')}>
-          {banners.map((b, i) => (
-            <button
-              key={b.id ?? i}
-              type="button"
-              onClick={() => setCurrent(i)}
-              aria-label={t('banners.view', { n: i + 1 })}
-              aria-current={i === index ? 'true' : undefined}
-              className="flex h-11 w-11 items-center justify-center"
-            >
-              <span
-                aria-hidden="true"
-                className={`block h-3 rounded-[2px] ${i === index ? 'w-6 bg-navy' : 'w-3 bg-card'}`}
-                style={{ border: 'var(--border-hard)' }}
-              />
-            </button>
-          ))}
-        </div>
-      )}
     </section>
   )
 }

@@ -96,7 +96,7 @@ export default function SearchBox({ className = '' }) {
         onChange={onChange}
         onMouseDown={lockScrollWhileSelecting}
         placeholder={t('search.placeholder')}
-        className="vv-input pr-12"
+        className="vv-input pr-12 shadow-hard-sm"
       />
       <button
         type="submit"

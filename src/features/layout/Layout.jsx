@@ -3,7 +3,6 @@ import { Outlet, useLocation } from 'react-router-dom'
 import { useCart } from '../cart/cartStore.js'
 import Navbar from './Navbar.jsx'
 import Footer from './Footer.jsx'
-import FloatingWhatsApp from './FloatingWhatsApp.jsx'
 import QuickView from '../product/QuickView.jsx'
 import { useQuickView } from '../../lib/quickView.js'
 import { useCatalog } from '../../lib/catalogContext.jsx'
@@ -19,7 +18,6 @@ export default function Layout() {
   const { products } = useCatalog()
   const quick = useQuickView()
   const quickProduct = quick.code ? products.find((p) => p.code === quick.code) : null
-  const onProduct = pathname.startsWith('/p/')
 
   // Con #ancla, a esa sección; al cambiar de página sin ancla, arriba.
   // Cambiar solo los filtros (?…) no mueve la página.
@@ -50,7 +48,6 @@ export default function Layout() {
       </main>
       <Footer />
       {quickProduct && !panelOpen && <QuickView key={quickProduct.code} product={quickProduct} onClose={quick.close} />}
-      {!onProduct && !panelOpen && !quickProduct && <FloatingWhatsApp />}
       {panelOpen && (
         <Suspense fallback={null}>
           <CartPanel />

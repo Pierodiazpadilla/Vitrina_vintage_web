@@ -59,8 +59,8 @@ function NewBannerForm({ api, nextOrder, onCreated }) {
           }}
         />
       </label>
-      <p className="text-xs text-muted">Formato horizontal 8:3 (recomendado 1600 × 600 px). Lo importante, al centro: en celular se ve más chico.</p>
-      {preview && <img src={preview} alt="Vista previa del banner" className="aspect-[8/3] w-full rounded-brand bg-card object-cover" style={{ border: 'var(--border-hard)' }} />}
+      <p className="text-xs text-muted">Formato horizontal 16:9 (recomendado 1280 × 720 px). Va en la portada junto a la consola de preventas; deja el texto lejos de los bordes.</p>
+      {preview && <img src={preview} alt="Vista previa del banner" className="aspect-video w-full rounded-brand bg-card object-cover" style={{ border: 'var(--border-hard)' }} />}
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block">
           <span className="mb-1 block text-sm font-bold">Título (opcional)</span>
@@ -153,7 +153,7 @@ export default function BannersAdmin() {
           {list.map((b, i) => (
             <li key={b.id} className="vv-box p-3" data-testid={`banner-row-${i}`}>
               <div className="flex flex-wrap items-start gap-3">
-                <img src={b.image_url} alt="" className={`aspect-[8/3] w-40 shrink-0 rounded-[3px] bg-card object-cover ${b.is_active ? '' : 'opacity-50 grayscale'}`} />
+                <img src={b.image_url} alt="" className={`aspect-video w-40 shrink-0 rounded-[3px] bg-card object-cover ${b.is_active ? '' : 'opacity-50 grayscale'}`} />
                 <div className="min-w-0 flex-1">
                   <p className="font-mono text-xs text-muted">#{i + 1} · {b.is_active ? 'Activo' : 'Inactivo'}</p>
                   <p className="font-title font-semibold leading-snug">{b.title || 'Sin título'}</p>

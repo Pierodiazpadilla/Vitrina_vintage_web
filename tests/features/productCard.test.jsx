@@ -1,3 +1,4 @@
+import userEvent from '@testing-library/user-event'
 import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { CartProvider } from '../../src/features/cart/cartStore.js'
@@ -45,27 +46,42 @@ describe('ProductCard', () => {
     expect(within(card).queryByText(/Quedan|Últimas unidades/)).toBeNull()
   })
 
-  it('preventa sin precio → "Precio a consultar", consultar por WhatsApp y sin "+ a mi lista"', () => {
+  it('sin WhatsApp en la tarjeta: solo "Agregar al carrito" y "Ver detalles"', () => {
+    const card = renderCard(byCode('VR1111'))
+    expect(within(card).queryByRole('link', { name: /WhatsApp/ })).toBeNull()
+    expect(card.querySelector('a[href*="wa.me"]')).toBeNull()
+    const add = within(card).getByRole('button', { name: 'Agregar al carrito' })
+    expect(add).toHaveClass('vv-btn-primary')
+    const details = within(card).getByRole('link', { name: 'Ver detalles' })
+    expect(details).toHaveClass('vv-btn-ghost')
+    expect(details).toHaveAttribute('href', '/p/vr1111')
+  })
+
+  it('agregar cambia a "✓ En el carrito"', async () => {
+    const card = renderCard(byCode('VR1111'))
+    await userEvent.click(within(card).getByRole('button', { name: 'Agregar al carrito' }))
+    expect(within(card).getByRole('button', { name: '✓ En el carrito' })).toBeInTheDocument()
+  })
+
+  it('preventa sin precio → "Precio a consultar" y botón deshabilitado "Próximamente"', () => {
     const card = renderCard(byCode('PV0001'))
     expect(within(card).getByText('Precio a consultar')).toBeInTheDocument()
-    const cta = within(card).getByRole('link', { name: /Consultar por WhatsApp/ })
-    expect(cta.getAttribute('href')).toMatch(/^https:\/\/wa\.me\//)
-    expect(within(card).queryByRole('button', { name: /a mi lista/ })).toBeNull()
+    expect(within(card).getByRole('button', { name: 'Próximamente' })).toBeDisabled()
+    expect(within(card).queryByRole('button', { name: 'Agregar al carrito' })).toBeNull()
+    expect(within(card).getByRole('link', { name: 'Ver detalles' })).toBeInTheDocument()
   })
 
-  it('preventa con precio → badge "Preventa" y CTA "Reservar"', () => {
+  it('preventa con precio → badge "Preventa" y se puede agregar al carrito', () => {
     const card = renderCard(byCode('PV0002'))
     expect(within(card).getByText('Preventa')).toBeInTheDocument()
-    expect(within(card).getByRole('link', { name: /Reservar/ })).toBeInTheDocument()
-    expect(within(card).getByRole('button', { name: '+ a mi lista' })).toBeInTheDocument()
+    expect(within(card).getByRole('button', { name: 'Agregar al carrito' })).toBeEnabled()
   })
 
-  it('vendido → "Vendido" y "Avísame si llega otro"', () => {
+  it('vendido → "Vendido" y botón deshabilitado "Agotado"', () => {
     const card = renderCard(byCode('CZ0010'))
     expect(within(card).getByText('Vendido')).toBeInTheDocument()
-    const cta = within(card).getByRole('link', { name: /Avísame si llega otro/ })
-    expect(decodeURIComponent(cta.getAttribute('href'))).toMatch(/CZ0010/)
-    expect(within(card).queryByRole('button', { name: /a mi lista/ })).toBeNull()
+    expect(within(card).getByRole('button', { name: 'Agotado' })).toBeDisabled()
+    expect(within(card).queryByRole('button', { name: 'Agregar al carrito' })).toBeNull()
   })
 
   it('con versiones manda a elegir versión en el detalle', () => {
@@ -96,8 +112,7 @@ describe('ProductCard', () => {
     expect(within(box).getByText('-35%')).toBeInTheDocument()
     expect(within(box).getByText('OFERTA')).toBeInTheDocument()
     expect(within(offer).getByText('S/ 250.00').tagName).toBe('S')
-    const main = within(offer).getByRole('link', { name: /por WhatsApp/ })
-    expect(main).toHaveTextContent(/^\s*\S+\s*$/)
+    expect(within(offer).getByRole('button', { name: 'Agregar al carrito' })).toBeInTheDocument()
     expect(offer).toHaveClass('flex', 'flex-col', 'h-full')
     expect(offer.className).not.toMatch(/col-span|grid/)
   })

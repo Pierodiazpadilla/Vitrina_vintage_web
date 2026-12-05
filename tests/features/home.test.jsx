@@ -82,7 +82,20 @@ describe('Hero', () => {
     expect(within(hero).getByText('01/03')).toBeInTheDocument()
     await userEvent.click(within(hero).getByRole('button', { name: 'Producto siguiente' }))
     expect(within(hero).getByText('02/03')).toBeInTheDocument()
-    expect(within(hero).getByRole('link', { name: /Reservar/ })).toBeInTheDocument()
+    // la consola ya no lleva WhatsApp: agregar al carrito (o precio por confirmar) y "Ver detalles"
+    expect(hero.querySelector('a[href*="wa.me"]')).toBeNull()
+    expect(within(hero).getByRole('link', { name: 'Ver detalles' })).toBeInTheDocument()
+  })
+
+  it('consola: pantalla cuadrada y botón según el precio de la preventa', async () => {
+    renderApp('/')
+    const hero = screen.getByTestId('hero')
+    expect(hero.querySelector('.aspect-square img')).toHaveClass('h-full', 'w-full', 'object-contain')
+    const buttons = within(hero).getAllByRole('button').filter((b) => /carrito|Próximamente/i.test(b.textContent))
+    expect(buttons).toHaveLength(1)
+    const [main] = buttons
+    if (/Próximamente/.test(main.textContent)) expect(main).toBeDisabled()
+    else expect(main).toBeEnabled()
   })
 })
 

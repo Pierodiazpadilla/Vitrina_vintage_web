@@ -1,8 +1,6 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderApp } from './helpers.jsx'
-import { PRODUCTS } from '../fixtures/products.js'
-import { visibleNavItems } from '../../src/shared/navigation.js'
 
 beforeEach(() => localStorage.clear())
 
@@ -25,34 +23,53 @@ describe('Layout y navbar', () => {
     renderApp('/')
     expect(screen.getByTestId('cart-count')).toHaveTextContent('0')
     const card = screen.getByTestId('card-VR1111')
-    await userEvent.click(within(card).getByRole('button', { name: '+ a mi lista' }))
+    await userEvent.click(within(card).getByRole('button', { name: 'Agregar al carrito' }))
     expect(screen.getByTestId('cart-count')).toHaveTextContent('1')
   })
 
-  it('el botón flotante abre WhatsApp de ventas', () => {
+  it('sin botón flotante de WhatsApp: el contacto general es "Contactar" del header', () => {
     renderApp('/')
-    const link = screen.getByRole('link', { name: 'Escríbenos por WhatsApp' })
-    expect(link.getAttribute('href')).toMatch(/^https:\/\/wa\.me\/51941392619\?text=/)
-  })
-
-  it('el botón flotante no aparece en el detalle (tiene su barra propia)', () => {
-    renderApp('/p/db1082')
     expect(screen.queryByRole('link', { name: 'Escríbenos por WhatsApp' })).toBeNull()
+    const contact = within(screen.getByRole('banner')).getByRole('link', { name: 'Contactar por WhatsApp' })
+    expect(contact).toHaveTextContent('Contactar')
+    expect(contact.getAttribute('href')).toMatch(/^https:\/\/wa\.me\/51941392619\?text=/)
   })
 
-  it('los chips son los de visibleNavItems y llevan sus filtros a la URL', async () => {
+  it('navegación de texto: Inicio, Preventas, Colecciones ▾, Ofertas y Políticas', async () => {
     renderApp('/')
-    const nav = screen.getByRole('navigation', { name: 'Categorías' })
-    const labels = within(nav).getAllByRole('link').map((a) => a.textContent)
-    expect(labels).toEqual(visibleNavItems(PRODUCTS).map((i) => i.label))
+    const nav = screen.getByRole('navigation', { name: 'Menú principal' })
+    const top = [...nav.querySelector('ul').children].map((li) => li.firstElementChild.textContent)
+    expect(top).toEqual(['Inicio', 'Preventas', 'Colecciones', 'Ofertas', 'Políticas'])
     await userEvent.click(within(nav).getByRole('link', { name: 'Preventas' }))
     expect(screen.getByTestId('location').textContent).toMatch(/preorder=1/)
+    expect(within(nav).getByRole('link', { name: 'Políticas' })).toHaveAttribute('href', '/politicas')
   })
 
-  it('oculta chips de categorías sin productos', () => {
-    renderApp('/', { products: PRODUCTS.filter((p) => p.category !== 'digimon') })
-    const nav = screen.getByRole('navigation', { name: 'Categorías' })
-    expect(within(nav).queryByRole('link', { name: 'Digimon' })).toBeNull()
+  it('"Colecciones" despliega las 7 colecciones y se cierra al elegir una', async () => {
+    renderApp('/')
+    const nav = screen.getByRole('navigation', { name: 'Menú principal' })
+    const toggle = within(nav).getByRole('button', { name: 'Colecciones' })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    const menu = nav.querySelector('#nav-collections')
+    expect(within(menu).getAllByRole('link').map((a) => a.textContent)).toEqual([
+      'Dragon Ball', 'Pokémon', 'Caballeros del Zodiaco', 'Digimon', 'Mundiales y Fútbol', 'Variados', 'Anime',
+    ])
+    await userEvent.click(within(menu).getByRole('link', { name: 'Digimon' }))
+    expect(screen.getByTestId('location').textContent).toMatch(/cat=digimon/)
+    expect(nav.querySelector('#nav-collections')).toBeNull()
+  })
+
+  it('en móvil, ☰ abre un menú con los mismos destinos', async () => {
+    renderApp('/')
+    await userEvent.click(screen.getByRole('button', { name: 'Abrir menú' }))
+    const menu = document.getElementById('mobile-menu')
+    expect(within(menu).getByRole('link', { name: 'Inicio' })).toHaveAttribute('href', '/')
+    expect(within(menu).getByRole('link', { name: 'Anime' })).toBeInTheDocument()
+    expect(within(menu).getByRole('link', { name: 'Contactar por WhatsApp' })).toBeInTheDocument()
+    await userEvent.click(within(menu).getByRole('link', { name: 'Ofertas' }))
+    expect(document.getElementById('mobile-menu')).toBeNull()
   })
 
   it('el footer enlaza a la guía de políticas', () => {

@@ -209,11 +209,18 @@ body {
 
   /* Cruceta 3D: base fija (extrusión) y tapa que se hunde e inclina hacia el extremo presionado */
   .vv-dpad {
+    --arm: 44px;               /* brazo: 44 px = área táctil mínima en móvil */
     position: relative;
     flex-shrink: 0;
-    width: 132px;
-    height: 140px;
+    width: calc(var(--arm) * 3);
+    height: calc(var(--arm) * 3 + 8px);
     perspective: 420px;
+  }
+  /* En escritorio (mouse + flechas del teclado) la cruceta de la portada se achica a ~72 px */
+  @media (min-width: 1024px) {
+    .vv-dpad-compact { --arm: 24px; }
+    .vv-dpad-compact .vv-dpad-arm svg { width: 13px; height: 13px; }
+    .vv-dpad-compact .vv-dpad-center::after { inset: 6px; }
   }
   .vv-dpad-base {
     position: absolute;
@@ -228,11 +235,11 @@ body {
   }
   .vv-dpad-center, .vv-dpad-arm {
     position: absolute;
-    width: 44px;
-    height: 44px;
+    width: var(--arm);
+    height: var(--arm);
     background: var(--color-navy);
   }
-  .vv-dpad-center { left: 44px; top: 44px; }
+  .vv-dpad-center { left: var(--arm); top: var(--arm); }
   .vv-dpad-center::after {
     content: '';
     position: absolute;
@@ -249,10 +256,10 @@ body {
     touch-action: manipulation;
   }
   .vv-dpad-arm:disabled { color: var(--color-navy-hi); }
-  .vv-dpad-up { left: 44px; top: 0; border-radius: 5px 5px 0 0; box-shadow: inset 0 3px 0 var(--color-navy-hi); }
-  .vv-dpad-down { left: 44px; bottom: 0; border-radius: 0 0 5px 5px; box-shadow: inset 0 -3px 0 var(--color-navy-deep); }
-  .vv-dpad-left { left: 0; top: 44px; border-radius: 5px 0 0 5px; box-shadow: inset 0 3px 0 var(--color-navy-hi), inset 0 -3px 0 var(--color-navy-deep); }
-  .vv-dpad-right { right: 0; top: 44px; border-radius: 0 5px 5px 0; box-shadow: inset 0 3px 0 var(--color-navy-hi), inset 0 -3px 0 var(--color-navy-deep); }
+  .vv-dpad-up { left: var(--arm); top: 0; border-radius: 5px 5px 0 0; box-shadow: inset 0 3px 0 var(--color-navy-hi); }
+  .vv-dpad-down { left: var(--arm); bottom: 0; border-radius: 0 0 5px 5px; box-shadow: inset 0 -3px 0 var(--color-navy-deep); }
+  .vv-dpad-left { left: 0; top: var(--arm); border-radius: 5px 0 0 5px; box-shadow: inset 0 3px 0 var(--color-navy-hi), inset 0 -3px 0 var(--color-navy-deep); }
+  .vv-dpad-right { right: 0; top: var(--arm); border-radius: 0 5px 5px 0; box-shadow: inset 0 3px 0 var(--color-navy-hi), inset 0 -3px 0 var(--color-navy-deep); }
   .vv-dpad-cap:has(.vv-dpad-left:active:enabled) { transform: translateY(4px) rotateY(-14deg); }
   .vv-dpad-cap:has(.vv-dpad-right:active:enabled) { transform: translateY(4px) rotateY(14deg); }
   .vv-dpad-cap:has(.vv-dpad-up:active:enabled) { transform: translateY(4px) rotateX(14deg); }

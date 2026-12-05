@@ -1,22 +1,19 @@
-// Qué botón principal lleva cada producto, según su estado. Una sola fuente para tarjeta, hero y detalle.
+// Qué puede hacer el cliente con cada producto: agregarlo al carrito o verlo. Sin WhatsApp por producto:
+// el contacto general vive en "Contactar" del header y el pedido se envía desde el carrito.
 import { isPriceOnRequest, listPrice, unitPrice } from '../../shared/pricing.js'
-import { buildProductMessage, waLink } from '../../shared/whatsapp.js'
 import { formatPen } from '../../shared/currency.js'
-import { translator } from '../../shared/i18n/index.js'
 
-/** @param {{ lang?, currency?, rate? }} [locale]  idioma y moneda del botón y del mensaje */
-export function primaryAction(product, variant = null, locale = {}) {
-  let kind = 'pedir'
-  if (product.status === 'sold') kind = 'avisar'
-  else if (isPriceOnRequest(product)) kind = 'consultar'
-  else if (product.is_preorder) kind = 'reservar'
-  const t = translator(locale.lang)
-  return {
-    kind,
-    label: t(`action.${kind}.label`),
-    short: t(`action.${kind}.short`),
-    href: waLink(buildProductMessage(product, { variant, kind, ...locale })),
-  }
+/**
+ * Estado del botón principal: una sola fuente para tarjeta, consola y ficha.
+ * @returns {'add'|'choose'|'pending'|'sold'}
+ *   add = agregar directo · choose = tiene versiones (se elige en la ficha)
+ *   pending = sin precio todavía (preventa por confirmar) · sold = agotado
+ */
+export function buyState(product) {
+  if (product.status === 'sold') return 'sold'
+  if (isPriceOnRequest(product)) return 'pending'
+  if (hasVariants(product)) return 'choose'
+  return 'add'
 }
 
 /** Se puede sumar a la lista: no vendido, con precio. */

@@ -5,7 +5,7 @@ import { COUNTRIES, DELIVERY_OPTIONS, PAYMENT_METHODS, LOCATIONS } from '../../s
 import { TAG_LABELS } from '../../src/shared/labels.js'
 import { NAV_ITEMS } from '../../src/shared/navigation.js'
 import { buildOrderMessage, buildProductMessage, generalMessage, GENERAL_MESSAGE } from '../../src/shared/whatsapp.js'
-import { primaryAction } from '../../src/features/catalog/productActions.js'
+import { buyState } from '../../src/features/catalog/productActions.js'
 import { activeChips } from '../../src/features/catalog/Filters.jsx'
 import { revalidateLines } from '../../src/features/cart/cartStore.js'
 import { missingFields, INITIAL_CHECKOUT } from '../../src/features/cart/CheckoutForm.jsx'
@@ -146,12 +146,26 @@ describe('WhatsApp en inglés y en dólares', () => {
     expect(ask).toContain('price and arrival date')
   })
 
-  it('primaryAction traduce la etiqueta y arma el mensaje en el idioma y moneda elegidos', () => {
-    const a = primaryAction(byCode('VR1111'), null, EN_USD)
-    expect(a).toMatchObject({ kind: 'pedir', label: 'Order on WhatsApp', short: 'Order' })
-    expect(decodeURIComponent(a.href)).toContain('$ 13.33 USD')
-    expect(primaryAction(byCode('PV0001'), null, { lang: 'en' }).label).toBe('Ask on WhatsApp')
-    expect(primaryAction(byCode('VR1111')).label).toBe('Pedir por WhatsApp')
+  it('buyState: agregar, elegir versión, precio por confirmar o agotado', () => {
+    expect(buyState(byCode('VR1111'))).toBe('add')
+    expect(buyState(byCode('TMP-3f9a1c2b'))).toBe('choose')
+    expect(buyState(byCode('PV0001'))).toBe('pending')
+    expect(buyState(byCode('CZ0010'))).toBe('sold')
+  })
+
+  it('las claves nuevas de cabecera y acciones tienen paridad exacta ES/EN', () => {
+    const phase1 = ['nav.main', 'nav.homeLink', 'nav.collections', 'nav.policies', 'nav.contact', 'nav.contactAria', 'nav.openMenu', 'nav.closeMenu',
+      'card.addToCart', 'card.addShort', 'card.inCart', 'card.pricePending', 'card.comingSoon', 'card.soldOut', 'card.details']
+    for (const k of phase1) {
+      expect(typeof MESSAGES.es[k]).toBe('string')
+      expect(typeof MESSAGES.en[k]).toBe('string')
+    }
+    expect(translate('en', 'card.addToCart')).toBe('Add to cart')
+    // lo que se quitó (WhatsApp por producto y botón flotante) no queda en ningún idioma
+    for (const gone of ['wa.float', 'action.pedir.label', 'hero.cta.pedir', 'card.add', 'card.inList']) {
+      expect(MESSAGES.es[gone]).toBeUndefined()
+      expect(MESSAGES.en[gone]).toBeUndefined()
+    }
   })
 })
 

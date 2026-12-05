@@ -1,12 +1,11 @@
 import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { stockBadge } from '../../shared/pricing.js'
-import { useCart } from '../cart/cartStore.js'
 import Badges, { OverlayBadges, Sticker } from './Badges.jsx'
 import Price from './Price.jsx'
 import ProductImage, { ProtectLayer } from './ProductImage.jsx'
-import { canAddToList, hasVariants, primaryAction } from './productActions.js'
-import { IconArrow, IconWhatsApp } from '../layout/icons.jsx'
+import CartButton, { DetailsLink } from './CartButton.jsx'
+import { IconArrow } from '../layout/icons.jsx'
 import { useLocale } from '../../lib/locale.jsx'
 import { useQuickViewLink } from '../../lib/quickView.js'
 import { SWIPE_MIN } from '../product/Gallery.jsx'
@@ -14,36 +13,6 @@ import { SWIPE_MIN } from '../product/Gallery.jsx'
 /** Texto del aviso de stock en el idioma activo. */
 export const stockText = (t, badge, product) =>
   (badge.tone === 'warm' ? t('stock.last') : t('stock.left', { n: Number(product.stock) }))
-
-/** Botones de la tarjeta: siempre en una sola línea (el texto se recorta antes que partirse). */
-const CARD_BTN = 'vv-btn vv-btn-ghost w-full min-w-0 whitespace-nowrap px-2 text-sm'
-
-function ListButton({ product }) {
-  const { add, lines, openPanel } = useCart()
-  const { t } = useLocale()
-  const quickView = useQuickViewLink()
-  if (!canAddToList(product)) return null
-  if (hasVariants(product)) {
-    return (
-      <Link to={`/p/${product.code.toLowerCase()}`} {...quickView(product.code)} className={CARD_BTN}>
-        <span className="truncate">{t('card.chooseVersion')}</span>
-      </Link>
-    )
-  }
-  const inList = lines.some((l) => l.code === product.code)
-  if (inList) {
-    return (
-      <button type="button" onClick={openPanel} className={CARD_BTN}>
-        <span className="truncate">{t('card.inList')}</span>
-      </button>
-    )
-  }
-  return (
-    <button type="button" onClick={() => add(product)} className={CARD_BTN}>
-      <span className="truncate">{t('card.add')}</span>
-    </button>
-  )
-}
 
 /** Flechas (al pasar el cursor) y puntos para ver las fotos sin abrir la ficha. */
 function PhotoControls({ count, index, onPick }) {
@@ -74,9 +43,8 @@ function PhotoControls({ count, index, onPick }) {
 }
 
 export default function ProductCard({ product, priority = false }) {
-  const { t, text, options } = useLocale()
+  const { t, text } = useLocale()
   const href = `/p/${product.code.toLowerCase()}`
-  const action = primaryAction(product, null, options)
   const stock = stockBadge(product)
   const sold = product.status === 'sold'
   const onSale = !sold && Number(product.discount_percent) > 0
@@ -135,7 +103,7 @@ export default function ProductCard({ product, priority = false }) {
         {multi && <PhotoControls count={images.length} index={index} onPick={setPhoto} />}
       </div>
 
-      <div className="flex flex-1 flex-col gap-2 p-3">
+      <div className="flex flex-1 flex-col gap-2 p-2.5 sm:p-3">
         <h3 className="line-clamp-3 break-words font-title text-[15px] font-semibold leading-snug text-navy">
           <Link to={href} {...quickView(product.code)} className="after:absolute after:inset-0 after:content-['']">
             {text(product, 'title')}
@@ -153,19 +121,10 @@ export default function ProductCard({ product, priority = false }) {
           )}
         </div>
 
-        {/* Los botones quedan por encima del enlace que cubre la tarjeta */}
+        {/* Los botones quedan por encima del enlace que cubre la tarjeta. Primario: carrito; secundario: ver. */}
         <div className="relative z-10 flex flex-col gap-2 pt-1">
-          <a
-            href={action.href}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={action.label}
-            className={`vv-btn w-full min-w-0 whitespace-nowrap px-2 text-sm ${sold ? 'vv-btn-ghost' : 'vv-btn-primary'}`}
-          >
-            <IconWhatsApp width="18" height="18" className="shrink-0" />
-            <span className="truncate">{action.short}</span>
-          </a>
-          {!sold && <ListButton product={product} />}
+          <CartButton product={product} compact className="w-full px-1 text-[13px] sm:px-2 sm:text-sm" />
+          <DetailsLink product={product} className="w-full px-1 text-[13px] sm:px-2 sm:text-sm" />
         </div>
       </div>
     </article>

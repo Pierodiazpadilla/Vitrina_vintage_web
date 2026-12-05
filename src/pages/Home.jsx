@@ -2,7 +2,6 @@ import { useCallback, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useCatalog } from '../lib/catalogContext.jsx'
 import { useBannerList } from '../lib/banners.js'
-import BannerCarousel from '../features/catalog/BannerCarousel.jsx'
 import { filterProducts, filtersFromParams, filtersToParams, sortProducts } from '../shared/search.js'
 import { generalMessage, waLink } from '../shared/whatsapp.js'
 import { useLocale } from '../lib/locale.jsx'
@@ -56,9 +55,8 @@ export default function Home() {
 
   return (
     <>
-      {loading && !products.length ? <HeroSkeleton /> : <Hero products={products} />}
+      {loading && !products.length ? <HeroSkeleton /> : <Hero products={products} banners={banners} />}
       <CategoryTiles products={products} />
-      <BannerCarousel banners={banners} />
 
       <section id="catalogo" aria-labelledby="catalogo-title" className="mx-auto max-w-6xl scroll-mt-36 px-4 py-8">
         <h2 id="catalogo-title" className="vv-section-title">{t('home.catalog')}</h2>

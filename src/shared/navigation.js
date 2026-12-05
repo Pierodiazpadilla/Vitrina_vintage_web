@@ -27,3 +27,10 @@ export function matchesNavItem(product, item) {
 export function visibleNavItems(products) {
   return NAV_ITEMS.filter((item) => filterProducts(products, item.filters).length > 0)
 }
+
+/** Menú "Colecciones ▾" del header, en este orden. */
+export const COLLECTIONS = ['dragon-ball', 'pokemon', 'caballeros-del-zodiaco', 'digimon', 'futbol', 'variado', 'anime']
+  .map((slug) => NAV_ITEMS.find((item) => item.id === slug))
+
+export const PREORDERS_ITEM = NAV_ITEMS.find((item) => item.id === 'preventas')
+export const OFFERS_ITEM = NAV_ITEMS.find((item) => item.id === 'ofertas')

@@ -5,8 +5,8 @@ import { BRAND } from '../../shared/brand.js'
 import { useCart } from '../cart/cartStore.js'
 import Badges, { OverlayBadges, Sticker } from '../catalog/Badges.jsx'
 import Price from '../catalog/Price.jsx'
-import { canAddToList, hasVariants, primaryAction } from '../catalog/productActions.js'
-import { IconArrow, IconWhatsApp } from '../layout/icons.jsx'
+import { buyState, hasVariants } from '../catalog/productActions.js'
+import { IconArrow, IconBag } from '../layout/icons.jsx'
 import Gallery from './Gallery.jsx'
 import VariantPicker from './VariantPicker.jsx'
 import { useLocale } from '../../lib/locale.jsx'
@@ -48,12 +48,20 @@ function useDocumentMeta(product, title, enabled) {
   }, [product, title, enabled])
 }
 
+/** Única acción de compra de la ficha: agregar al carrito (o por qué no se puede todavía). */
 function AddButton({ product, variant, needsVariant, onLeave }) {
   const { add, lines, openPanel } = useCart()
   const [added, setAdded] = useState(false)
   const { t } = useLocale()
   useEffect(() => setAdded(false), [variant])
-  if (!canAddToList(product)) return null
+  const state = buyState(product)
+  if (state === 'sold' || state === 'pending') {
+    return (
+      <button type="button" disabled className="vv-btn flex-1">
+        {state === 'sold' ? t('card.soldOut') : t('card.pricePending')}
+      </button>
+    )
+  }
   const line = lines.find((l) => l.code === product.code && l.variant === (variant ?? null))
   const full = line && line.qty >= maxQty(product)
 
@@ -69,9 +77,10 @@ function AddButton({ product, variant, needsVariant, onLeave }) {
       type="button"
       disabled={needsVariant}
       onClick={() => setAdded(add(product, variant))}
-      className="vv-btn vv-btn-ghost flex-1"
+      className="vv-btn vv-btn-primary flex-1"
     >
-      {needsVariant ? t('detail.chooseVersion') : t('card.add')}
+      {!needsVariant && <IconBag width="18" height="18" aria-hidden="true" />}
+      {needsVariant ? t('detail.chooseVersion') : t('card.addToCart')}
     </button>
   )
 }
@@ -79,13 +88,12 @@ function AddButton({ product, variant, needsVariant, onLeave }) {
 /** `modal`: la misma ficha dentro de la vista rápida (sin "volver", sin tocar el título de la página). */
 export default function ProductDetail({ product, modal = false, titleId, onLeave }) {
   const [variant, setVariant] = useState(null)
-  const { t, text, options } = useLocale()
+  const { t, text } = useLocale()
   const title = text(product, 'title')
   useDocumentMeta(product, title, !modal)
   const Title = modal ? 'h2' : 'h1'
   const multi = hasVariants(product)
   const needsVariant = multi && !variant
-  const action = primaryAction(product, variant, options)
   const stock = stockBadge(product)
   const sold = product.status === 'sold'
   const includes = splitExtras(text(product, 'extras'))
@@ -105,17 +113,9 @@ export default function ProductDetail({ product, modal = false, titleId, onLeave
       data-testid="buy-bar"
       className={modal
         ? 'sticky bottom-0 z-20 mt-5 flex gap-2 border-t-4 border-navy bg-surface p-3'
-        : 'fixed inset-x-0 bottom-0 z-20 flex gap-2 border-t-4 border-navy bg-surface p-3 lg:static lg:border-t-0 lg:bg-transparent lg:p-0'}
+        : 'fixed inset-x-0 bottom-0 z-20 flex gap-2 border-t-4 border-navy bg-surface p-3 lg:static lg:max-w-sm lg:border-t-0 lg:bg-transparent lg:p-0'}
     >
       <AddButton product={product} variant={variant} needsVariant={needsVariant} onLeave={onLeave} />
-      <a
-        href={action.href}
-        target="_blank"
-        rel="noopener noreferrer"
-        className={`vv-btn flex-1 ${sold ? 'vv-btn-ghost' : 'vv-btn-primary'}`}
-      >
-        <IconWhatsApp /> {action.label}
-      </a>
     </div>
   )
 
