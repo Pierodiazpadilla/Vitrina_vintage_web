@@ -4,6 +4,9 @@ import { useCart } from '../cart/cartStore.js'
 import Navbar from './Navbar.jsx'
 import Footer from './Footer.jsx'
 import FloatingWhatsApp from './FloatingWhatsApp.jsx'
+import QuickView from '../product/QuickView.jsx'
+import { useQuickView } from '../../lib/quickView.js'
+import { useCatalog } from '../../lib/catalogContext.jsx'
 import LoadingFace from '../catalog/LoadingFace.jsx'
 import { useLocale } from '../../lib/locale.jsx'
 
@@ -13,6 +16,9 @@ export default function Layout() {
   const { pathname, hash } = useLocation()
   const { panelOpen } = useCart()
   const { t } = useLocale()
+  const { products } = useCatalog()
+  const quick = useQuickView()
+  const quickProduct = quick.code ? products.find((p) => p.code === quick.code) : null
   const onProduct = pathname.startsWith('/p/')
 
   // Con #ancla, a esa sección; al cambiar de página sin ancla, arriba.
@@ -43,7 +49,8 @@ export default function Layout() {
         </Suspense>
       </main>
       <Footer />
-      {!onProduct && !panelOpen && <FloatingWhatsApp />}
+      {quickProduct && !panelOpen && <QuickView key={quickProduct.code} product={quickProduct} onClose={quick.close} />}
+      {!onProduct && !panelOpen && !quickProduct && <FloatingWhatsApp />}
       {panelOpen && (
         <Suspense fallback={null}>
           <CartPanel />

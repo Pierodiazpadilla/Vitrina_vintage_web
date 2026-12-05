@@ -9,19 +9,20 @@ describe('AdminGuard y login', () => {
     expect(screen.getByRole('button', { name: 'Entrar' })).toBeInTheDocument()
   })
 
-  it('un usuario normal (no está en admin_users) pierde la sesión y vuelve al inicio', async () => {
+  it('un cliente (no está en admin_users) vuelve al inicio sin perder su sesión de cliente', async () => {
     const session = adminSession('not-admin')
     renderAdmin('/admin/revision', { session })
     await waitFor(() => expect(screen.getByTestId('location').textContent).toBe('/'))
-    expect(session.signOut).toHaveBeenCalled()
+    expect(session.signOut).not.toHaveBeenCalled()
     expect(screen.queryByRole('navigation', { name: 'Panel' })).not.toBeInTheDocument()
   })
 
-  it('un usuario normal que inicia sesión en /admin/login también vuelve al inicio', async () => {
+  it('un cliente con sesión que entra a /admin/login también vuelve al inicio sin cerrar sesión', async () => {
     const session = adminSession('not-admin')
     renderAdmin('/admin/login?next=%2Fadmin%2Fnuevo', { session })
     await waitFor(() => expect(screen.getByTestId('location').textContent).toBe('/'))
-    expect(session.signOut).toHaveBeenCalled()
+    expect(session.signOut).not.toHaveBeenCalled()
+    expect(screen.queryByRole('button', { name: 'Entrar' })).not.toBeInTheDocument()
   })
 
   it('el admin entra al panel', async () => {

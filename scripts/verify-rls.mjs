@@ -53,6 +53,100 @@ const upload = await supabase.storage
   .upload('rls-test.txt', new Blob(['rls']), { upsert: true })
 if (!upload.error) failures.push('anon pudo subir archivos al bucket catalog')
 
+// ─────────────── Fase 4: customer_profiles, coupons y validate_coupon ───────────────
+const blocked = (res) => Boolean(res.error) || (Array.isArray(res.data) && res.data.length === 0)
+
+const profilesRead = await supabase.from('customer_profiles').select('user_id, email').limit(1)
+if (!blocked(profilesRead)) failures.push('anon puede leer customer_profiles (lista de correos expuesta)')
+
+const profileInsert = await supabase.from('customer_profiles')
+  .insert({ user_id: '00000000-0000-0000-0000-000000000000', email: 'rls@example.com', full_name: 'rls' })
+if (!profileInsert.error) failures.push('anon pudo insertar en customer_profiles')
+
+const couponsRead = await supabase.from('coupons').select('code').limit(1)
+if (!blocked(couponsRead)) failures.push('anon puede leer coupons (códigos privados expuestos)')
+
+const couponInsert = await supabase.from('coupons')
+  .insert({ code: 'RLSTEST', description_es: 'rls', discount_type: 'percentage', discount_value: 99 })
+if (!couponInsert.error) failures.push('anon pudo crear un cupón')
+
+const fakeCode = `RLS-${Date.now()}`
+const validation = await supabase.rpc('validate_coupon', { p_code: fakeCode, p_subtotal_pen: 100 })
+if (validation.error) failures.push(`validate_coupon devolvió error para anon: ${validation.error.message}`)
+else if (validation.data?.valid !== false || validation.data?.reason !== 'not_found') {
+  failures.push(`validate_coupon aceptó un código inexistente: ${JSON.stringify(validation.data)}`)
+}
+
+// ─────────────── dhl_shipping_rates ───────────────
+const dhlActive = await supabase.from('dhl_shipping_rates').select('country_code, price_pen').limit(1)
+if (dhlActive.error) failures.push(`select de dhl_shipping_rates devolvió error: ${dhlActive.error.message}`)
+else if (!dhlActive.data.length) failures.push('anon no ve ningún destino DHL activo')
+
+const dhlHidden = await supabase.from('dhl_shipping_rates').select('id').eq('is_active', false)
+if (dhlHidden.error) failures.push(`select de destinos DHL inactivos devolvió error: ${dhlHidden.error.message}`)
+else if (dhlHidden.data.length) failures.push(`anon ve ${dhlHidden.data.length} destinos DHL inactivos`)
+
+const dhlRow = { country_code: 'RLS-TEST', country_name_es: 'rls', country_name_en: 'rls', price_pen: 1 }
+/** Intenta escribir sin permiso, sin arriesgar las tarifas reales. */
+async function checkDhlWrites(client, who) {
+  const insert = await client.from('dhl_shipping_rates').insert(dhlRow)
+  if (!insert.error) failures.push(`${who} pudo insertar en dhl_shipping_rates`)
+  const sample = await client.from('dhl_shipping_rates').select('country_code, price_pen').limit(1).maybeSingle()
+  if (!sample.data) return
+  // mismo precio: si la RLS fallara, la tarifa real no cambia
+  const update = await client.from('dhl_shipping_rates').update({ price_pen: sample.data.price_pen }).eq('country_code', sample.data.country_code).select('id')
+  if (!update.error && update.data?.length) failures.push(`${who} pudo editar dhl_shipping_rates`)
+  const del = await client.from('dhl_shipping_rates').delete().eq('country_code', 'RLS-TEST').select('id')
+  if (who === 'anon' ? !del.error : del.data?.length) failures.push(`${who} pudo borrar en dhl_shipping_rates`)
+}
+await checkDhlWrites(supabase, 'anon')
+
+// Opcional: con una cuenta de cliente de prueba (NO admin) se revisan las políticas de authenticated.
+//   VERIFY_CUSTOMER_EMAIL=... VERIFY_CUSTOMER_PASSWORD=... node scripts/verify-rls.mjs
+const customerEmail = process.env.VERIFY_CUSTOMER_EMAIL
+const customerPassword = process.env.VERIFY_CUSTOMER_PASSWORD
+if (customerEmail && customerPassword) {
+  const client = createClient(url, anonKey, { auth: { persistSession: false } })
+  const login = await client.auth.signInWithPassword({ email: customerEmail, password: customerPassword })
+  if (login.error) failures.push(`no se pudo entrar con la cuenta de cliente de prueba: ${login.error.message}`)
+  else {
+    const uid = login.data.user.id
+    const isAdmin = await client.rpc('is_admin')
+    if (isAdmin.data === true) failures.push('la cuenta de prueba es admin: usa una cuenta de cliente normal')
+
+    const own = await client.from('customer_profiles').select('user_id')
+    if (own.error) failures.push(`el cliente no puede leer su perfil: ${own.error.message}`)
+    else if (own.data.some((r) => r.user_id !== uid)) failures.push('un cliente ve perfiles de otros clientes')
+
+    const emailChange = await client.from('customer_profiles').update({ email: 'otro@example.com' }).eq('user_id', uid).select('user_id')
+    if (!emailChange.error && emailChange.data?.length) failures.push('un cliente pudo cambiar el correo de su perfil')
+
+    const del = await client.from('customer_profiles').delete().eq('user_id', uid).select('user_id')
+    if (!del.error && del.data?.length) failures.push('un cliente pudo borrar su perfil')
+
+    const visible = await client.from('coupons').select('code, is_active, show_to_members, expires_at, max_uses, used_count')
+    if (visible.error) failures.push(`el cliente no puede ver los cupones de miembros: ${visible.error.message}`)
+    else {
+      const now = Date.now()
+      const leaked = visible.data.filter((c) => !c.is_active || !c.show_to_members || (c.expires_at && Date.parse(c.expires_at) <= now))
+      if (leaked.length) failures.push(`un cliente ve cupones ocultos o vencidos: ${leaked.map((c) => c.code).join(', ')}`)
+    }
+
+    const custCoupon = await client.from('coupons')
+      .insert({ code: 'RLSTEST', description_es: 'rls', discount_type: 'percentage', discount_value: 99 })
+    if (!custCoupon.error) failures.push('un cliente pudo crear un cupón')
+
+    const custValidation = await client.rpc('validate_coupon', { p_code: fakeCode, p_subtotal_pen: 100 })
+    if (custValidation.error || custValidation.data?.valid !== false) failures.push('validate_coupon no responde bien a un cliente con sesión')
+    const custDhl = await client.from('dhl_shipping_rates').select('id').eq('is_active', false)
+    if (!blocked(custDhl)) failures.push('un cliente ve destinos DHL inactivos')
+    await checkDhlWrites(client, 'un cliente')
+    await client.auth.signOut()
+  }
+} else {
+  console.log('(Sin VERIFY_CUSTOMER_EMAIL / VERIFY_CUSTOMER_PASSWORD: se omiten las pruebas con cuenta de cliente)')
+}
+
 if (failures.length) {
   console.error('RLS FALLÓ:\n- ' + failures.join('\n- '))
   process.exit(1)

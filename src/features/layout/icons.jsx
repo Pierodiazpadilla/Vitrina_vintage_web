@@ -61,3 +61,13 @@ export function IconTrash(props) {
     </svg>
   )
 }
+
+/** Coleccionista (cuenta): cabeza y hombros cuadrados, en el lenguaje de la consola. */
+export function IconUser(props) {
+  return (
+    <svg {...base} {...props} stroke="currentColor" strokeWidth="2.5" strokeLinejoin="miter">
+      <rect x="8" y="3.5" width="8" height="8" rx="1" />
+      <path d="M4 21v-3a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v3" />
+    </svg>
+  )
+}

@@ -88,4 +88,38 @@ describe('ProductCard', () => {
     expect(within(card).getByText('Navarrete')).toBeInTheDocument()
     expect(within(card).getByText('1999')).toBeInTheDocument()
   })
+
+  it('oferta: misma estructura que las demás, avisos encima de la foto y texto corto en el botón', () => {
+    const offer = renderCard(byCode('VR1149'))
+    const box = offer.querySelector('img, [class*="aspect-square"]').closest('.aspect-square')
+    expect(box).toHaveClass('aspect-square', 'w-full', 'overflow-hidden')
+    expect(within(box).getByText('-35%')).toBeInTheDocument()
+    expect(within(box).getByText('OFERTA')).toBeInTheDocument()
+    expect(within(offer).getByText('S/ 250.00').tagName).toBe('S')
+    const main = within(offer).getByRole('link', { name: /por WhatsApp/ })
+    expect(main).toHaveTextContent(/^\s*\S+\s*$/)
+    expect(offer).toHaveClass('flex', 'flex-col', 'h-full')
+    expect(offer.className).not.toMatch(/col-span|grid/)
+  })
+
+  it('sin descuento no muestra OFERTA', () => {
+    expect(within(renderCard(byCode('VR1111'))).queryByText('OFERTA')).toBeNull()
+  })
+})
+
+describe('ProductGrid', () => {
+  it('todas las tarjetas ocupan 1 columna, con o sin descuento', async () => {
+    const { default: ProductGrid } = await import('../../src/features/catalog/ProductGrid.jsx')
+    const products = [byCode('VR1149'), byCode('VR1111'), byCode('DB1082')]
+    const { container } = render(
+      <MemoryRouter>
+        <CartProvider products={products}>
+          <ProductGrid products={products} />
+        </CartProvider>
+      </MemoryRouter>,
+    )
+    const items = container.querySelectorAll('li.vv-lift-zone')
+    expect(items).toHaveLength(3)
+    for (const li of items) expect(li.className).not.toMatch(/col-span/)
+  })
 })

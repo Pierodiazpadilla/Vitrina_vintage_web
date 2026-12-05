@@ -31,18 +31,19 @@ describe('useAdminSessionState', () => {
     expect(client.auth.signOut).not.toHaveBeenCalled()
   })
 
-  it('a un usuario normal le cierra la sesión y queda como not-admin', async () => {
+  it('a un cliente lo deja como not-admin sin cerrar su sesión de la tienda', async () => {
     const client = fakeClient({ isAdmin: false })
     const { result } = renderHook(() => useAdminSessionState(client))
-    await waitFor(() => expect(client.auth.signOut).toHaveBeenCalled())
+    await waitFor(() => expect(result.current.status).toBe('not-admin'))
     await act(async () => {})
-    expect(result.current.status).toBe('not-admin')
+    expect(result.current.user).toMatchObject({ id: 'u1' })
+    expect(client.auth.signOut).not.toHaveBeenCalled()
   })
 
   it('si la verificación falla, no concede acceso (fail-closed)', async () => {
     const client = fakeClient({ isAdmin: true, rpcError: { message: 'boom' } })
     const { result } = renderHook(() => useAdminSessionState(client))
     await waitFor(() => expect(result.current.status).toBe('not-admin'))
-    expect(client.auth.signOut).toHaveBeenCalled()
+    expect(client.auth.signOut).not.toHaveBeenCalled()
   })
 })

@@ -5,6 +5,8 @@ import { validateForPublish } from '../../shared/validation.js'
 import { removedImages, storagePathsOf } from '../../shared/imageList.js'
 import { normalizeLink, storagePathFromUrl } from '../../shared/banners.js'
 import { parseRate } from '../../shared/currency.js'
+import { parseDhlForm, parsePrice } from '../../shared/dhl.js'
+import { parseCouponForm } from '../../shared/coupons.js'
 
 export const BUCKET = 'catalog'
 /** Lado mayor de la imagen de banner (recomendado 1600×600). */
@@ -372,6 +374,76 @@ export function createAdminApi(client = supabase, deps = {}) {
       const parsed = parseRate(input)
       if (!parsed.ok) throw new Error(parsed.error)
       return must(await client.from('store_settings').update({ usd_exchange_rate: parsed.value }).eq('id', 1).select('*').single())
+    },
+
+    // ─────────────── Envíos DHL (public.dhl_shipping_rates) ───────────────
+
+    listDhlRates() {
+      return client.from('dhl_shipping_rates').select('*').order('country_name_es', { ascending: true }).then(must)
+    },
+
+    async createDhlRate(form) {
+      const parsed = parseDhlForm(form)
+      if (!parsed.ok) throw new ValidationError(parsed.errors)
+      const { data, error } = await client.from('dhl_shipping_rates').insert(parsed.value).select('*').single()
+      if (error) throw new Error(error.code === '23505' ? `Ya existe un destino con el código ${parsed.value.country_code}.` : error.message)
+      return data
+    },
+
+    /** Cambios puntuales: precio (en soles) y activar/desactivar. */
+    async updateDhlRate(id, patch) {
+      const allowed = {}
+      if ('is_active' in patch) allowed.is_active = !!patch.is_active
+      if ('price_pen' in patch) {
+        const parsed = parsePrice(patch.price_pen)
+        if (!parsed.ok) throw new Error(parsed.error)
+        allowed.price_pen = parsed.value
+      }
+      return must(await client.from('dhl_shipping_rates').update(allowed).eq('id', id).select('*').single())
+    },
+
+    async deleteDhlRate(id) {
+      must(await client.from('dhl_shipping_rates').delete().eq('id', id))
+    },
+
+    // ─────────────── Cupones (public.coupons) y clientes (public.customer_profiles) ───────────────
+
+    listCoupons() {
+      return client.from('coupons').select('*').order('created_at', { ascending: false }).then(must)
+    },
+
+    /** Valida el formulario (parseCouponForm) y crea el cupón. Lanza ValidationError o Error legible. */
+    async createCoupon(form) {
+      const parsed = parseCouponForm(form)
+      if (!parsed.ok) throw new ValidationError(parsed.errors)
+      const { data, error } = await client.from('coupons').insert(parsed.value).select('*').single()
+      if (error) {
+        if (error.code === '23505') throw new Error(`Ya existe un cupón con el código ${parsed.value.code}.`)
+        throw new Error(error.message)
+      }
+      return data
+    },
+
+    /** Cambios puntuales: activar/desactivar, visibilidad, sumar un uso registrado a mano. */
+    async updateCoupon(id, patch) {
+      const allowed = {}
+      for (const k of ['is_active', 'show_to_members', 'requires_login']) if (k in patch) allowed[k] = !!patch[k]
+      if ('used_count' in patch) allowed.used_count = Math.max(0, Math.floor(Number(patch.used_count) || 0))
+      return must(await client.from('coupons').update(allowed).eq('id', id).select('*').single())
+    },
+
+    async deleteCoupon(id) {
+      must(await client.from('coupons').delete().eq('id', id))
+    },
+
+    /** Todos los clientes registrados (la RLS solo se los muestra a is_admin()). */
+    async listCustomers() {
+      const rows = []
+      for (let from = 0; ; from += 1000) {
+        const data = must(await client.from('customer_profiles').select('*').order('created_at', { ascending: false }).range(from, from + 999))
+        rows.push(...data)
+        if (data.length < 1000) return rows
+      }
     },
 
     /** Guarda un nuevo orden: changes = [{ id, sort_order }] (solo las filas que cambiaron). */

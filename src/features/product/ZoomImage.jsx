@@ -93,7 +93,11 @@ export default function ZoomImage({ image, alt, onZoomChange, className = '' }) 
           update('tap')
         }}
         onKeyDown={(e) => {
-          if (e.key === 'Escape' && zoomed) return update(null)
+          if (e.key === 'Escape' && zoomed) {
+            // el primer Escape quita el zoom; no cierra también la ficha
+            if (mode === 'tap') e.stopPropagation()
+            return update(null)
+          }
           if (e.key !== 'Enter' && e.key !== ' ') return
           e.preventDefault()
           setOrigin({ x: 50, y: 50 })

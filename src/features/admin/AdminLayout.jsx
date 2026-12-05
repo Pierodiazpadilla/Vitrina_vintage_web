@@ -7,6 +7,8 @@ const LINKS = [
   { to: '/admin/nuevo', label: 'Nuevo producto' },
   { to: '/admin/productos', label: 'Productos' },
   { to: '/admin/banners', label: 'Banners' },
+  { to: '/admin/cupones', label: 'Cupones y Clientes' },
+  { to: '/admin/envios', label: 'Envíos DHL' },
   { to: '/admin/configuracion', label: 'Configuración' },
 ]
 

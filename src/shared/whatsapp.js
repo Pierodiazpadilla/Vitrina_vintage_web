@@ -5,6 +5,7 @@ import { deliveryById, paymentById } from './checkoutRules.js'
 import { formatMoney, formatPen, formatTotal } from './currency.js'
 import { localized, translator } from './i18n/index.js'
 import { countryLabel, deliveryLabel, deliveryMessageNote, paymentLabel, surchargeNote } from './labels.js'
+import { normalizeCode } from './coupons.js'
 
 const envNumber =
   (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_WHATSAPP_NUMBER) ||
@@ -59,33 +60,58 @@ function compactLine(c, { product, variant, qty }) {
   return `- [${product.code}]${variant ? ` (${variant})` : ''} (x${qty}) — ${c.money(lineTotal({ product, variant, qty }))}`
 }
 
+/** Texto del admin en una línea, sin enlaces ni marcas de formato de WhatsApp. */
+const plainText = (s) => String(s ?? '').replace(/(https?:\/\/|www\.)\S+/gi, '').replace(/\p{Extended_Pictographic}|[*_~`]/gu, '').replace(/\s+/g, ' ').trim()
+
+/** País del envío DHL ({ name_es, name_en }) en el idioma pedido. */
+export const shippingCountry = (shipping, lang = 'es') => plainText((lang === 'en' && shipping?.name_en) || shipping?.name_es)
+
 function deliveryText(c, order) {
   const delivery = deliveryById(order.deliveryId)
   if (!delivery) return c.t('wa.toCoordinate')
   const label = deliveryLabel(c.t, delivery)
-  const note = deliveryMessageNote(c.t, delivery)
+  const note = order.shipping ? c.t('wa.shippingIncluded') : deliveryMessageNote(c.t, delivery)
   if (delivery.id === 'punto-lima') {
     return `${label} — ${order.pickupPoint || c.t('wa.pointToCoordinate')} (${note})`
   }
   const place = order.location === 'extranjero'
-    ? [order.city, countryLabel(c.t, order.country)].filter(Boolean).join(', ')
+    ? [order.city, order.shipping ? shippingCountry(order.shipping, c.lang) : countryLabel(c.t, order.country)].filter(Boolean).join(', ')
     : order.city
   return `${label} — ${place || c.t('wa.toIndicate')} (${note})`
 }
 
-/** Subtotal y comisión solo cuando hay recargo (Mercado Pago, PayPal); si no, directo el total. */
+/** Descuento del cupón en soles ({ code, discountPen }), nunca mayor que el subtotal. */
+export function couponDiscount(coupon, sub) {
+  const d = round2(Number(coupon?.discountPen) || 0)
+  return coupon?.code && d > 0 ? Math.min(d, round2(Number(sub) || 0)) : 0
+}
+
+/**
+ * Subtotal y comisión solo cuando hay recargo (Mercado Pago, PayPal) o cupón; si no, directo el total.
+ * El cupón se descuenta del subtotal antes de calcular el recargo de la pasarela.
+ */
 function amountLines(c, order, sub) {
   const method = paymentById(order.paymentId)
   const label = method ? paymentLabel(c.t, method) : c.t('wa.toCoordinate')
-  const s = surchargeFor(order.paymentId, sub, order.country)
-  const total = round2(sub + s.amount)
+  const discount = couponDiscount(order.coupon, sub)
+  const shipping = order.shipping ? round2(Number(order.shipping.pricePen) || 0) : 0
+  // la pasarela cobra sobre todo el depósito: productos menos cupón más envío DHL
+  const base = round2(sub - discount + shipping)
+  const s = surchargeFor(order.paymentId, base, order.country)
+  const total = round2(base + s.amount)
   const bold = (key) => `*${c.t(key)}:*`
   const lines = []
+  if (order.shipping || discount > 0 || s.percent > 0 || s.fixedUsd > 0) lines.push(`${bold('wa.subtotal')} ${c.money(sub)}`)
+  if (discount > 0) {
+    // en dólares se deja el descuento en soles como referencia, igual que el total
+    const ref = c.opts.currency === 'USD' ? ` (-${formatPen(discount)})` : ''
+    lines.push(`${bold('wa.coupon')} ${normalizeCode(order.coupon.code)} — -${c.money(discount)}${ref}`)
+  }
+  if (order.shipping) lines.push(`${bold('wa.dhl')} ${shippingCountry(order.shipping, c.lang)} — ${c.money(shipping)}`)
   if (s.percent > 0 || s.fixedUsd > 0) {
     const parts = []
     if (s.percent > 0) parts.push(`${c.money(s.amount)} (${label} +${s.percent}%)`)
     if (s.fixedUsd > 0) parts.push(c.t('wa.fixedUsd', { amount: `$${s.fixedUsd} USD`, method: label }))
-    lines.push(`${bold('wa.subtotal')} ${c.money(sub)}`)
     lines.push(`${bold('wa.surcharge')} ${parts.join(' + ')}`)
   }
   // En dólares se deja el equivalente en soles para que la tienda lo confirme con sus precios.
@@ -98,7 +124,8 @@ function amountLines(c, order, sub) {
 
 /**
  * @param {{ lines: {product, variant, qty}[], location, country?, deliveryId, pickupPoint?,
- *           paymentId, name, city, acceptedPolicies: boolean }} order
+ *           paymentId, name, city, acceptedPolicies: boolean, coupon?: { code, discountPen },
+ *           shipping?: { name_es, name_en, pricePen } | null }} order
  * @param {{ lang?: string, currency?: string, rate?: number }} [locale]
  */
 export function buildOrderMessage(order, locale) {

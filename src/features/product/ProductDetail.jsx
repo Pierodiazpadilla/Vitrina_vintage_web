@@ -33,8 +33,9 @@ function setMeta(property, content) {
   el.setAttribute('content', content)
 }
 
-function useDocumentMeta(product, title) {
+function useDocumentMeta(product, title, enabled) {
   useEffect(() => {
+    if (!enabled) return undefined
     const prev = document.title
     document.title = `${title} (${product.code}) — ${BRAND.name}`
     setMeta('og:title', title)
@@ -44,10 +45,10 @@ function useDocumentMeta(product, title) {
     return () => {
       document.title = prev
     }
-  }, [product, title])
+  }, [product, title, enabled])
 }
 
-function AddButton({ product, variant, needsVariant }) {
+function AddButton({ product, variant, needsVariant, onLeave }) {
   const { add, lines, openPanel } = useCart()
   const [added, setAdded] = useState(false)
   const { t } = useLocale()
@@ -58,7 +59,7 @@ function AddButton({ product, variant, needsVariant }) {
 
   if (added || full) {
     return (
-      <button type="button" onClick={openPanel} className="vv-btn vv-btn-ghost flex-1">
+      <button type="button" onClick={() => { onLeave?.(); openPanel() }} className="vv-btn vv-btn-ghost flex-1">
         {t('detail.viewList')}
       </button>
     )
@@ -75,11 +76,13 @@ function AddButton({ product, variant, needsVariant }) {
   )
 }
 
-export default function ProductDetail({ product }) {
+/** `modal`: la misma ficha dentro de la vista rápida (sin "volver", sin tocar el título de la página). */
+export default function ProductDetail({ product, modal = false, titleId, onLeave }) {
   const [variant, setVariant] = useState(null)
   const { t, text, options } = useLocale()
   const title = text(product, 'title')
-  useDocumentMeta(product, title)
+  useDocumentMeta(product, title, !modal)
+  const Title = modal ? 'h2' : 'h1'
   const multi = hasVariants(product)
   const needsVariant = multi && !variant
   const action = primaryAction(product, variant, options)
@@ -96,21 +99,41 @@ export default function ProductDetail({ product }) {
     [t('fact.condition'), text(product, 'condition')],
   ].filter(([, v]) => v != null && v !== '')
 
-  return (
-    <article className="mx-auto max-w-6xl px-4 pb-32 pt-4 lg:pb-12">
-      <Link to="/#catalogo" className="mb-4 inline-flex min-h-[44px] items-center gap-1 font-bold text-primary-dark">
-        <IconArrow dir="left" width="16" height="16" /> {t('detail.back')}
-      </Link>
+  // Barra de compra: fija abajo en móvil, en línea en escritorio; en la vista rápida, siempre al pie
+  const buyBar = (
+    <div
+      data-testid="buy-bar"
+      className={modal
+        ? 'sticky bottom-0 z-20 mt-5 flex gap-2 border-t-4 border-navy bg-surface p-3'
+        : 'fixed inset-x-0 bottom-0 z-20 flex gap-2 border-t-4 border-navy bg-surface p-3 lg:static lg:border-t-0 lg:bg-transparent lg:p-0'}
+    >
+      <AddButton product={product} variant={variant} needsVariant={needsVariant} onLeave={onLeave} />
+      <a
+        href={action.href}
+        target="_blank"
+        rel="noopener noreferrer"
+        className={`vv-btn flex-1 ${sold ? 'vv-btn-ghost' : 'vv-btn-primary'}`}
+      >
+        <IconWhatsApp /> {action.label}
+      </a>
+    </div>
+  )
 
-      <div className="grid gap-8 lg:grid-cols-2 lg:gap-12">
+  return (
+    <article className={modal ? '' : 'mx-auto max-w-6xl px-4 pb-32 pt-4 lg:pb-12'}>
+      {!modal && <Link to="/#catalogo" className="mb-4 inline-flex min-h-[44px] items-center gap-1 font-bold text-primary-dark">
+        <IconArrow dir="left" width="16" height="16" /> {t('detail.back')}
+      </Link>}
+
+      <div className={modal ? 'grid gap-6 p-4 md:grid-cols-2 md:gap-8 md:p-6' : 'grid gap-8 lg:grid-cols-2 lg:gap-12'}>
         <Gallery images={product.images ?? []} title={title}>
           <OverlayBadges product={product} />
         </Gallery>
 
         <div className="space-y-5">
-          <div className="space-y-3">
+          <div className={`space-y-3 ${modal ? 'md:pr-12' : ''}`}>
             <Badges product={product} limit={6} withMeta={false} />
-            <h1 className="font-title text-[26px] font-bold leading-tight sm:text-[32px]">{title}</h1>
+            <Title id={titleId} className="font-title text-[26px] font-bold leading-tight sm:text-[32px]">{title}</Title>
             <p className="font-mono text-sm text-muted">{t('detail.code', { code: product.code })}</p>
           </div>
 
@@ -125,21 +148,7 @@ export default function ProductDetail({ product }) {
 
           {multi && !sold && <VariantPicker product={product} value={variant} onChange={setVariant} />}
 
-          {/* Acciones: barra fija abajo en móvil, en línea en escritorio */}
-          <div
-            data-testid="buy-bar"
-            className="fixed inset-x-0 bottom-0 z-20 flex gap-2 border-t-4 border-navy bg-surface p-3 lg:static lg:border-t-0 lg:bg-transparent lg:p-0"
-          >
-            <AddButton product={product} variant={variant} needsVariant={needsVariant} />
-            <a
-              href={action.href}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={`vv-btn flex-1 ${sold ? 'vv-btn-ghost' : 'vv-btn-primary'}`}
-            >
-              <IconWhatsApp /> {action.label}
-            </a>
-          </div>
+          {!modal && buyBar}
 
           {includes.length > 0 && (
             <section aria-labelledby="incluye">
@@ -178,6 +187,7 @@ export default function ProductDetail({ product }) {
           </div>
         </div>
       </div>
+      {modal && buyBar}
     </article>
   )
 }

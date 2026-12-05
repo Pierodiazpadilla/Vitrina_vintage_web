@@ -26,6 +26,15 @@ describe('translate / translator', () => {
     expect(translate('en', 'no.existe')).toBe('no.existe')
   })
 
+  it('las claves de cuenta, cupones y miembros tienen paridad exacta ES/EN', () => {
+    const phase4 = (k) => /^(account|members|coupon)./.test(k) || ['nav.signIn', 'nav.account', 'summary.coupon', 'missing.coupon', 'wa.coupon'].includes(k)
+    const es = Object.keys(MESSAGES.es).filter(phase4).sort()
+    const en = Object.keys(MESSAGES.en).filter(phase4).sort()
+    expect(es.length).toBeGreaterThan(50)
+    expect(en).toEqual(es)
+    for (const k of es) expect(typeof MESSAGES.en[k]).toBe(typeof MESSAGES.es[k])
+  })
+
   it('las claves de "Separar" del panel tienen paridad exacta ES/EN', () => {
     const split = (k) => k.startsWith('admin.split.')
     const es = Object.keys(MESSAGES.es).filter(split).sort()

@@ -9,6 +9,7 @@ import {
 } from '../../shared/checkoutRules.js'
 import { translator } from '../../shared/i18n/index.js'
 import { countryLabel, deliveryLabel, deliveryNote, locationLabel, paymentLabel, paymentNote } from '../../shared/labels.js'
+import { OTHER_COUNTRY, dhlCountryOptions, dhlShipping } from '../../shared/dhl.js'
 import { useLocale } from '../../lib/locale.jsx'
 
 export const NAME_MAX = 60
@@ -78,9 +79,14 @@ function Step({ title, children }) {
   )
 }
 
-export default function CheckoutForm({ value, onChange, hasPreorder }) {
+export default function CheckoutForm({ value, onChange, hasPreorder, rates = [] }) {
   const id = useId()
-  const { t } = useLocale()
+  const { t, money, lang } = useLocale()
+  // Sin tarifas cargadas se ofrecen todos los países con el envío a cotizar.
+  const countries = rates.length
+    ? dhlCountryOptions(rates, lang)
+    : COUNTRIES.map((c) => ({ code: c.code, name: countryLabel(t, c.code), pricePen: null }))
+  const shipping = dhlShipping(rates, value)
   const set = (patch) => onChange(updateCheckout(value, patch))
   const deliveries = deliveryOptionsFor(value.location)
   const payments = paymentMethodsFor(value.location, value.deliveryId)
@@ -108,13 +114,26 @@ export default function CheckoutForm({ value, onChange, hasPreorder }) {
           })}
         </div>
         {value.location === 'extranjero' && (
-          <label className="block pt-2">
+          <div className="pt-2">
+          <label className="block">
             <span className="mb-1 block text-sm font-bold">{t('checkout.country')}</span>
-            <select value={value.country} onChange={(e) => set({ country: e.target.value })} className="vv-input">
+            <select aria-describedby={rates.length ? `${id}-dhl-help` : undefined} value={value.country} onChange={(e) => set({ country: e.target.value })} className="vv-input">
               <option value="">{t('checkout.chooseCountry')}</option>
-              {COUNTRIES.map((c) => <option key={c.code} value={c.code}>{countryLabel(t, c.code)}</option>)}
+              {countries.map((c) => (
+                <option key={c.code} value={c.code}>
+                  {c.name ?? t('dhl.otherCountry')}{c.pricePen != null ? ` — ${money(c.pricePen)}` : ''}
+                </option>
+              ))}
             </select>
           </label>
+            {rates.length > 0 && (
+              <span id={`${id}-dhl-help`} className="mt-1 block text-sm text-muted" aria-live="polite">
+                {shipping
+                  ? t('dhl.added', { amount: money(shipping.pricePen) })
+                  : t(value.country === OTHER_COUNTRY ? 'dhl.quote' : 'dhl.choose')}
+              </span>
+            )}
+          </div>
         )}
       </Step>
 
@@ -126,7 +145,7 @@ export default function CheckoutForm({ value, onChange, hasPreorder }) {
             checked={value.deliveryId === d.id}
             onChange={() => set({ deliveryId: d.id })}
             title={d.id === 'punto-lima' ? t('checkout.freePoint') : deliveryLabel(t, d)}
-            detail={deliveryNote(t, d)}
+            detail={d.id === 'dhl' && rates.length ? t('dhl.note') : deliveryNote(t, d)}
           />
         ))}
         {delivery?.pickupPoints && (

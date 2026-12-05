@@ -78,6 +78,7 @@ export default function Home() {
               resultCount={results.length}
               onOpenSheet={() => setSheetOpen(true)}
             />
+            <div className="min-h-screen" data-testid="catalog-results">
             {loading && !products.length ? (
               <LoadingFace label={t('home.loadingCatalog')} />
             ) : error && !products.length ? (
@@ -93,6 +94,7 @@ export default function Home() {
             ) : (
               <EmptyState onClear={() => onChange({})} />
             )}
+            </div>
           </div>
         </div>
       </section>

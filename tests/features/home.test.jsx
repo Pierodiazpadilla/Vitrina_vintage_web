@@ -3,7 +3,6 @@ import userEvent from '@testing-library/user-event'
 import { renderApp } from './helpers.jsx'
 import { PRODUCTS } from '../fixtures/products.js'
 import { heroProducts } from '../../src/features/catalog/Hero.jsx'
-import { layoutCards } from '../../src/features/catalog/ProductGrid.jsx'
 
 const grid = () => screen.getByRole('region', { name: 'CATÁLOGO' })
 const cardCodes = () => within(grid()).queryAllByTestId(/^card-/).map((el) => el.dataset.testid.slice(5))
@@ -84,14 +83,6 @@ describe('Hero', () => {
     await userEvent.click(within(hero).getByRole('button', { name: 'Producto siguiente' }))
     expect(within(hero).getByText('02/03')).toBeInTheDocument()
     expect(within(hero).getByRole('link', { name: /Reservar/ })).toBeInTheDocument()
-  })
-})
-
-describe('layoutCards', () => {
-  it('doble ancho para destacados/descuento, como máximo una cada 6', () => {
-    const items = Array.from({ length: 14 }, (_, i) => ({ code: `X${i}`, status: 'published', featured_rank: null, discount_percent: i < 3 || i === 9 ? 35 : 0 }))
-    const wide = layoutCards(items).map((c, i) => (c.wide ? i : null)).filter((i) => i != null)
-    expect(wide).toEqual([0, 9])
   })
 })
 

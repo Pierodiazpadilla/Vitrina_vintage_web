@@ -25,11 +25,23 @@
   --color-accent-tint: color-mix(in srgb, var(--color-accent-warm) 18%, var(--color-card));
   --color-scrim: color-mix(in srgb, var(--color-navy) 55%, transparent);
   --divider: 4px solid var(--color-navy);
+  --shadow-lift: 8px 11px 0 var(--color-navy);
+
+  /* Relieve de la consola (caras planas, sin degradados) */
+  --color-navy-deep: color-mix(in srgb, var(--color-navy) 55%, black);
+  --color-navy-hi: color-mix(in srgb, var(--color-navy) 62%, var(--color-card));
+  --color-card-deep: color-mix(in srgb, var(--color-navy) 40%, var(--color-card));
 }
 
 html {
   -webkit-text-size-adjust: 100%;
-  scroll-padding-top: 9rem;
+  scrollbar-gutter: stable;
+}
+
+/* Las anclas dejan sitio al header fijo. Va en cada destino y no como relleno de scroll en html:
+   con ese relleno, el navegador movía la página al escribir o seleccionar texto en el buscador fijo. */
+#contenido {
+  scroll-margin-top: 9rem;
 }
 
 body {
@@ -74,6 +86,52 @@ body {
       transform: translate(2px, 2px);
       box-shadow: var(--shadow-hard-sm);
     }
+  }
+
+  /* Tarjetas del catálogo: sobresalen hacia arriba. La zona (li) no se mueve, así el borde inferior no parpadea. */
+  .vv-lift {
+    transition: transform 120ms ease-out, box-shadow 120ms ease-out;
+  }
+  .vv-lift:focus-within { box-shadow: var(--shadow-lift); }
+  @media (hover: hover) {
+    .vv-lift-zone:hover > .vv-lift,
+    .vv-lift:hover {
+      transform: translateY(-5px);
+      box-shadow: var(--shadow-lift);
+    }
+  }
+  .vv-lift:active { transform: translateY(-2px); }
+
+  /* Fotos dentro de la tarjeta: flechas solo con cursor o teclado; en táctil se desliza y los puntos informan */
+  .vv-card-arrow { opacity: 0; transition: opacity 120ms ease-out; }
+  .vv-card-arrow > span {
+    @apply flex h-8 w-8 items-center justify-center;
+    background: color-mix(in srgb, var(--color-card) 75%, transparent);
+    border: var(--border-hard);
+    border-radius: var(--radius);
+  }
+  .vv-card-arrow:hover > span { background: var(--color-card); }
+  .vv-lift:focus-within .vv-card-arrow:focus-visible { opacity: 1; }
+  @media (hover: hover) {
+    .vv-lift-zone:hover .vv-card-arrow,
+    .vv-lift:hover .vv-card-arrow { opacity: 1; }
+  }
+  @media (hover: none) {
+    .vv-card-arrow, .vv-card-dots { pointer-events: none; }
+  }
+  .vv-card-dots > button { @apply flex h-7 w-5 items-center justify-center; }
+  .vv-card-dots > button > span {
+    width: 9px;
+    height: 9px;
+    border: var(--border-hard);
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--color-card) 75%, transparent);
+  }
+  .vv-card-dots > button[aria-pressed='true'] > span { background: var(--color-primary); }
+
+  .vv-dialog { max-height: calc(100vh - 1rem); max-height: calc(100dvh - 1rem); }
+  @media (min-width: 640px) {
+    .vv-dialog { max-height: calc(100dvh - 3rem); }
   }
 
   /* Fotos del catálogo: sin arrastrar, seleccionar ni "guardar imagen" con pulsación larga (iOS) */
@@ -128,6 +186,78 @@ body {
     cursor: not-allowed;
   }
 
+  /* Botón de consola 3D: canto inferior marcado, brillo arriba y hundimiento al presionar */
+  .vv-btn.vv-key3d {
+    --key-side: var(--color-navy-deep);
+    --key-hi: var(--color-navy-hi);
+    box-shadow: inset 0 3px 0 var(--key-hi), inset 0 -2px 0 var(--key-side), 0 7px 0 var(--key-side);
+    transition: transform 110ms ease-out, box-shadow 110ms ease-out, background-color 110ms ease-out;
+    touch-action: manipulation;
+  }
+  .vv-btn.vv-key3d-light {
+    --key-side: var(--color-card-deep);
+    --key-hi: var(--color-card);
+    box-shadow: inset 0 3px 0 var(--key-hi), inset 0 -2px 0 var(--key-side), 0 5px 0 var(--key-side), 0 7px 0 var(--color-navy);
+  }
+  @media (hover: hover) {
+    .vv-btn.vv-key3d:hover { transform: translateY(-1px); }
+  }
+  .vv-btn.vv-key3d:active {
+    transform: translateY(6px);
+    box-shadow: inset 0 2px 0 var(--key-side), 0 1px 0 var(--color-navy-deep);
+  }
+
+  /* Cruceta 3D: base fija (extrusión) y tapa que se hunde e inclina hacia el extremo presionado */
+  .vv-dpad {
+    position: relative;
+    flex-shrink: 0;
+    width: 132px;
+    height: 140px;
+    perspective: 420px;
+  }
+  .vv-dpad-base {
+    position: absolute;
+    inset: 8px 0 0;
+    background: var(--color-navy-deep);
+    clip-path: polygon(33.33% 0, 66.67% 0, 66.67% 33.33%, 100% 33.33%, 100% 66.67%, 66.67% 66.67%, 66.67% 100%, 33.33% 100%, 33.33% 66.67%, 0 66.67%, 0 33.33%, 33.33% 33.33%);
+  }
+  .vv-dpad-cap {
+    position: absolute;
+    inset: 0 0 8px;
+    transition: transform 110ms ease-out;
+  }
+  .vv-dpad-center, .vv-dpad-arm {
+    position: absolute;
+    width: 44px;
+    height: 44px;
+    background: var(--color-navy);
+  }
+  .vv-dpad-center { left: 44px; top: 44px; }
+  .vv-dpad-center::after {
+    content: '';
+    position: absolute;
+    inset: 10px;
+    border-radius: 50%;
+    background: var(--color-navy-deep);
+    box-shadow: inset 0 -2px 0 var(--color-navy-hi);
+  }
+  .vv-dpad-arm {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--color-card);
+    touch-action: manipulation;
+  }
+  .vv-dpad-arm:disabled { color: var(--color-navy-hi); }
+  .vv-dpad-up { left: 44px; top: 0; border-radius: 5px 5px 0 0; box-shadow: inset 0 3px 0 var(--color-navy-hi); }
+  .vv-dpad-down { left: 44px; bottom: 0; border-radius: 0 0 5px 5px; box-shadow: inset 0 -3px 0 var(--color-navy-deep); }
+  .vv-dpad-left { left: 0; top: 44px; border-radius: 5px 0 0 5px; box-shadow: inset 0 3px 0 var(--color-navy-hi), inset 0 -3px 0 var(--color-navy-deep); }
+  .vv-dpad-right { right: 0; top: 44px; border-radius: 0 5px 5px 0; box-shadow: inset 0 3px 0 var(--color-navy-hi), inset 0 -3px 0 var(--color-navy-deep); }
+  .vv-dpad-cap:has(.vv-dpad-left:active:enabled) { transform: translateY(4px) rotateY(-14deg); }
+  .vv-dpad-cap:has(.vv-dpad-right:active:enabled) { transform: translateY(4px) rotateY(14deg); }
+  .vv-dpad-cap:has(.vv-dpad-up:active:enabled) { transform: translateY(4px) rotateX(14deg); }
+  .vv-dpad-cap:has(.vv-dpad-down:active:enabled) { transform: translateY(4px) rotateX(-14deg); }
+
   /* Etiqueta tipo sticker */
   .vv-sticker {
     @apply inline-flex items-center whitespace-nowrap px-1.5 py-0.5 font-body text-[11px] font-bold leading-none;
@@ -176,9 +306,13 @@ body {
   from { transform: translateX(100%); }
   to { transform: translateX(0); }
 }
+@keyframes vv-pop {
+  from { transform: translateY(12px); opacity: 0; }
+}
 @keyframes vv-blink {
   50% { opacity: 0; }
 }
+.vv-pop { animation: vv-pop 120ms ease-out; }
 .vv-sheet { animation: vv-sheet-up 180ms steps(6, end) both; }
 @media (min-width: 768px) {
   .vv-sheet-side { animation-name: vv-sheet-left; }

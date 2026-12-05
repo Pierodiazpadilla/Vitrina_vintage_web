@@ -5,12 +5,15 @@ import { CartProvider } from './features/cart/cartStore.js'
 import { BannersProvider } from './lib/banners.js'
 import { DEFAULT_SETTINGS, StoreSettingsProvider } from './lib/storeSettings.js'
 import { LocaleProvider } from './lib/locale.jsx'
+import { DhlRatesProvider } from './lib/dhlRates.js'
+import { CustomerProvider, staticCustomer } from './lib/customer.jsx'
 import Layout from './features/layout/Layout.jsx'
 import Home from './pages/Home.jsx'
 import ProductPage from './pages/ProductPage.jsx'
 import LoadingFace from './features/catalog/LoadingFace.jsx'
 
 const PoliciesPage = lazy(() => import('./features/policies/PoliciesPage.jsx'))
+const AccountPage = lazy(() => import('./features/account/AccountPage.jsx'))
 const AdminRoot = lazy(() => import('./features/admin/AdminRoot.jsx'))
 
 function WithCart({ children }) {
@@ -19,16 +22,18 @@ function WithCart({ children }) {
 }
 
 /**
- * `catalog` / `banners` / `settings` inyectan datos en pruebas; en la app se cargan de Supabase o de los fixtures.
- * Con catálogo inyectado y sin el resto, no hay banners y el tipo de cambio es el default
+ * `catalog` / `banners` / `settings` / `customer` / `dhlRates` inyectan datos en pruebas; en la app se cargan de Supabase o de los fixtures.
+ * Con catálogo inyectado y sin el resto, no hay banners, el tipo de cambio es el default y no hay sesión de cliente
  * (las pruebas nunca tocan la red).
  */
-export default function App({ catalog, banners, settings }) {
+export default function App({ catalog, banners, settings, customer, dhlRates }) {
   return (
     <CatalogProvider value={catalog}>
       <BannersProvider value={banners ?? (catalog ? [] : undefined)}>
       <StoreSettingsProvider value={settings ?? (catalog ? DEFAULT_SETTINGS : undefined)}>
       <LocaleProvider>
+      <CustomerProvider value={customer ?? (catalog ? staticCustomer() : undefined)}>
+      <DhlRatesProvider value={dhlRates ?? (catalog ? [] : undefined)}>
       <WithCart>
         <Routes>
             <Route path="/admin/*" element={<Suspense fallback={<LoadingFace />}><AdminRoot /></Suspense>} />
@@ -36,10 +41,13 @@ export default function App({ catalog, banners, settings }) {
               <Route index element={<Home />} />
               <Route path="p/:code" element={<ProductPage />} />
               <Route path="politicas" element={<PoliciesPage />} />
+              <Route path="cuenta" element={<AccountPage />} />
               <Route path="*" element={<Home />} />
             </Route>
           </Routes>
       </WithCart>
+      </DhlRatesProvider>
+      </CustomerProvider>
       </LocaleProvider>
       </StoreSettingsProvider>
       </BannersProvider>

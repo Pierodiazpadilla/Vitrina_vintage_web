@@ -6,6 +6,7 @@ import ProductImage from './ProductImage.jsx'
 import Price from './Price.jsx'
 import { primaryAction } from './productActions.js'
 import { IconArrow, IconWhatsApp } from '../layout/icons.jsx'
+import { useQuickViewLink } from '../../lib/quickView.js'
 import { useLocale } from '../../lib/locale.jsx'
 
 const MAX_SLIDES = 4
@@ -27,25 +28,42 @@ const pad = (n) => String(n).padStart(2, '0')
 
 function DPad({ onPrev, onNext, disabled }) {
   const { t } = useLocale()
-  const arm = 'absolute flex h-11 w-11 items-center justify-center bg-navy text-card disabled:opacity-60'
+  // Clases completas: Tailwind descarta las que se arman por partes.
+  // Arriba/abajo repiten anterior/siguiente: para lectores y teclado bastan izquierda y derecha.
+  const arms = [
+    ['up', onPrev, null, 'vv-dpad-up'],
+    ['left', onPrev, t('hero.prev'), 'vv-dpad-left'],
+    ['right', onNext, t('hero.next'), 'vv-dpad-right'],
+    ['down', onNext, null, 'vv-dpad-down'],
+  ]
   return (
-    <div className="relative h-[132px] w-[132px] shrink-0" role="group" aria-label={t('hero.changeProduct')}>
-      {/* brazos decorativos arriba/abajo */}
-      <span aria-hidden="true" className="absolute left-[44px] top-0 h-11 w-11 rounded-t-[4px] bg-navy" />
-      <span aria-hidden="true" className="absolute bottom-0 left-[44px] h-11 w-11 rounded-b-[4px] bg-navy" />
-      <span aria-hidden="true" className="absolute left-[44px] top-[44px] h-11 w-11 bg-navy" />
-      <button type="button" onClick={onPrev} disabled={disabled} aria-label={t('hero.prev')} className={`${arm} left-0 top-[44px] rounded-l-[4px]`}>
-        <IconArrow dir="left" width="18" height="18" />
-      </button>
-      <button type="button" onClick={onNext} disabled={disabled} aria-label={t('hero.next')} className={`${arm} right-0 top-[44px] rounded-r-[4px]`}>
-        <IconArrow dir="right" width="18" height="18" />
-      </button>
+    <div className="vv-dpad" role="group" aria-label={t('hero.changeProduct')}>
+      <span className="vv-dpad-base" aria-hidden="true" />
+      <div className="vv-dpad-cap">
+        <span className="vv-dpad-center" aria-hidden="true" />
+        {arms.map(([dir, onClick, label, cls]) => (
+          <button
+            key={dir}
+            type="button"
+            data-dir={dir}
+            onClick={onClick}
+            disabled={disabled}
+            aria-label={label ?? undefined}
+            aria-hidden={label ? undefined : true}
+            tabIndex={label ? undefined : -1}
+            className={`vv-dpad-arm ${cls}`}
+          >
+            {label && <IconArrow dir={dir} width="18" height="18" />}
+          </button>
+        ))}
+      </div>
     </div>
   )
 }
 
 export default function Hero({ products }) {
   const { t, text, options } = useLocale()
+  const quickView = useQuickViewLink()
   const slides = heroProducts(products)
   const [index, setIndex] = useState(0)
   const touch = useRef(null)
@@ -127,6 +145,7 @@ export default function Hero({ products }) {
           </div>
           <Link
             to={`/p/${current.code.toLowerCase()}`}
+            {...quickView(current.code)}
             className="relative block overflow-hidden rounded-[3px] bg-card"
             onTouchStart={onTouchStart}
             onTouchEnd={onTouchEnd}
@@ -157,18 +176,19 @@ export default function Hero({ products }) {
         {/* Controles */}
         <div className="mt-4 flex items-center gap-4">
           <DPad onPrev={() => go(-1)} onNext={() => go(1)} disabled={count < 2} />
-          <div className="flex min-w-0 flex-1 flex-col items-stretch gap-2">
+          <div className="flex min-w-0 flex-1 flex-col items-stretch gap-4 pb-1.5">
             <a
               href={action.href}
               target="_blank"
               rel="noopener noreferrer"
-              className="vv-btn vv-btn-navy min-h-[56px] w-full text-base"
+              className="vv-btn vv-btn-navy vv-key3d min-h-[56px] w-full text-base"
             >
               <IconWhatsApp /> {t(`hero.cta.${action.kind}`)}
             </a>
             <Link
               to={`/p/${current.code.toLowerCase()}`}
-              className="vv-btn vv-btn-ghost w-full text-sm"
+              {...quickView(current.code)}
+              className="vv-btn vv-btn-ghost vv-key3d vv-key3d-light w-full text-sm"
             >
               {t('hero.detail')}
             </Link>
@@ -198,7 +218,7 @@ export function HeroSkeleton() {
             <span className="font-display text-3xl text-navy">^<span className="vv-blink">_</span>^</span>
           </div>
         </div>
-        <div className="mt-4 h-[132px]" />
+        <div className="mt-4 h-[140px]" />
       </div>
     </section>
   )

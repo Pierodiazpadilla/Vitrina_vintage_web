@@ -8,6 +8,11 @@ import { useLocale } from '../../lib/locale.jsx'
 import { useCart } from './cartStore.js'
 import CheckoutForm, { INITIAL_CHECKOUT, missingFields, updateCheckout } from './CheckoutForm.jsx'
 import OrderSummary, { orderTotals } from './OrderSummary.jsx'
+import CouponBox, { useCoupon } from './CouponBox.jsx'
+import { useDhlRates } from '../../lib/dhlRates.js'
+import { OTHER_COUNTRY, dhlShipping } from '../../shared/dhl.js'
+import { useCustomer } from '../../lib/customer.jsx'
+import { subtotal } from '../../shared/pricing.js'
 import ProductImage from '../catalog/ProductImage.jsx'
 import { IconClose, IconTrash, IconWhatsApp } from '../layout/icons.jsx'
 
@@ -20,7 +25,7 @@ function loadDraft() {
   const pick = (k, max = 60) => (typeof saved[k] === 'string' ? saved[k].slice(0, max) : '')
   return updateCheckout(INITIAL_CHECKOUT, {
     location: ['lima', 'provincias', 'extranjero'].includes(saved.location) ? saved.location : 'lima',
-    country: pick('country', 8),
+    country: pick('country', 12),
     name: pick('name'),
     city: pick('city'),
   })
@@ -43,7 +48,14 @@ export default function CartPanel() {
   const { lines, setQty, remove, clear, revalidate, closePanel } = useCart()
   const { t, money, total: totalText, text, options } = useLocale()
   const [notices, setNotices] = useState([])
-  const [form, setForm] = useState(loadDraft)
+  const [rawForm, setForm] = useState(loadDraft)
+  const { rates, loading: ratesLoading } = useDhlRates()
+  // Un país guardado que ya no está activo se vuelve a pedir.
+  const form = useMemo(() => (
+    rates.length && rawForm.country && rawForm.country !== OTHER_COUNTRY && !rates.some((r) => r.country_code === rawForm.country)
+      ? { ...rawForm, country: '' }
+      : rawForm
+  ), [rawForm, rates])
   const [sent, setSent] = useState(false)
   const closeRef = useRef(null)
 
@@ -77,9 +89,19 @@ export default function CartPanel() {
     .filter((l) => l.product && unitPrice(l.product, l.variant) != null)
   const count = items.reduce((n, l) => n + l.qty, 0)
   const hasPreorder = items.some((l) => l.product.is_preorder)
+  const customer = useCustomer()
+  const couponState = useCoupon(subtotal(items), {
+    validateCoupon: customer.validateCoupon,
+    userId: customer.user?.id ?? null,
+    enabled: items.length > 0 && customer.status !== 'loading',
+  })
+  const { coupon } = couponState
   const missing = items.length ? missingFields(form, t) : [t('missing.items')]
+  if (items.length && couponState.status === 'checking') missing.push(t('missing.coupon'))
+  if (items.length && form.location === 'extranjero' && ratesLoading) missing.push(t('missing.dhl'))
+  const shipping = dhlShipping(rates, form)
   const ready = missing.length === 0
-  const totals = orderTotals(items, form.paymentId, form.country)
+  const totals = orderTotals(items, form.paymentId, form.country, coupon, shipping?.pricePen)
 
   const message = ready
     ? buildOrderMessage({
@@ -92,6 +114,8 @@ export default function CartPanel() {
         name: form.name.trim(),
         city: form.city.trim(),
         acceptedPolicies: form.acceptedPolicies,
+        shipping,
+        coupon: coupon ? { code: coupon.code, discountPen: coupon.discountPen } : null,
       }, options)
     : null
 
@@ -130,7 +154,7 @@ export default function CartPanel() {
                 <a href={waLink(message ?? '')} target="_blank" rel="noopener noreferrer" className="vv-btn vv-btn-primary">
                   <IconWhatsApp /> {t('cart.reopen')}
                 </a>
-                <button type="button" className="vv-btn vv-btn-ghost" onClick={() => { clear(); setSent(false); closePanel() }}>
+                <button type="button" className="vv-btn vv-btn-ghost" onClick={() => { clear(); couponState.remove(); setSent(false); closePanel() }}>
                   {t('cart.clear')}
                 </button>
               </div>
@@ -174,10 +198,11 @@ export default function CartPanel() {
               </ul>
 
               <hr className="vv-divider" />
-              <CheckoutForm value={form} onChange={setForm} hasPreorder={hasPreorder} />
+              <CheckoutForm value={form} onChange={setForm} hasPreorder={hasPreorder} rates={rates} />
+              <CouponBox state={couponState} onNavigateAway={closePanel} />
               <div className="vv-box p-4">
                 <h3 className="mb-2 font-title text-base font-bold">{t('cart.summary')}</h3>
-                <OrderSummary items={items} paymentId={form.paymentId} country={form.country} deliveryId={form.deliveryId} />
+                <OrderSummary items={items} paymentId={form.paymentId} country={form.country} deliveryId={form.deliveryId} coupon={coupon} shipping={shipping} />
               </div>
             </>
           )}
@@ -186,7 +211,7 @@ export default function CartPanel() {
         {!sent && items.length > 0 && (
           <footer className="space-y-3 bg-card px-4 pb-4 pt-3" style={{ borderTop: 'var(--divider)' }}>
             <div className="flex items-baseline justify-between gap-4">
-              <span className="font-bold">{t('summary.total')}</span>
+              <span className="font-bold">{t(shipping ? 'summary.totalWithShipping' : 'summary.total')}</span>
               <span className="whitespace-nowrap font-mono text-xl font-bold">
                 {options.currency === 'USD' ? totalText(totals.total, totals.surcharge.fixedUsd) : money(totals.total)}
                 {options.currency !== 'USD' && totals.surcharge.fixedUsd > 0 && <span className="text-sm"> + ${totals.surcharge.fixedUsd} USD</span>}

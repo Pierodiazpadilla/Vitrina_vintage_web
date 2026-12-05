@@ -10,24 +10,24 @@ const ERRORS = {
 
 export function useAdminSessionState(client = supabase) {
   const [state, setState] = useState({ status: client ? 'loading' : 'unconfigured', user: null })
-  // Tras rechazar una cuenta cerramos su sesión; el SIGNED_OUT que llega después no debe borrar el "not-admin".
-  const denied = useRef(false)
+  // Descarta respuestas de is_admin() que lleguen después de un cambio de sesión más nuevo.
+  const seq = useRef(0)
 
   const check = useCallback(async (session) => {
+    const mine = ++seq.current
     if (!session?.user) {
-      setState(denied.current ? { status: 'not-admin', user: null } : { status: 'anon', user: null })
+      setState({ status: 'anon', user: null })
       return
     }
     const { data, error } = await client.rpc('is_admin')
+    if (mine !== seq.current) return
     if (!error && data === true) {
-      denied.current = false
       setState({ status: 'admin', user: session.user })
       return
     }
-    // Usuario normal (futuro cliente): no conserva una sesión dentro del panel.
-    denied.current = true
+    // Cliente registrado (o la verificación falló: fail-closed). No entra al panel, pero conserva
+    // su sesión de la tienda: el guard lo manda a "/" sin cerrar sesión.
     setState({ status: 'not-admin', user: session.user })
-    await client.auth.signOut()
   }, [client])
 
   useEffect(() => {
@@ -35,7 +35,8 @@ export function useAdminSessionState(client = supabase) {
     let alive = true
     client.auth.getSession().then(({ data }) => alive && check(data.session))
     const { data: sub } = client.auth.onAuthStateChange((_event, session) => {
-      if (alive) check(session)
+      // supabase-js pide no llamar a la API dentro del callback (puede trabarse): se difiere un tick
+      setTimeout(() => alive && check(session), 0)
     })
     return () => {
       alive = false
@@ -44,7 +45,6 @@ export function useAdminSessionState(client = supabase) {
   }, [client, check])
 
   const signIn = useCallback(async (email, password) => {
-    denied.current = false
     const { error } = await client.auth.signInWithPassword({ email: email.trim(), password })
     if (error) return ERRORS[error.message] ?? error.message
     return null
