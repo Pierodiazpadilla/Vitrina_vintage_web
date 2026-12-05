@@ -271,6 +271,57 @@ export function createAdminApi(client = supabase, deps = {}) {
       }).eq('id', row.id).select('*').single())
     },
 
+    /**
+     * "Separar": saca una foto de `row.images` (sin borrarla de Storage) y crea con ella un borrador nuevo.
+     * El MD5 de esa foto (sus 12 primeros caracteres están en el path) pasa al borrador, para que el
+     * importador no la vuelva a pegar al producto original. Si actualizar el original falla, se deshace
+     * el borrador creado.
+     * @param {object} row  fila tal como está en la base
+     * @param {object} image  la foto (elemento de row.images)
+     * @param {object} form  campos del borrador (OCR del navegador); se completan con los del original
+     * @returns {Promise<{ original: object, created: object }>}
+     */
+    async splitImage(row, image, form = {}) {
+      const images = row.images ?? []
+      if (images.length < 2 || !images.some((i) => i.path === image.path)) throw new Error('Esa foto no se puede separar.')
+      const prefix = String(image.path).split('/').pop()
+      const moved = (row.file_hashes ?? []).filter((h) => prefix && String(h).startsWith(prefix))
+      let code = String(form.code ?? '').trim().toUpperCase()
+      if (!code || code === String(row.code).toUpperCase()) code = `TMP-${prefix.slice(0, 8).toUpperCase()}`
+      const draft = {
+        ...form,
+        code,
+        title: String(form.title ?? '').trim() || `${row.title} (foto separada)`,
+        category: form.category || row.category,
+        is_original: form.is_original ?? row.is_original ?? null,
+        era: form.era ?? row.era ?? null,
+        discount_percent: form.discount_percent || row.discount_percent || 0,
+        images: [image],
+        file_hashes: moved,
+      }
+      const created = must(await table().insert({
+        ...toPatch(draft),
+        status: 'draft',
+        admin_edited: true,
+        raw_ocr_text: form.raw_ocr_text ?? null,
+        ocr_warnings: form.ocr_warnings ?? [],
+        file_hashes: moved,
+        source_files: [],
+      }).select('*').single())
+      const rest = images.filter((i) => i.path !== image.path)
+      const { data, error } = await table().update({
+        images: rest,
+        image_url: rest[0]?.full ?? null,
+        file_hashes: (row.file_hashes ?? []).filter((h) => !moved.includes(h)),
+        admin_edited: true,
+      }).eq('id', row.id).select('*').single()
+      if (error) {
+        await table().delete().eq('id', created.id)
+        throw new Error(error.message)
+      }
+      return { original: data, created }
+    },
+
     // ─────────────── Banners (public.banners + catalog/banners/) ───────────────
 
     listBanners() {

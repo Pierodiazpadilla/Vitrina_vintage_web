@@ -10,7 +10,8 @@ import { normalizeText } from '../src/shared/text.js'
 import { findCatalogRoot, scanCatalog } from './lib/scan.mjs'
 import { webpVariants } from './lib/images.mjs'
 import { createOcr } from './lib/ocr.mjs'
-import { buildCandidate, mergeParsed, needsMoreOcr } from './lib/candidate.mjs'
+import { buildCandidate } from './lib/candidate.mjs'
+import { splitByBanner } from '../src/shared/fileGrouping.js'
 import { findExisting, planUpsert, resolveCode } from './lib/upsertPlan.mjs'
 import { parseBanner } from '../src/shared/parseBanner.js'
 
@@ -72,9 +73,14 @@ async function pool(items, n, makeCtx, fn) {
   await Promise.all(workers)
 }
 
+/**
+ * OCR de todas las fotos del grupo (hace falta leerlas todas para el freno de seguridad) y separación
+ * en productos independientes si dos banners legibles traen código o precio distinto.
+ * @returns {{ candidates: object[], split: boolean }}
+ */
 async function ocrGroup(group, ocr) {
-  const reads = []
-  for (const file of group.files) {
+  const reads = group.files.map(() => null)
+  for (const [i, file] of group.files.entries()) {
     let buffer
     try {
       buffer = await readFile(file.absPath)
@@ -83,15 +89,17 @@ async function ocrGroup(group, ocr) {
       continue
     }
     try {
-      reads.push(await ocr.readBanner(buffer))
+      reads[i] = await ocr.readBanner(buffer)
     } catch (e) {
       logError(file.relPath, group.key, 'ocr', e)
-      continue
     }
-    const sofar = mergeParsed(reads.map((r) => parseBanner(r.text, { confidence: r.confidence })))
-    if (!needsMoreOcr(sofar)) break
   }
-  return buildCandidate(group, reads)
+  const parsed = reads.map((r) => (r ? parseBanner(r.text, { confidence: r.confidence }) : null))
+  const parts = splitByBanner(group, parsed)
+  return {
+    split: parts.length > 1,
+    candidates: parts.map(({ group: g, indexes }) => buildCandidate(g, indexes.map((i) => reads[i]).filter(Boolean))),
+  }
 }
 
 async function uploadImages(client, code, candidate, knownHashes) {
@@ -139,19 +147,29 @@ async function main() {
   }
 
   // OCR (un worker de tesseract por tarea en paralelo)
-  const candidates = []
+  const perGroup = []
   await pool(groups, concurrency, createOcr, async (group, ocr, i) => {
     try {
-      candidates[i] = await ocrGroup(group, ocr)
-      const c = candidates[i]
-      console.log(`  ${String(i + 1).padStart(4)}/${groups.length} ${c.code.padEnd(12)} ${c.price ?? '—'} ${c.warnings.length ? `⚠ ${c.warnings.join(',')}` : ''}`)
+      perGroup[i] = await ocrGroup(group, ocr)
+      for (const c of perGroup[i].candidates) {
+        const files = c.files.map((f) => f.photoIndex ?? '·').join(',')
+        console.log(`  ${String(i + 1).padStart(4)}/${groups.length} ${c.code.padEnd(12)} ${String(c.price ?? '—').padEnd(6)} [${files}] ${perGroup[i].split ? '✂ ' : ''}${c.warnings.length ? `⚠ ${c.warnings.join(',')}` : ''}`)
+      }
     } catch (e) {
       logError(group.files[0]?.relPath, group.key, 'ocr', e)
     }
   })
+  const candidates = perGroup.filter(Boolean).flatMap((g) => g.candidates)
 
   const ready = candidates.filter(Boolean)
-  const summary = { archivos: fileCount, grupos: groups.length, insertados: 0, actualizados: 0, codigosRepetidos: 0, conWarnings: 0, fallidos: 0 }
+  const summary = {
+    archivos: fileCount,
+    grupos: groups.length,
+    separadosPorOcr: perGroup.filter((g) => g?.split).length,
+    productos: ready.length,
+    conVariasFotos: ready.filter((c) => c.files.length > 1).length,
+    cruceDescuento: ready.filter((c) => c.crossFolder).length,
+    insertados: 0, actualizados: 0, codigosRepetidos: 0, conWarnings: 0, fallidos: 0 }
   const preview = []
 
   for (const raw of ready) {
@@ -202,7 +220,7 @@ async function main() {
   summary.fallidos += errors.filter((e) => e.stage !== 'upsert').length
 
   console.log('\nResumen')
-  for (const [k, v] of Object.entries(summary)) console.log(`  ${k.padEnd(14)} ${v}`)
+  for (const [k, v] of Object.entries(summary)) console.log(`  ${k.padEnd(16)} ${v}`)
   console.log(`  tiempo         ${Math.round((Date.now() - started) / 1000)} s`)
   if (dryRun) console.log('  → import-preview.json')
   if (errors.length) console.log('  → import-errors.json')

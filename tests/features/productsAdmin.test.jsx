@@ -21,7 +21,14 @@ vi.mock('../../src/features/admin/browserImages.js', () => ({
   md5OfFile: vi.fn(async (f) => `md5-${f.name}`),
 }))
 
-afterEach(() => vi.restoreAllMocks())
+vi.mock('../../src/features/admin/browserOcr.js', () => ({
+  read: vi.fn(async () => ({ text: 'Álbum vacío DRAGON BALL Super - Editorial Navarrete /año 2018 (Cod. DB0106) 30 soles\n=====\nSOLO SE ACEPTAN RECLAMOS', confidence: 90 })),
+}))
+
+afterEach(() => {
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
 
 describe('Productos (admin)', () => {
   it('la búsqueda incluye borradores y ocultos', async () => {
@@ -187,5 +194,34 @@ describe('Productos (admin)', () => {
     const details = within(row).getByTestId('english-fields')
     expect(details).toHaveAttribute('open')
     expect(within(details).getByLabelText('Título (EN)')).toHaveValue('Saved title')
+  })
+
+  it('"Separar" solo en fotos secundarias: crea un borrador con OCR y quita la foto sin borrarla', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ blob: async () => new Blob(['x']) })))
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const splitImage = vi.fn(async (row, image, form) => ({
+      original: { ...row, images: row.images.filter((i) => i.path !== image.path) },
+      created: { ...row, id: 'id-new', code: form.code, title: form.title, status: 'draft', images: [image] },
+    }))
+    const api = await setup({ splitImage })
+    const row = screen.getByTestId('row-DB1082')
+    await userEvent.click(within(row).getByRole('button', { name: 'Editar' }))
+    expect(within(row).queryByRole('button', { name: 'Separar la foto 1 como producto nuevo' })).toBeNull()
+    await userEvent.click(within(row).getByRole('button', { name: 'Separar la foto 2 como producto nuevo' }))
+    await waitFor(() => expect(splitImage).toHaveBeenCalled())
+    const [, image, form] = splitImage.mock.calls[0]
+    expect(image.path).toBe('products/DB1082/b')
+    expect(form).toMatchObject({ code: 'DB0106', price: 30 })
+    expect(await within(row).findByRole('status')).toHaveTextContent('Foto separada como borrador DB0106.')
+    expect(within(row).getAllByRole('img', { name: /^Foto \d/ })).toHaveLength(1)
+    expect(screen.getByTestId('row-DB0106')).toBeInTheDocument()
+    expect(api.removeImageFiles).not.toHaveBeenCalled()
+  })
+
+  it('con una sola foto no aparece "Separar"', async () => {
+    await setup({ listAll: vi.fn(async () => [draftRow({ images: [{ path: 'p/one', full: '/1.webp', thumb: '/1t.webp' }] })]) })
+    const row = screen.getByTestId('row-DB1082')
+    await userEvent.click(within(row).getByRole('button', { name: 'Editar' }))
+    expect(within(row).queryByRole('button', { name: /Separar/ })).toBeNull()
   })
 })

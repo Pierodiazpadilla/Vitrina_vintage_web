@@ -281,4 +281,12 @@ export default {
   'wa.notify': ({ brand }) => `Hola ${brand}, avísenme si llega otro igual a este producto:`,
   'wa.order': ({ brand }) => `Hola ${brand}, quiero pedir este producto:`,
   'wa.stillAvailable': '¿Sigue disponible?',
+
+  // Panel: separar una foto en un producto nuevo
+  'admin.split.button': 'Separar',
+  'admin.split.aria': ({ n }) => `Separar la foto ${n} como producto nuevo`,
+  'admin.split.confirm': ({ n }) => `¿Separar la foto ${n} en un borrador nuevo? La foto no se borra.`,
+  'admin.split.reading': 'Leyendo la foto separada…',
+  'admin.split.done': ({ code }) => `Foto separada como borrador ${code}.`,
+  'admin.split.error': ({ message }) => `No se pudo separar la foto: ${message}`,
 }

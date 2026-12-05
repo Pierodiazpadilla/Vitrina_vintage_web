@@ -25,6 +25,7 @@ export function buildCandidate(group, reads) {
   const codeIsTemp = !parsed.code
   return {
     sourceKey: group.key,
+    crossFolder: Boolean(group.crossFolder),
     code: parsed.code ?? `TMP-${main.md5.slice(0, 8)}`,
     codeIsTemp,
     title: parsed.title ?? group.key,

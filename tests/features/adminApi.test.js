@@ -262,4 +262,49 @@ describe('adminApi — traducciones y tipo de cambio', () => {
     expect(calls[0].table).toBe('store_settings')
     expect(op(calls[0], 'eq')).toEqual(['eq', 'id', 1])
   })
+
+  describe('splitImage (Separar)', () => {
+    const row = {
+      id: 'orig', code: 'DB0039', title: 'Album DBS', category: 'dragon-ball', is_original: true, era: null, discount_percent: 0,
+      images: [
+        { path: 'products/DB0039/aaaaaaaaaaaa', full: '/a.webp', thumb: '/a-t.webp' },
+        { path: 'products/DB0039/bbbbbbbbbbbb', full: '/b.webp', thumb: '/b-t.webp' },
+      ],
+      file_hashes: ['aaaaaaaaaaaa1111', 'bbbbbbbbbbbb2222'],
+    }
+
+    it('crea un borrador con la foto y su MD5, y la quita del original sin borrar Storage', async () => {
+      const { client, calls, storageCalls, op } = fakeClient((q) => ({ data: { id: q.ops[0][0] === 'insert' ? 'new' : 'orig', code: 'DB0106', file_hashes: ['aaaaaaaaaaaa1111'] }, error: null }))
+      const { created } = await createAdminApi(client).splitImage(row, row.images[1], { code: 'db0106', title: 'Album vacío DBS', price: 30 })
+      expect(created.id).toBe('new')
+      const insert = op(calls[0], 'insert')[1]
+      expect(insert).toMatchObject({
+        code: 'DB0106', code_is_temp: false, status: 'draft', price: 30, category: 'dragon-ball', is_original: true,
+        images: [row.images[1]], image_url: '/b.webp', file_hashes: ['bbbbbbbbbbbb2222'],
+      })
+      const update = op(calls[1], 'update')[1]
+      expect(update).toEqual({ images: [row.images[0]], image_url: '/a.webp', file_hashes: ['aaaaaaaaaaaa1111'], admin_edited: true })
+      expect(op(calls[1], 'eq')).toEqual(['eq', 'id', 'orig'])
+      expect(storageCalls).toHaveLength(0)
+    })
+
+    it('sin código propio (o el mismo del original) usa TMP- y un título de respaldo', async () => {
+      const { client, calls, op } = fakeClient({ data: { id: 'x' }, error: null })
+      await createAdminApi(client).splitImage(row, row.images[1], { code: 'DB0039', title: '' })
+      expect(op(calls[0], 'insert')[1]).toMatchObject({ code: 'TMP-BBBBBBBB', code_is_temp: true, title: 'Album DBS (foto separada)' })
+    })
+
+    it('si falla actualizar el original, borra el borrador creado', async () => {
+      const { client, calls, op } = fakeClient((q) => (q.ops.some(([n]) => n === 'update') ? { data: null, error: { message: 'boom' } } : { data: { id: 'new' }, error: null }))
+      await expect(createAdminApi(client).splitImage(row, row.images[1], {})).rejects.toThrow('boom')
+      expect(op(calls[2], 'delete')).toBeTruthy()
+      expect(op(calls[2], 'eq')).toEqual(['eq', 'id', 'new'])
+    })
+
+    it('no separa la única foto', async () => {
+      const { client, calls } = fakeClient()
+      await expect(createAdminApi(client).splitImage({ ...row, images: [row.images[0]] }, row.images[0], {})).rejects.toThrow()
+      expect(calls).toHaveLength(0)
+    })
+  })
 })

@@ -4,6 +4,8 @@ import { searchProducts } from '../../shared/search.js'
 import { STATUSES, useAdminApi } from './adminApi.js'
 import { appendUnique, removedImages } from '../../shared/imageList.js'
 import PhotoEditor from './PhotoEditor.jsx'
+import { formFromOcr } from './NewProduct.jsx'
+import { useLocale } from '../../lib/locale.jsx'
 import ProductForm from './ProductForm.jsx'
 import LoadingFace from '../catalog/LoadingFace.jsx'
 import { money } from '../catalog/productActions.js'
@@ -20,8 +22,22 @@ async function uploadExtra(api, code, fileList, onProgress) {
   return { images, md5s: items.map((i) => i.md5) }
 }
 
-function Row({ row, api, onUpdated, onDeleted }) {
+/** OCR en el navegador de una foto ya subida; si falla, el borrador sale vacío (código TMP-). */
+async function ocrOfUploaded(image) {
+  try {
+    const browserOcr = await import('./browserOcr.js')
+    const blob = await (await fetch(image.full)).blob()
+    return [await browserOcr.read(blob)]
+  } catch (e) {
+    console.warn('OCR de la foto separada falló:', e.message)
+    return []
+  }
+}
+
+function Row({ row, api, onUpdated, onDeleted, onCreated }) {
+  const { t } = useLocale()
   const [editing, setEditing] = useState(null)
+  const [notice, setNotice] = useState(null)
   const [restock, setRestock] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
@@ -54,6 +70,34 @@ function Row({ row, api, onUpdated, onDeleted }) {
         images: appendUnique(e.images ?? [], images),
         file_hashes: [...new Set([...(e.file_hashes ?? []), ...md5s])],
       }))
+    })
+    setUploading(null)
+  }
+
+  /** "Separar": la foto pasa a un borrador nuevo (con OCR) y sale de este producto; no se borra de Storage. */
+  async function splitPhoto(i) {
+    const image = editing.images[i]
+    if (!image || !window.confirm(t('admin.split.confirm', { n: i + 1 }))) return
+    setNotice(null)
+    setUploading(t('admin.split.reading'))
+    await run(async () => {
+      const prefix = String(image.path).split('/').pop()
+      const form = formFromOcr(await ocrOfUploaded(image), [prefix])
+      let result
+      try {
+        result = await api.splitImage(row, image, form)
+      } catch (e) {
+        throw new Error(t('admin.split.error', { message: e.message }))
+      }
+      const { original, created } = result
+      setEditing((e) => ({
+        ...e,
+        images: (e.images ?? []).filter((x) => x.path !== image.path),
+        file_hashes: original.file_hashes ?? e.file_hashes,
+      }))
+      onCreated?.(created)
+      setNotice(t('admin.split.done', { code: created.code }))
+      return original
     })
     setUploading(null)
   }
@@ -152,6 +196,7 @@ function Row({ row, api, onUpdated, onDeleted }) {
         </button>
       </div>
       {error && <p role="alert" className="mt-2 text-sm font-bold">{error}</p>}
+      {notice && <p role="status" className="mt-2 text-sm font-bold">{notice}</p>}
 
       {editing && (
         <div className="mt-4 space-y-4 pt-4" style={{ borderTop: 'var(--border-hard)' }}>
@@ -161,6 +206,7 @@ function Row({ row, api, onUpdated, onDeleted }) {
             keyOf={(img) => img.path}
             onChange={(images) => setEditing((e) => ({ ...e, images }))}
             onAdd={addPhotos}
+            onSplit={splitPhoto}
             busy={busy}
             note={uploading ?? 'La primera foto es la portada. Las fotos quitadas se borran al guardar.'}
           />
@@ -233,6 +279,7 @@ export default function ProductsAdmin() {
             api={api}
             onUpdated={(u) => setRows((list) => list.map((r) => (r.id === u.id ? u : r)))}
             onDeleted={(id) => setRows((list) => list.filter((r) => r.id !== id))}
+            onCreated={(c) => setRows((list) => [c, ...list])}
           />
         ))}
       </ul>

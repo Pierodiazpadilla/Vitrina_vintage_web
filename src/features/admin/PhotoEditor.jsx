@@ -1,14 +1,18 @@
 // Fotos de un producto en el panel: reordenar, elegir portada, quitar y agregar más.
 // Sirve para fotos ya subidas ({ path, thumb }) y para archivos locales del alta ({ md5, url }).
 import { makeCover, moveItem, removeAt } from '../../shared/imageList.js'
+import { useLocale } from '../../lib/locale.jsx'
 
 const btn = 'flex h-11 w-11 items-center justify-center rounded-brand bg-card font-bold disabled:opacity-30'
 
 /**
  * @param {{ items: object[], srcOf: (item) => string, keyOf: (item) => string,
- *   onChange: (items) => void, onAdd?: (files: FileList) => void, busy?: boolean, note?: string }} props
+ *   onChange: (items) => void, onAdd?: (files: FileList) => void, onSplit?: (index: number) => void,
+ *   busy?: boolean, note?: string }} props
+ *   onSplit: si viene, cada foto secundaria (no la portada) muestra "Separar" cuando hay más de 1 foto.
  */
-export default function PhotoEditor({ items, srcOf, keyOf, onChange, onAdd, busy = false, note }) {
+export default function PhotoEditor({ items, srcOf, keyOf, onChange, onAdd, onSplit, busy = false, note }) {
+  const { t } = useLocale()
   return (
     <section aria-label="Fotos del producto" className="space-y-2">
       {items.length ? (
@@ -25,6 +29,18 @@ export default function PhotoEditor({ items, srcOf, keyOf, onChange, onAdd, busy
                 <button type="button" disabled={busy || i === 0} onClick={() => onChange(makeCover(items, i))} aria-label={`Usar foto ${i + 1} como portada`} title="Usar como portada" className={btn} style={{ border: 'var(--border-hard)' }}>★</button>
                 <button type="button" disabled={busy} onClick={() => onChange(removeAt(items, i))} aria-label={`Quitar foto ${i + 1}`} className={btn} style={{ border: 'var(--border-hard)' }}>×</button>
               </div>
+              {onSplit && items.length > 1 && i > 0 && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => onSplit(i)}
+                  aria-label={t('admin.split.aria', { n: i + 1 })}
+                  className="flex min-h-[44px] w-[92px] items-center justify-center rounded-brand bg-card text-xs font-bold disabled:opacity-30"
+                  style={{ border: 'var(--border-hard)' }}
+                >
+                  ✂ {t('admin.split.button')}
+                </button>
+              )}
             </li>
           ))}
         </ol>

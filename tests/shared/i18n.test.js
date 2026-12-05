@@ -26,6 +26,15 @@ describe('translate / translator', () => {
     expect(translate('en', 'no.existe')).toBe('no.existe')
   })
 
+  it('las claves de "Separar" del panel tienen paridad exacta ES/EN', () => {
+    const split = (k) => k.startsWith('admin.split.')
+    const es = Object.keys(MESSAGES.es).filter(split).sort()
+    expect(es).toHaveLength(6)
+    expect(Object.keys(MESSAGES.en).filter(split).sort()).toEqual(es)
+    for (const k of es) expect(typeof MESSAGES.en[k]).toBe(typeof MESSAGES.es[k])
+    expect(translate('en', 'admin.split.done', { code: 'DB0106' })).toBe('Photo split into draft DB0106.')
+  })
+
   it('un idioma desconocido usa español', () => {
     expect(translator('fr')('cart.title')).toBe('MI LISTA')
     expect(translator()('cart.title')).toBe('MI LISTA')

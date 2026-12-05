@@ -1,9 +1,9 @@
-// Escaneo de raw-catalog/: MD5 por archivo y agrupación por nombre base (spec §7 pasos 1–3).
+// Escaneo de raw-catalog/: MD5 por archivo y agrupación estricta por subcarpeta + nombre base (spec §7 pasos 1–3).
 import { createHash } from 'node:crypto'
 import { createReadStream } from 'node:fs'
 import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
-import { normalizeBaseName, prefixOf, sortPhotos } from '../../src/shared/fileGrouping.js'
+import { groupCatalogFiles } from '../../src/shared/fileGrouping.js'
 import { isIgnoredPath } from '../../src/shared/catalogRules.js'
 
 const IMAGE = /\.(jpe?g|png)$/i
@@ -48,22 +48,13 @@ export async function findCatalogRoot(dir) {
 }
 
 /**
- * @returns {Promise<{ key, prefix, relPaths: string[], files: { absPath, relPath, md5, photoIndex }[] }[]>}
- *   files sin duplicados por MD5 y ordenadas (principal primero); relPaths incluye todas las copias.
+ * Agrupación estricta (ver src/shared/fileGrouping.js): misma subcarpeta + mismo identificador base;
+ * el único cruce entre carpetas es contra la carpeta de descuento.
+ * @returns {Promise<ReturnType<typeof groupCatalogFiles>>}  files con absPath, md5, photoIndex, copies
  */
 export async function scanCatalog(root) {
   const all = (await walk(root)).filter((f) => !isIgnoredPath(f.relPath))
-  const groups = new Map()
-  for (const f of all) {
-    const filename = f.relPath.split('/').pop()
-    const { key, photoIndex } = normalizeBaseName(filename)
-    const md5 = await md5File(f.absPath)
-    if (!groups.has(key)) groups.set(key, { key, prefix: prefixOf(key), relPaths: [], files: [] })
-    const g = groups.get(key)
-    g.relPaths.push(f.relPath)
-    if (!g.files.some((x) => x.md5 === md5)) g.files.push({ ...f, md5, photoIndex })
-  }
-  return [...groups.values()]
-    .map((g) => ({ ...g, relPaths: g.relPaths.sort(), files: sortPhotos(g.files) }))
-    .sort((a, b) => a.key.localeCompare(b.key, 'es', { numeric: true }))
+  const withHash = []
+  for (const f of all) withHash.push({ ...f, md5: await md5File(f.absPath) })
+  return groupCatalogFiles(withHash)
 }

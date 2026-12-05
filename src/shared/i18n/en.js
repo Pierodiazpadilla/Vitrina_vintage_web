@@ -351,4 +351,12 @@ export default {
   'wa.notify': ({ brand }) => `Hi ${brand}, please let me know if another one like this arrives:`,
   'wa.order': ({ brand }) => `Hi ${brand}, I'd like to order this product:`,
   'wa.stillAvailable': 'Is it still available?',
+
+  // Admin: split a photo into a new product
+  'admin.split.button': 'Split',
+  'admin.split.aria': ({ n }) => `Split photo ${n} into a new product`,
+  'admin.split.confirm': ({ n }) => `Split photo ${n} into a new draft? The photo is not deleted.`,
+  'admin.split.reading': 'Reading the split photo…',
+  'admin.split.done': ({ code }) => `Photo split into draft ${code}.`,
+  'admin.split.error': ({ message }) => `Could not split the photo: ${message}`,
 }
