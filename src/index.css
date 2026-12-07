@@ -23,6 +23,12 @@
   --shadow-hard-sm: 2px 2px 0 var(--color-shadow);
   --radius: 6px;
 
+  /* Header turquesa de la paleta de marca: igual en claro y oscuro (no se redefine en [data-theme='dark']) */
+  --color-header: #17A3C0;
+  --color-brand-navy: #1D2B58;   /* azul marino fijo (no se invierte en oscuro): globito y botón de la mascota */
+  --color-brand-white: #FFFFFF;
+  --dots-opacity: 0.75; /* patrón de puntos bajo el header */
+
   /* Derivados de interfaz (mezclas de los tokens de marca) */
   --color-primary-tint: color-mix(in srgb, var(--color-primary) 12%, var(--color-card));
   --color-navy-tint: color-mix(in srgb, var(--color-navy) 8%, var(--color-card));
@@ -52,6 +58,7 @@
   --color-scrim: color-mix(in srgb, #03060F 70%, transparent);
   --color-navy-deep: #8D97B3;
   --color-navy-hi: #FFFFFF;
+  --dots-opacity: 0.16;
   color-scheme: dark;
 }
 
@@ -324,6 +331,137 @@ body {
     overscroll-behavior-x: contain;
   }
   .vv-scroll-x::-webkit-scrollbar { display: none; }
+}
+
+/* ── Header turquesa ──────────────────────────────────────────────────────────
+   La barra lleva también .vv-theme-light: dentro, los tokens son siempre los claros (azul marino real),
+   así el header se ve igual en modo claro y oscuro. Sobre el turquesa (#17A3C0) solo el azul marino
+   tiene contraste suficiente (4.6:1): los controles son bloques azul marino con texto blanco. */
+@layer components {
+  .vv-header {
+    background: var(--color-header);
+    --color-shadow: var(--color-navy-deep);
+  }
+  .vv-header .vv-btn-ghost,
+  .vv-header .vv-hdr-ctl {
+    background: var(--color-navy);
+    color: var(--color-card);
+  }
+  /* Selector ES|EN y S/|USD: la opción activa en blanco, la otra en blanco atenuado */
+  .vv-header .vv-hdr-ctl [data-on='true'] { background: var(--color-card); color: var(--color-navy); }
+  .vv-header .vv-hdr-ctl [data-on='false'] { color: color-mix(in srgb, var(--color-card) 72%, var(--color-navy)); }
+  /* Navegación: bloques azul marino; el activo se invierte a blanco */
+  .vv-header .vv-navlink {
+    background: var(--color-navy);
+    color: var(--color-card);
+    box-shadow: var(--shadow-hard-sm);
+  }
+  .vv-header .vv-navlink[aria-current='page'],
+  .vv-header .vv-navlink[data-active='true'] {
+    background: var(--color-card);
+    color: var(--color-navy);
+  }
+  /* Buscador: campo blanco con borde duro y la lupa en un bloque azul marino */
+  .vv-header .vv-search-btn {
+    background: var(--color-navy);
+    color: var(--color-card);
+    border-radius: 0 var(--radius) var(--radius) 0;
+  }
+  /* El foco cian no se distingue del turquesa: en el header es azul marino */
+  .vv-header a:focus-visible,
+  .vv-header button:focus-visible,
+  .vv-header input:focus-visible {
+    outline-color: var(--color-navy);
+  }
+  .vv-header .vv-search-btn:focus-visible { outline-color: var(--color-card); outline-offset: -5px; }
+}
+
+/* ── Patrón de puntos bajo el header ─────────────────────────────────────────
+   Dos mitades espejadas (puntos grandes en los bordes, se apagan hacia el centro) que se funden hacia abajo. */
+.vv-dots {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 360px;
+  z-index: -1;
+  display: flex;
+  pointer-events: none;
+  opacity: var(--dots-opacity);
+  -webkit-mask-image: linear-gradient(to bottom, black 0%, transparent 100%);
+  mask-image: linear-gradient(to bottom, black 0%, transparent 100%);
+}
+.vv-dots > span {
+  flex: 1;
+  background: url('/images/PATRON%20PUNTOS-04.webp') top left / auto 100% no-repeat;
+}
+.vv-dots > span + span { transform: scaleX(-1); }
+@media (min-width: 1024px) {
+  .vv-dots { height: 560px; }
+}
+
+/* ── Mascota flotante ────────────────────────────────────────────────────── */
+@keyframes vv-float {
+  0%, 100% { transform: translateY(0) rotate(-2deg); }
+  50% { transform: translateY(-10px) rotate(2deg); }
+}
+.vv-float { animation: vv-float 3.6s ease-in-out infinite; }
+.vv-mascot-img { filter: drop-shadow(5px 6px 0 color-mix(in srgb, var(--color-shadow) 40%, transparent)); }
+.vv-mascot-tilt { transform: rotate(-3deg); transition: transform 120ms ease-out; }
+.vv-mascot-close { opacity: 0; transition: opacity 120ms ease-out; }
+.vv-mascot:hover .vv-mascot-close,
+.vv-mascot:focus-within .vv-mascot-close { opacity: 1; }
+@media (hover: hover) {
+  .vv-mascot-act:hover .vv-mascot-tilt { transform: rotate(0deg); }
+}
+@media (hover: none) {
+  .vv-mascot-close { opacity: 1; }
+}
+
+/* Globito retro: blanco en claro, azul marino en oscuro; borde y sombra dura azul marino fijos */
+.vv-bubble {
+  position: relative;
+  background: var(--color-brand-white);
+  color: var(--color-brand-navy);
+  border: 2px solid var(--color-brand-navy);
+  border-radius: var(--radius);
+  box-shadow: 3px 3px 0 var(--color-brand-navy);
+  opacity: 0;
+  transform: translateY(6px) scale(0.92);
+  transform-origin: bottom center;
+  transition: opacity 120ms ease-out, transform 120ms steps(3, end);
+}
+:root[data-theme='dark'] .vv-bubble { background: var(--color-brand-navy); color: var(--color-brand-white); }
+/* colita del globito, en píxeles */
+.vv-bubble::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -8px;
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+  background: inherit;
+  border-right: 2px solid var(--color-brand-navy);
+  border-bottom: 2px solid var(--color-brand-navy);
+  transform: rotate(45deg);
+}
+.vv-bubble[data-show='true'],
+.vv-mascot-act:focus-visible .vv-bubble { opacity: 1; transform: none; }
+@media (hover: hover) {
+  .vv-mascot-act:hover .vv-bubble { opacity: 1; transform: none; }
+}
+
+/* Botón flotante de celular: círculo turquesa con la mascota saliendo por arriba */
+.vv-fab {
+  background: var(--color-header);
+  border: 2px solid var(--color-brand-navy);
+  box-shadow: 3px 3px 0 var(--color-brand-navy);
+  transition: transform 100ms steps(2, end), box-shadow 100ms steps(2, end);
+}
+.vv-fab:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--color-brand-navy); }
+.vv-fab-badge {
+  background: var(--color-brand-navy);
+  color: var(--color-brand-white);
+  border: 2px solid var(--color-brand-white);
 }
 
 /* Entrada del panel/bottom sheet */

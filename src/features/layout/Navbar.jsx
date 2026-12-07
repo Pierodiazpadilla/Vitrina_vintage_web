@@ -65,11 +65,9 @@ function ContactLink({ className = '' }) {
   )
 }
 
-/** Ítems de la navegación: marco azul marino compacto (como los chips de antes), el activo relleno. */
-const linkClass = (active) =>
-  `vv-press inline-flex min-h-[44px] items-center gap-1 whitespace-nowrap rounded-brand border-2 border-navy px-3 text-sm font-bold ${
-    active ? 'bg-navy text-card' : 'bg-card text-navy hover:bg-[var(--color-primary-tint)]'
-  }`
+/** Ítems de la navegación: bloques azul marino sobre el turquesa; el activo se invierte a blanco (ver .vv-navlink). */
+const NAV_LINK =
+  'vv-press vv-navlink inline-flex min-h-[44px] items-center gap-1 whitespace-nowrap rounded-brand border-2 border-navy px-3 text-sm font-bold'
 
 /** "Colecciones ▾": se abre con clic/toque; se cierra al elegir, al tocar fuera o con Escape. */
 function CollectionsMenu() {
@@ -94,7 +92,7 @@ function CollectionsMenu() {
 
   return (
     <li ref={ref} className="relative">
-      <button type="button" aria-expanded={open} aria-controls="nav-collections" onClick={() => setOpen((o) => !o)} className={linkClass(active)}>
+      <button type="button" aria-expanded={open} aria-controls="nav-collections" onClick={() => setOpen((o) => !o)} data-active={active} className={NAV_LINK}>
         {t('nav.collections')}
         <IconChevron className={`transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
@@ -164,7 +162,8 @@ export default function Navbar() {
 
   return (
     <header className="pointer-events-none sticky top-0 z-30">
-      <div className="pointer-events-auto relative z-10 bg-surface" style={{ borderBottom: 'var(--divider)' }}>
+      {/* Barra turquesa: tokens claros fijos (vv-theme-light) para verse igual en modo claro y oscuro */}
+      <div className="vv-theme-light vv-header pointer-events-auto relative z-10" style={{ borderBottom: 'var(--divider)' }}>
         <div className="mx-auto flex max-w-6xl items-center gap-2 px-4 py-2 sm:gap-3 lg:gap-6 lg:py-3">
           <button
             type="button"
@@ -178,7 +177,7 @@ export default function Navbar() {
           </button>
 
           <Link to="/" className="shrink-0" aria-label={t('nav.home')}>
-            <BrandLogo className="h-11 w-auto min-[400px]:h-12 lg:h-[68px]" />
+            <BrandLogo onColor className="h-11 w-auto min-[400px]:h-12 lg:h-[68px]" />
           </Link>
 
           <SearchBox className="mx-auto hidden w-full max-w-xl flex-1 lg:block" />
@@ -210,11 +209,11 @@ export default function Navbar() {
 
         <nav aria-label={t('nav.main')} className="hidden lg:block">
           <ul className="mx-auto flex max-w-6xl items-center gap-3 px-4 pb-3">
-            <li><Link to="/" aria-current={isHome(location) ? 'page' : undefined} className={linkClass(isHome(location))}>{t('nav.homeLink')}</Link></li>
-            <li><Link to={navHref(PREORDERS_ITEM)} aria-current={isActive(PREORDERS_ITEM, location) ? 'page' : undefined} className={linkClass(isActive(PREORDERS_ITEM, location))}>{navLabel(t, PREORDERS_ITEM)}</Link></li>
+            <li><Link to="/" aria-current={isHome(location) ? 'page' : undefined} className={NAV_LINK}>{t('nav.homeLink')}</Link></li>
+            <li><Link to={navHref(PREORDERS_ITEM)} aria-current={isActive(PREORDERS_ITEM, location) ? 'page' : undefined} className={NAV_LINK}>{navLabel(t, PREORDERS_ITEM)}</Link></li>
             <CollectionsMenu />
-            <li><Link to={navHref(OFFERS_ITEM)} aria-current={isActive(OFFERS_ITEM, location) ? 'page' : undefined} className={linkClass(isActive(OFFERS_ITEM, location))}>{navLabel(t, OFFERS_ITEM)}</Link></li>
-            <li><Link to="/politicas" aria-current={location.pathname === '/politicas' ? 'page' : undefined} className={linkClass(location.pathname === '/politicas')}>{t('nav.policies')}</Link></li>
+            <li><Link to={navHref(OFFERS_ITEM)} aria-current={isActive(OFFERS_ITEM, location) ? 'page' : undefined} className={NAV_LINK}>{navLabel(t, OFFERS_ITEM)}</Link></li>
+            <li><Link to="/politicas" aria-current={location.pathname === '/politicas' ? 'page' : undefined} className={NAV_LINK}>{t('nav.policies')}</Link></li>
           </ul>
         </nav>
       </div>

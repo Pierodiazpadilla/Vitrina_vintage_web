@@ -14,13 +14,14 @@ function Toggle({ options, value, onChange, label, switchTo, testId }) {
       aria-label={`${label}: ${current.name} (${switchTo(next.name)})`}
       data-testid={testId}
       data-value={value}
-      className="vv-press inline-flex min-h-[44px] shrink-0 items-center gap-0.5 rounded-brand bg-card p-1 font-mono text-xs font-bold text-navy shadow-hard-sm"
+      className="vv-press vv-hdr-ctl inline-flex min-h-[44px] shrink-0 items-center gap-0.5 rounded-brand bg-card p-1 font-mono text-xs font-bold text-navy shadow-hard-sm"
       style={{ border: 'var(--border-hard)' }}
     >
       {options.map((o) => (
         <span
           key={o.id}
           aria-hidden="true"
+          data-on={o.id === value}
           className={`rounded-[3px] px-1.5 py-1.5 leading-none ${o.id === value ? 'bg-navy text-card' : 'text-muted'}`}
         >
           {o.short}

@@ -3,6 +3,7 @@ import { Outlet, useLocation } from 'react-router-dom'
 import { useCart } from '../cart/cartStore.js'
 import Navbar from './Navbar.jsx'
 import Footer from './Footer.jsx'
+import FloatingMascot from './FloatingMascot.jsx'
 import QuickView from '../product/QuickView.jsx'
 import { useQuickView } from '../../lib/quickView.js'
 import { useCatalog } from '../../lib/catalogContext.jsx'
@@ -41,12 +42,15 @@ export default function Layout() {
         {t('layout.skip')}
       </a>
       <Navbar />
-      <main id="contenido">
+      {/* isolate: el patrón de puntos (z -1) queda detrás del Hero y las tarjetas, pero sobre el fondo */}
+      <main id="contenido" className="relative isolate">
+        <div className="vv-dots" aria-hidden="true"><span /><span /></div>
         <Suspense fallback={<LoadingFace />}>
           <Outlet />
         </Suspense>
       </main>
       <Footer />
+      <FloatingMascot />
       {quickProduct && !panelOpen && <QuickView key={quickProduct.code} product={quickProduct} onClose={quick.close} />}
       {panelOpen && (
         <Suspense fallback={null}>

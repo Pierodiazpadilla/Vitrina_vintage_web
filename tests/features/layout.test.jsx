@@ -10,9 +10,9 @@ beforeEach(() => {
 describe('Layout y navbar', () => {
   it('muestra el logo real con alt "Vitrina Vintage"', () => {
     renderApp('/')
-    const logos = screen.getAllByAltText('Vitrina Vintage')
-    expect(logos[0]).toHaveAttribute('src', '/images/logo.png')
-    expect(within(screen.getByRole('banner')).getByAltText('Vitrina Vintage')).toBeInTheDocument()
+    // Sobre el header turquesa va siempre el logo de letras blancas; el del pie sigue el tema.
+    expect(within(screen.getByRole('banner')).getByAltText('Vitrina Vintage')).toHaveAttribute('src', '/images/logo-dark.png')
+    expect(within(screen.getByRole('contentinfo')).getByAltText('Vitrina Vintage')).toHaveAttribute('src', '/images/logo.png')
   })
 
   it('el botón de tema cambia a modo oscuro, cambia el logo y lo recuerda', async () => {
@@ -21,12 +21,13 @@ describe('Layout y navbar', () => {
     expect(toggle).toHaveAccessibleName('Activar modo oscuro')
     await userEvent.click(toggle)
     expect(document.documentElement.dataset.theme).toBe('dark')
+    expect(within(screen.getByRole('contentinfo')).getByAltText('Vitrina Vintage')).toHaveAttribute('src', '/images/logo-dark.png')
     expect(within(screen.getByRole('banner')).getByAltText('Vitrina Vintage')).toHaveAttribute('src', '/images/logo-dark.png')
     expect(toggle).toHaveAccessibleName('Activar modo claro')
     expect(JSON.parse(localStorage.getItem('vv:theme:v1'))).toBe('dark')
     await userEvent.click(toggle)
     expect(document.documentElement.dataset.theme).toBe('light')
-    expect(within(screen.getByRole('banner')).getByAltText('Vitrina Vintage')).toHaveAttribute('src', '/images/logo.png')
+    expect(within(screen.getByRole('contentinfo')).getByAltText('Vitrina Vintage')).toHaveAttribute('src', '/images/logo.png')
   })
 
   it('el buscador navega a /?q=… al presionar Enter', async () => {

@@ -101,7 +101,7 @@ export default function SearchBox({ className = '' }) {
       <button
         type="submit"
         aria-label={t('search.submit')}
-        className="absolute right-0 top-0 flex h-full w-12 items-center justify-center text-navy"
+        className="vv-search-btn absolute right-0 top-0 flex h-full w-12 items-center justify-center text-navy"
       >
         <IconSearch />
       </button>
