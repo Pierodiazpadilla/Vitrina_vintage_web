@@ -5,7 +5,10 @@ import { categoryLabel, tagLabel } from '../../shared/labels.js'
 import { translator } from '../../shared/i18n/index.js'
 import { fromDisplayAmount, toDisplayAmount, toUsd } from '../../shared/currency.js'
 import { useLocale } from '../../lib/locale.jsx'
+import { LICENSE_TYPES } from '../../shared/license.js'
 import { IconClose, IconFilter } from '../layout/icons.jsx'
+
+const LICENSE_FILTER_KEYS = { original: 'filters.originals', replica: 'filters.replicas', licenciado: 'filters.licensed' }
 
 const STATE_TAGS = ['sellado', 'completo', 'set-a-pegar', 'tapa-dura', 'tapa-blanda', 'combo', 'sobres']
 
@@ -30,7 +33,7 @@ export function activeChips(filters, { lang = 'es', currency = 'PEN', rate } = {
     chips.push({ key: `cat-${c}`, label: categoryLabel(t, c), clear: (f) => ({ ...f, cat: toggle(f.cat, c) }) })
   }
   if (filters.orig) {
-    chips.push({ key: 'orig', label: t(filters.orig === 'original' ? 'filters.originals' : 'filters.replicas'), clear: (f) => ({ ...f, orig: undefined }) })
+    chips.push({ key: 'orig', label: t(LICENSE_FILTER_KEYS[filters.orig]), clear: (f) => ({ ...f, orig: undefined }) })
   }
   if (filters.era) {
     chips.push({ key: 'era', label: t(filters.era === 'retro' ? 'filters.retro' : 'filters.modern'), clear: (f) => ({ ...f, era: undefined }) })
@@ -124,8 +127,9 @@ export function FilterFields({ filters, onChange, products }) {
       )}
       <Group title={t('filters.license')}>
         <Radio name={`${name}-orig`} checked={!filters.orig} onChange={() => set({ orig: undefined })}>{t('filters.all')}</Radio>
-        <Radio name={`${name}-orig`} checked={filters.orig === 'original'} onChange={() => set({ orig: 'original' })}>{t('filters.originals')}</Radio>
-        <Radio name={`${name}-orig`} checked={filters.orig === 'replica'} onChange={() => set({ orig: 'replica' })}>{t('filters.replicas')}</Radio>
+        {LICENSE_TYPES.map((type) => (
+          <Radio key={type} name={`${name}-orig`} checked={filters.orig === type} onChange={() => set({ orig: type })}>{t(LICENSE_FILTER_KEYS[type])}</Radio>
+        ))}
       </Group>
       <Group title={t('filters.era')}>
         <Radio name={`${name}-era`} checked={!filters.era} onChange={() => set({ era: undefined })}>{t('filters.allEras')}</Radio>

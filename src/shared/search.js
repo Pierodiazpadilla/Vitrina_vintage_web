@@ -1,6 +1,7 @@
 // Búsqueda, filtros y orden del catálogo en memoria (spec §8).
 import { normalizeText } from './text.js'
 import { CATEGORIES } from './catalogRules.js'
+import { LICENSE_TYPES, licenseOf } from './license.js'
 import { unitPrice } from './pricing.js'
 
 const VISIBLE = new Set(['published', 'sold'])
@@ -33,8 +34,7 @@ export function filterProducts(products, filters = {}) {
     if (!VISIBLE.has(p.status)) return false
     if (p.status === 'sold' && !filters.sold) return false
     if (filters.cat?.length && !filters.cat.includes(p.category)) return false
-    if (filters.orig === 'original' && p.is_original !== true) return false
-    if (filters.orig === 'replica' && p.is_original !== false) return false
+    if (filters.orig && licenseOf(p) !== filters.orig) return false
     if (filters.era && p.era !== filters.era) return false
     if (filters.tags?.length && !filters.tags.every((t) => (p.tags ?? []).includes(t))) return false
     if (filters.preorder && !p.is_preorder) return false
@@ -78,7 +78,7 @@ export function sortProducts(products, sort = 'new') {
 const LIST_KEYS = ['cat', 'tags']
 const FLAG_KEYS = ['preorder', 'discount', 'sold']
 const NUM_KEYS = ['min', 'max']
-const ENUMS = { orig: ['original', 'replica'], era: ['retro', 'moderna'], sort: Object.keys(SORTS) }
+const ENUMS = { orig: LICENSE_TYPES, era: ['retro', 'moderna'], sort: Object.keys(SORTS) }
 
 export function filtersFromParams(params) {
   const f = {}

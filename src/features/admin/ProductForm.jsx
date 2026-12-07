@@ -2,6 +2,7 @@
 import { useId, useState } from 'react'
 import { CATEGORIES } from '../../shared/catalogRules.js'
 import { TAG_LABELS } from '../catalog/Badges.jsx'
+import { isOriginalFor, licenseOf } from '../../shared/license.js'
 
 const WARNING_LABELS = {
   price_missing: 'No se leyó el precio',
@@ -104,11 +105,11 @@ export default function ProductForm({ value, onChange, errors = [] }) {
         <Field label="Descuento (%)">{input('discount_percent', { type: 'number', min: 0, max: 90, className: 'font-mono' })}</Field>
 
         <fieldset className="sm:col-span-2">
-          <legend className="mb-1 text-sm font-bold">¿Original?</legend>
-          <div className="flex gap-2">
-            {[['Original', true], ['Réplica', false], ['No sé', null]].map(([label, v]) => (
-              <label key={label} className={`flex min-h-[44px] cursor-pointer items-center gap-2 rounded-brand px-3 text-sm font-bold ${value.is_original === v ? 'bg-navy text-card' : 'bg-card'}`} style={{ border: 'var(--border-hard)' }}>
-                <input type="radio" name={`${id}-orig`} checked={value.is_original === v} onChange={() => set({ is_original: v })} className="sr-only" />
+          <legend className="mb-1 text-sm font-bold">Licencia</legend>
+          <div className="flex flex-wrap gap-2">
+            {[['Original', 'original'], ['Réplica', 'replica'], ['Licenciado', 'licenciado'], ['No sé', null]].map(([label, v]) => (
+              <label key={label} className={`flex min-h-[44px] cursor-pointer items-center gap-2 rounded-brand px-3 text-sm font-bold ${licenseOf(value) === v ? 'bg-navy text-card' : 'bg-card'}`} style={{ border: 'var(--border-hard)' }}>
+                <input type="radio" name={`${id}-orig`} checked={licenseOf(value) === v} onChange={() => set({ license_type: v, is_original: isOriginalFor(v) })} className="sr-only" />
                 {label}
               </label>
             ))}

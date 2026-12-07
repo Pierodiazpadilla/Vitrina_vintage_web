@@ -26,7 +26,7 @@ const base = {
   status: 'published',
 }
 
-export const PRODUCTS = [
+const ROWS = [
   {
     ...base,
     code: 'DB1082',
@@ -235,5 +235,18 @@ export const PRODUCTS = [
     published_at: '2026-11-23T10:47:30Z',
   },
 ]
+
+// id (uuid) como en la base; licencia derivada del booleano legado; complementos de ejemplo:
+// el Mundial 2026 sugiere VR1663 y VR1111 (CZ0010 está vendido: no debe mostrarse).
+const fixtureId = (i) => `00000000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`
+const ids = Object.fromEntries(ROWS.map((p, i) => [p.code, fixtureId(i)]))
+const COMPLEMENTS = { VR1149: ['VR1663', 'CZ0010', 'VR1111'] }
+
+export const PRODUCTS = ROWS.map((p) => ({
+  id: ids[p.code],
+  license_type: p.is_original === true ? 'original' : p.is_original === false ? 'replica' : null,
+  complementary_product_ids: (COMPLEMENTS[p.code] ?? []).map((code) => ids[code]),
+  ...p,
+}))
 
 export const byCode = (code) => PRODUCTS.find((p) => p.code === code)

@@ -26,7 +26,7 @@ describe('Detalle de producto', () => {
     const add = within(bar).getByRole('button', { name: 'Elige una versión' })
     expect(add).toBeDisabled()
     await userEvent.click(screen.getByRole('radio', { name: /Tapa dura/ }))
-    expect(screen.getByText('S/ 90.00', { selector: 'span.font-bold' })).toBeInTheDocument()
+    expect(within(screen.getByRole('article')).getByText('S/ 90.00', { selector: 'span.text-3xl' })).toBeInTheDocument()
     await userEvent.click(within(bar).getByRole('button', { name: 'Agregar al carrito' }))
     expect(JSON.parse(localStorage.getItem(CART_KEY))).toEqual([{ code: 'TMP-3f9a1c2b', variant: 'Tapa dura', qty: 1 }])
     expect(within(bar).getByRole('button', { name: '✓ Ver mi lista' })).toBeInTheDocument()

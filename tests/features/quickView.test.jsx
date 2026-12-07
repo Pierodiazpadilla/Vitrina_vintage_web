@@ -14,10 +14,10 @@ const openCard = async (code) => {
 beforeEach(() => localStorage.clear())
 
 describe('Vista rápida', () => {
-  it('abre la ficha completa sobre el catálogo sin cambiar la URL', async () => {
+  it('abre la ficha sobre el catálogo y la URL pasa a /p/:code', async () => {
     renderApp('/?cat=futbol')
     const d = await openCard('VR1149')
-    expect(location()).toBe('/?cat=futbol')
+    expect(location()).toBe('/p/vr1149')
     expect(card('VR1149')).toBeInTheDocument()
     expect(within(d).getByRole('heading', { name: 'Álbum Tapa dura, COPA MUNDIAL 2026' })).toBeInTheDocument()
     expect(within(d).getByText('S/ 162.50')).toBeInTheDocument()
@@ -68,6 +68,17 @@ describe('Vista rápida', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
+  it('"Copiar enlace" copia la URL directa y lo confirma', async () => {
+    const writeText = vi.fn().mockResolvedValue()
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    renderApp('/')
+    const d = await openCard('VR1149')
+    await userEvent.click(within(d).getByRole('button', { name: 'Copiar enlace' }))
+    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/p/vr1149`)
+    expect(await within(d).findByRole('status')).toHaveTextContent('¡Enlace copiado!')
+    delete navigator.clipboard
+  })
+
   it('/p/:code directo no abre modal', () => {
     renderApp('/p/db1082')
     expect(screen.queryByRole('dialog')).toBeNull()
@@ -107,6 +118,55 @@ describe('Carrusel en la tarjeta', () => {
     const d = await screen.findByRole('dialog')
     expect(d).toHaveAttribute('aria-labelledby', 'quickview-title')
     expect(document.getElementById('quickview-title')).toHaveTextContent(byCode('VR1111').title)
-    expect(location()).toBe('/')
+    expect(location()).toBe('/p/vr1111')
+  })
+})
+
+describe('Complementos y recomendaciones en la ficha', () => {
+  it('muestra solo los complementos publicados con stock y los suma sin cerrar el modal', async () => {
+    renderApp('/')
+    const d = await openCard('VR1149')
+    const block = within(d).getByTestId('complements')
+    expect(within(block).getByRole('heading', { name: 'Complementa tu colección' })).toBeInTheDocument()
+    expect(within(block).getByText(byCode('VR1663').title)).toBeInTheDocument()
+    expect(within(block).getByText(byCode('VR1111').title)).toBeInTheDocument()
+    expect(within(block).queryByText(byCode('CZ0010').title)).toBeNull()
+    await userEvent.click(within(block).getByRole('button', { name: `Agregar ${byCode('VR1663').title} al carrito` }))
+    expect(JSON.parse(localStorage.getItem(CART_KEY))).toEqual([{ code: 'VR1663', variant: null, qty: 1 }])
+    expect(screen.getByRole('dialog')).toBe(d)
+    expect(location()).toBe('/p/vr1149')
+  })
+
+  it('sin complementos no hay bloque', async () => {
+    renderApp('/')
+    const d = await openCard('DB1082')
+    expect(within(d).queryByTestId('complements')).toBeNull()
+  })
+
+  it('las recomendaciones no repiten complementos y cambian el modal y la URL; cerrar vuelve al catálogo', async () => {
+    renderApp('/?cat=dragon-ball')
+    let d = await openCard('DB1082')
+    const recs = within(within(d).getByTestId('recommendations')).getAllByRole('link')
+    expect(recs).toHaveLength(4)
+    expect(recs[0]).toHaveAttribute('href', '/p/pv0001') // misma categoría primero
+    await userEvent.click(recs[0])
+    d = screen.getByRole('dialog')
+    expect(document.getElementById('quickview-title')).toHaveTextContent(byCode('PV0001').title)
+    expect(location()).toBe('/p/pv0001')
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(location()).toBe('/?cat=dragon-ball')
+  })
+
+  it('en /p/:code directo también hay recomendaciones y llevan a la página del otro producto', async () => {
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    renderApp('/p/db1082')
+    const recs = within(screen.getByTestId('recommendations')).getAllByRole('link')
+    await userEvent.click(recs[0])
+    expect(location()).toBe('/p/pv0001')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(byCode('PV0001').title)
+    expect(scrollTo).toHaveBeenCalledWith(0, 0) // la página nueva empieza arriba
+    scrollTo.mockRestore()
   })
 })

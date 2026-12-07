@@ -7,6 +7,7 @@ import { normalizeLink, storagePathFromUrl } from '../../shared/banners.js'
 import { parseRate } from '../../shared/currency.js'
 import { parseDhlForm, parsePrice } from '../../shared/dhl.js'
 import { parseCouponForm } from '../../shared/coupons.js'
+import { licenseFromBool } from '../../shared/license.js'
 
 export const BUCKET = 'catalog'
 /** Lado mayor de la imagen de banner (recomendado 1280×720, 16:9; se acepta hasta 1600 de ancho). */
@@ -34,7 +35,7 @@ const union = (a = [], b = []) => [...new Set([...(a ?? []), ...(b ?? [])])]
 
 /** Columnas editables (lo que el formulario puede mandar). */
 export const EDITABLE = [
-  'code', 'code_is_temp', 'title', 'price', 'discount_percent', 'category', 'is_original', 'era', 'condition',
+  'code', 'code_is_temp', 'title', 'price', 'discount_percent', 'category', 'is_original', 'license_type', 'era', 'condition',
   'tags', 'variants', 'editorial', 'year', 'extras', 'stock', 'is_preorder', 'preorder_eta', 'images', 'image_url',
   'featured_rank', 'file_hashes', 'title_en', 'extras_en', 'condition_en',
 ]
@@ -296,6 +297,7 @@ export function createAdminApi(client = supabase, deps = {}) {
         title: String(form.title ?? '').trim() || `${row.title} (foto separada)`,
         category: form.category || row.category,
         is_original: form.is_original ?? row.is_original ?? null,
+        license_type: form.license_type ?? row.license_type ?? licenseFromBool(form.is_original ?? row.is_original),
         era: form.era ?? row.era ?? null,
         discount_percent: form.discount_percent || row.discount_percent || 0,
         images: [image],

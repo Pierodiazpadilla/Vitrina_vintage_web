@@ -48,6 +48,7 @@ export default {
   'product.sold': 'Sold',
   'product.original': 'Original',
   'product.replica': 'Replica',
+  'product.licensed': 'Licensed',
   'product.retro': 'Retro',
   'product.features': 'Features',
   'product.eta': ({ eta }) => `Arrives: ${eta}`,
@@ -93,6 +94,7 @@ export default {
   'filters.all': 'All',
   'filters.originals': 'Originals',
   'filters.replicas': 'Replicas',
+  'filters.licensed': 'Licensed',
   'filters.era': 'Era',
   'filters.allEras': 'All',
   'filters.retro': 'Retro',
@@ -418,6 +420,15 @@ export default {
 
   // Quick view
   'quick.close': 'Close details',
+  'quick.copyLink': 'Copy link',
+  'quick.linkCopied': 'Link copied!',
+  'quick.copyFailed': "Couldn't copy",
+  'related.complementsTitle': 'Complete your collection',
+  'related.add': '+ Add',
+  'related.added': '✓ Added',
+  'related.addAria': ({ title }) => `Add ${title} to cart`,
+  'related.chooseVersion': 'See versions',
+  'related.alsoTitle': 'You might also like',
 
   // Admin: split a photo into a new product
   'admin.split.button': 'Split',

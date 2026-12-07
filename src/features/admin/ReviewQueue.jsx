@@ -12,7 +12,7 @@ import { IconArrow } from '../layout/icons.jsx'
 const toForm = (row) => ({ ...row, price: row.price ?? '', year: row.year ?? '', variants: row.variants ?? [], tags: row.tags ?? [] })
 
 /** "Falta el precio", "Falta la categoría" → "el precio, la categoría" */
-const shortMissing = (errors) => errors.map((e) => e.replace(/^Falta /, '').replace(/^Indica si es /, 'si es ')).join(', ')
+const shortMissing = (errors) => errors.map((e) => e.replace(/^Falta /, '').replace(/^Indica la licencia.*$/, 'la licencia')).join(', ')
 
 export default function ReviewQueue() {
   const api = useAdminApi()

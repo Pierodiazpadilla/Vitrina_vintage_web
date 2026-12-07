@@ -1,7 +1,7 @@
 import { lazy, Suspense } from 'react'
-import { Routes, Route } from 'react-router-dom'
+import { Routes, Route, useLocation } from 'react-router-dom'
 import { CatalogProvider, useCatalog } from './lib/catalogContext.jsx'
-import { CartProvider } from './features/cart/cartStore.js'
+import { CartProvider, useCart } from './features/cart/cartStore.js'
 import { BannersProvider } from './lib/banners.js'
 import { DEFAULT_SETTINGS, StoreSettingsProvider } from './lib/storeSettings.js'
 import { LocaleProvider } from './lib/locale.jsx'
@@ -12,10 +12,23 @@ import Layout from './features/layout/Layout.jsx'
 import Home from './pages/Home.jsx'
 import ProductPage from './pages/ProductPage.jsx'
 import LoadingFace from './features/catalog/LoadingFace.jsx'
+import QuickView from './features/product/QuickView.jsx'
+import { useQuickView } from './lib/quickView.js'
 
 const PoliciesPage = lazy(() => import('./features/policies/PoliciesPage.jsx'))
 const AccountPage = lazy(() => import('./features/account/AccountPage.jsx'))
 const AdminRoot = lazy(() => import('./features/admin/AdminRoot.jsx'))
+
+/** Ficha en modal sobre la página de fondo, cuando la URL es /p/:code y se llegó desde la tienda. */
+function QuickViewHost() {
+  const { products } = useCatalog()
+  const { panelOpen } = useCart()
+  const quick = useQuickView()
+  if (!quick.code || panelOpen) return null
+  const wanted = quick.code.toUpperCase()
+  const product = products.find((p) => p.code.toUpperCase() === wanted)
+  return product ? <QuickView product={product} onClose={quick.close} /> : null
+}
 
 function WithCart({ children }) {
   const { products } = useCatalog()
@@ -28,6 +41,9 @@ function WithCart({ children }) {
  * (las pruebas nunca tocan la red).
  */
 export default function App({ catalog, banners, settings, customer, dhlRates }) {
+  const location = useLocation()
+  // Con la vista rápida abierta, las rutas siguen mostrando la página de fondo (catálogo, filtros, scroll)
+  const background = location.state?.background
   return (
     <ThemeProvider>
     <CatalogProvider value={catalog}>
@@ -37,7 +53,7 @@ export default function App({ catalog, banners, settings, customer, dhlRates }) 
       <CustomerProvider value={customer ?? (catalog ? staticCustomer() : undefined)}>
       <DhlRatesProvider value={dhlRates ?? (catalog ? [] : undefined)}>
       <WithCart>
-        <Routes>
+        <Routes location={background ?? location}>
             <Route path="/admin/*" element={<Suspense fallback={<LoadingFace />}><AdminRoot /></Suspense>} />
             <Route element={<Layout />}>
               <Route index element={<Home />} />
@@ -47,6 +63,7 @@ export default function App({ catalog, banners, settings, customer, dhlRates }) 
               <Route path="*" element={<Home />} />
             </Route>
           </Routes>
+        <QuickViewHost />
       </WithCart>
       </DhlRatesProvider>
       </CustomerProvider>

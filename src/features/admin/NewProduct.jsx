@@ -10,6 +10,7 @@ import { md5OfFile } from './browserImages.js'
 import * as browserOcr from './browserOcr.js'
 import ProductForm from './ProductForm.jsx'
 import PhotoEditor from './PhotoEditor.jsx'
+import { licenseFromBool } from '../../shared/license.js'
 
 const isImage = (f) => f.type.startsWith('image/') || /\.(jpe?g|png|webp|heic)$/i.test(f.name)
 
@@ -24,6 +25,7 @@ export function formFromOcr(reads, md5s) {
     discount_percent: 0,
     category: '',
     is_original: parsed.isOriginalHint ?? licenseFromText(raw),
+    license_type: licenseFromBool(parsed.isOriginalHint ?? licenseFromText(raw)),
     era: null,
     condition: parsed.condition ?? '',
     tags: parsed.tags ?? [],

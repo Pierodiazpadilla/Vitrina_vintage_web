@@ -15,7 +15,8 @@ describe('validateForPublish', () => {
     expect(validateForPublish({ ...ok, price: null, is_preorder: true })).toEqual([])
   })
   it('requires license to be defined', () => {
-    expect(validateForPublish({ ...ok, is_original: null })).toContain('Indica si es original o réplica')
+    expect(validateForPublish({ ...ok, is_original: null })).toContain('Indica la licencia: original, réplica o licenciado')
+    expect(validateForPublish({ ...ok, is_original: null, license_type: 'licenciado' })).toEqual([])
     expect(validateForPublish({ ...ok, is_original: false })).toEqual([])
   })
   it('requires stock of at least 1', () => {

@@ -13,7 +13,8 @@ create table if not exists public.products (
   price numeric(10,2),
   discount_percent smallint not null default 0 check (discount_percent between 0 and 90),
   category text not null,
-  is_original boolean,
+  is_original boolean, -- legado: lo sincroniza el trigger products_sync_license desde license_type
+  license_type text check (license_type in ('original', 'replica', 'licenciado')),
   era text check (era in ('retro','moderna')),
   condition text,
   tags text[] not null default '{}',
@@ -40,13 +41,24 @@ create table if not exists public.products (
   -- Traducciones opcionales al inglés (vacías = la tienda muestra el español)
   title_en text,
   extras_en text,
-  condition_en text
+  condition_en text,
+  -- Complementos sugeridos en la ficha (micas, protectores…); solo se muestran los publicados con stock
+  complementary_product_ids uuid[] not null default '{}',
+  constraint products_complementary_not_self check (not (id = any (complementary_product_ids)))
 );
 
 -- Bases creadas antes de la Fase 3 (supabase/migrations/20261128150000_store_settings_i18n.sql)
 alter table public.products add column if not exists title_en text;
 alter table public.products add column if not exists extras_en text;
 alter table public.products add column if not exists condition_en text;
+
+-- Licencia de 3 opciones y complementarios (supabase/migrations/20261207120000_license_type_complementary.sql)
+alter table public.products add column if not exists license_type text
+  check (license_type in ('original', 'replica', 'licenciado'));
+alter table public.products add column if not exists complementary_product_ids uuid[] not null default '{}';
+update public.products
+set license_type = case is_original when true then 'original' when false then 'replica' end
+where license_type is null and is_original is not null;
 
 create index if not exists products_file_hashes_idx on public.products using gin (file_hashes);
 create index if not exists products_source_key_idx on public.products (source_key);
@@ -63,6 +75,30 @@ begin
   return new;
 end;
 $$;
+
+-- license_type manda; is_original (legado) se deriva. Si solo cambia is_original (importador), se deriva license_type.
+create or replace function public.products_sync_license()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  if tg_op = 'UPDATE'
+     and new.license_type is not distinct from old.license_type
+     and new.is_original is distinct from old.is_original then
+    new.license_type := case new.is_original when true then 'original' when false then 'replica' end;
+  elsif tg_op = 'INSERT' and new.license_type is null then
+    new.license_type := case new.is_original when true then 'original' when false then 'replica' end;
+  end if;
+  new.is_original := case new.license_type when 'original' then true when 'replica' then false end;
+  return new;
+end;
+$$;
+
+drop trigger if exists products_sync_license on public.products;
+create trigger products_sync_license
+  before insert or update on public.products
+  for each row execute function public.products_sync_license();
 
 drop trigger if exists products_set_updated_at on public.products;
 create trigger products_set_updated_at

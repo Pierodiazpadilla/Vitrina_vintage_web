@@ -87,3 +87,20 @@ export function IconMenu(props) {
     </svg>
   )
 }
+
+export function IconLink(props) {
+  return (
+    <svg {...base} {...props} stroke="currentColor" strokeWidth="2.5" strokeLinecap="square">
+      <path d="M10 14a4 4 0 0 0 5.66 0l3.17-3.17a4 4 0 0 0-5.66-5.66L12 6.34" />
+      <path d="M14 10a4 4 0 0 0-5.66 0l-3.17 3.17a4 4 0 0 0 5.66 5.66L12 17.66" />
+    </svg>
+  )
+}
+
+export function IconCheck(props) {
+  return (
+    <svg {...base} {...props} stroke="currentColor" strokeWidth="3" strokeLinecap="square">
+      <path d="M5 12.5 10 17.5 19 7" />
+    </svg>
+  )
+}

@@ -31,9 +31,9 @@ afterEach(() => {
 describe('PUBLIC_COLUMNS', () => {
   it('lists exactly the public columns of spec §8', () => {
     expect(PUBLIC_COLUMNS.split(',').map((c) => c.trim())).toEqual([
-      'code', 'title', 'price', 'discount_percent', 'category', 'is_original', 'era', 'condition', 'tags',
+      'id', 'code', 'title', 'price', 'discount_percent', 'category', 'is_original', 'license_type', 'era', 'condition', 'tags',
       'editorial', 'year', 'extras', 'variants', 'stock', 'featured_rank', 'is_preorder', 'preorder_eta',
-      'images', 'status', 'published_at', 'title_en', 'extras_en', 'condition_en',
+      'images', 'status', 'published_at', 'title_en', 'extras_en', 'condition_en', 'complementary_product_ids',
     ])
   })
   it('never exposes internal columns', () => {

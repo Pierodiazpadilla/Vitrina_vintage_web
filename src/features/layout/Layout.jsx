@@ -4,9 +4,6 @@ import { useCart } from '../cart/cartStore.js'
 import Navbar from './Navbar.jsx'
 import Footer from './Footer.jsx'
 import FloatingMascot from './FloatingMascot.jsx'
-import QuickView from '../product/QuickView.jsx'
-import { useQuickView } from '../../lib/quickView.js'
-import { useCatalog } from '../../lib/catalogContext.jsx'
 import LoadingFace from '../catalog/LoadingFace.jsx'
 import { useLocale } from '../../lib/locale.jsx'
 
@@ -16,9 +13,6 @@ export default function Layout() {
   const { pathname, hash } = useLocation()
   const { panelOpen } = useCart()
   const { t } = useLocale()
-  const { products } = useCatalog()
-  const quick = useQuickView()
-  const quickProduct = quick.code ? products.find((p) => p.code === quick.code) : null
 
   // Con #ancla, a esa sección; al cambiar de página sin ancla, arriba.
   // Cambiar solo los filtros (?…) no mueve la página.
@@ -51,7 +45,6 @@ export default function Layout() {
       </main>
       <Footer />
       <FloatingMascot />
-      {quickProduct && !panelOpen && <QuickView key={quickProduct.code} product={quickProduct} onClose={quick.close} />}
       {panelOpen && (
         <Suspense fallback={null}>
           <CartPanel />

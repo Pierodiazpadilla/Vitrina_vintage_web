@@ -12,6 +12,8 @@ import VariantPicker from './VariantPicker.jsx'
 import { useLocale } from '../../lib/locale.jsx'
 import { categoryLabel } from '../../shared/labels.js'
 import { stockText } from '../catalog/ProductCard.jsx'
+import { LICENSE_LABEL_KEYS, licenseOf } from '../../shared/license.js'
+import RelatedProducts from './RelatedProducts.jsx'
 
 /** "a · b + c, d" → ["a", "b", "c", "d"] */
 export function splitExtras(extras) {
@@ -97,11 +99,12 @@ export default function ProductDetail({ product, modal = false, titleId, onLeave
   const stock = stockBadge(product)
   const sold = product.status === 'sold'
   const includes = splitExtras(text(product, 'extras'))
+  const license = licenseOf(product)
 
   const facts = [
     [t('fact.code'), product.code],
     [t('fact.category'), product.category ? categoryLabel(t, product.category) : null],
-    [t('fact.license'), product.is_original === true ? t('product.original') : product.is_original === false ? t('product.replica') : null],
+    [t('fact.license'), license ? t(LICENSE_LABEL_KEYS[license]) : null],
     [t('fact.editorial'), product.editorial],
     [t('fact.year'), product.year],
     [t('fact.condition'), text(product, 'condition')],
@@ -112,7 +115,7 @@ export default function ProductDetail({ product, modal = false, titleId, onLeave
     <div
       data-testid="buy-bar"
       className={modal
-        ? 'sticky bottom-0 z-20 mt-5 flex gap-2 border-t-4 border-navy bg-surface p-3'
+        ? 'sticky bottom-0 z-20 mt-1 flex gap-2 border-t-4 border-navy bg-surface p-3'
         : 'fixed inset-x-0 bottom-0 z-20 flex gap-2 border-t-4 border-navy bg-surface p-3 lg:static lg:max-w-sm lg:border-t-0 lg:bg-transparent lg:p-0'}
     >
       <AddButton product={product} variant={variant} needsVariant={needsVariant} onLeave={onLeave} />
@@ -125,15 +128,16 @@ export default function ProductDetail({ product, modal = false, titleId, onLeave
         <IconArrow dir="left" width="16" height="16" /> {t('detail.back')}
       </Link>}
 
-      <div className={modal ? 'grid gap-6 p-4 md:grid-cols-2 md:gap-8 md:p-6' : 'grid gap-8 lg:grid-cols-2 lg:gap-12'}>
+      <div className={modal ? 'grid gap-5 p-4 md:grid-cols-2 md:gap-6 md:p-5' : 'grid gap-8 lg:grid-cols-2 lg:gap-12'}>
         <Gallery images={product.images ?? []} title={title}>
           <OverlayBadges product={product} />
         </Gallery>
 
-        <div className="space-y-5">
-          <div className={`space-y-3 ${modal ? 'md:pr-12' : ''}`}>
+        <div className={modal ? 'space-y-4' : 'space-y-5'}>
+          {/* en el modal, el título deja sitio a "Copiar enlace" y "Cerrar" (arriba a la derecha) */}
+          <div className={modal ? 'space-y-2 pr-24 md:pr-[6.5rem]' : 'space-y-3'}>
             <Badges product={product} limit={6} withMeta={false} />
-            <Title id={titleId} className="font-title text-[26px] font-bold leading-tight sm:text-[32px]">{title}</Title>
+            <Title id={titleId} className={`font-title font-bold leading-tight ${modal ? 'text-[24px] sm:text-[28px]' : 'text-[26px] sm:text-[32px]'}`}>{title}</Title>
             <p className="font-mono text-sm text-muted">{t('detail.code', { code: product.code })}</p>
           </div>
 
@@ -149,6 +153,7 @@ export default function ProductDetail({ product, modal = false, titleId, onLeave
           {multi && !sold && <VariantPicker product={product} value={variant} onChange={setVariant} />}
 
           {!modal && buyBar}
+          {!modal && <RelatedProducts product={product} part="complements" />}
 
           {includes.length > 0 && (
             <section aria-labelledby="incluye">
@@ -164,7 +169,7 @@ export default function ProductDetail({ product, modal = false, titleId, onLeave
             </section>
           )}
 
-          <dl className="vv-box grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 p-4 text-[15px]">
+          <dl className={`vv-box grid grid-cols-[auto_1fr] gap-x-4 text-[15px] ${modal ? 'gap-y-1.5 p-3' : 'gap-y-2 p-4'}`}>
             {facts.map(([k, v]) => (
               <div key={k} className="contents">
                 <dt className="text-muted">{k}</dt>
@@ -173,7 +178,7 @@ export default function ProductDetail({ product, modal = false, titleId, onLeave
             ))}
           </dl>
 
-          <div className="space-y-2 text-[15px] leading-relaxed text-muted">
+          <div className={`text-[15px] text-muted ${modal ? 'space-y-1.5 leading-normal' : 'space-y-2 leading-relaxed'}`}>
             {product.is_preorder && (
               <p>
                 <strong className="text-navy">{t('detail.preorderLabel')}</strong> {t('detail.preorderText')}{' '}
@@ -188,6 +193,9 @@ export default function ProductDetail({ product, modal = false, titleId, onLeave
         </div>
       </div>
       {modal && buyBar}
+      {modal
+        ? <RelatedProducts product={product} className="px-4 pb-5 pt-4 md:px-5" />
+        : <RelatedProducts product={product} part="recommendations" className="mt-12" />}
     </article>
   )
 }

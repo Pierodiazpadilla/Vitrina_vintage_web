@@ -1,6 +1,7 @@
 // Etiquetas tipo sticker (spec §8 "Tarjeta y badges"). El ámbar se reserva para "Completo"
 // y "Últimas unidades" (CLAUDE.md): si aparece en todo deja de comunicar.
 import { useLocale } from '../../lib/locale.jsx'
+import { LICENSE_LABEL_KEYS, licenseOf } from '../../shared/license.js'
 import { tagLabel } from '../../shared/labels.js'
 
 export { TAG_LABELS } from '../../shared/labels.js'
@@ -37,11 +38,13 @@ export function OverlayBadges({ product }) {
 export default function Badges({ product, limit = 3, withMeta = true }) {
   const { t } = useLocale()
   const tags = TAG_ORDER.filter((tag) => (product.tags ?? []).includes(tag)).slice(0, limit)
+  const license = licenseOf(product)
   let i = 0
   return (
     <ul className="flex flex-wrap gap-1.5" aria-label={t('product.features')}>
-      {product.is_original === true && <li><Sticker tilt={i++}>{t('product.original')}</Sticker></li>}
-      {product.is_original === false && <li><Sticker tilt={i++} className="border-dashed">{t('product.replica')}</Sticker></li>}
+      {license && (
+        <li><Sticker tilt={i++} className={license === 'replica' ? 'border-dashed' : ''}>{t(LICENSE_LABEL_KEYS[license])}</Sticker></li>
+      )}
       {tags.map((tag) => (
         <li key={tag}><Sticker tilt={i++} tone={tag === 'completo' ? 'warm' : 'plain'}>{tagLabel(t, tag)}</Sticker></li>
       ))}

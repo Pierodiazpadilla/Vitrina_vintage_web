@@ -40,7 +40,7 @@ describe('adminApi', () => {
     const api = createAdminApi(client)
     const err = await api.publish('id1', { ...valid, price: 0, is_original: null }).catch((e) => e)
     expect(err).toBeInstanceOf(ValidationError)
-    expect(err.errors).toEqual(expect.arrayContaining(['Falta el precio', 'Indica si es original o réplica']))
+    expect(err.errors).toEqual(expect.arrayContaining(['Falta el precio', 'Indica la licencia: original, réplica o licenciado']))
     expect(calls).toHaveLength(0)
   })
 

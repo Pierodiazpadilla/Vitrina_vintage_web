@@ -78,7 +78,7 @@ describe('Revisión rápida', () => {
     const api = await setup([draftRow({ code: 'X1', price: null, is_original: null })])
     const btn = screen.getByRole('button', { name: /^Falta:/ })
     expect(btn).toHaveTextContent('el precio')
-    expect(btn).toHaveTextContent('original o réplica')
+    expect(btn).toHaveTextContent('la licencia')
     fireEvent.click(btn)
     expect(api.publish).not.toHaveBeenCalled()
     expect(await screen.findByText('Para publicar falta:')).toBeInTheDocument()

@@ -35,6 +35,7 @@ export default {
   'product.sold': 'Vendido',
   'product.original': 'Original',
   'product.replica': 'Réplica',
+  'product.licensed': 'Licenciado',
   'product.retro': 'Retro',
   'product.features': 'Características',
   'product.eta': ({ eta }) => `Llega: ${eta}`,
@@ -83,6 +84,7 @@ export default {
   'filters.all': 'Todos',
   'filters.originals': 'Originales',
   'filters.replicas': 'Réplicas',
+  'filters.licensed': 'Licenciados',
   'filters.era': 'Época',
   'filters.allEras': 'Todas',
   'filters.retro': 'Retro',
@@ -348,6 +350,15 @@ export default {
 
   // Vista rápida
   'quick.close': 'Cerrar ficha',
+  'quick.copyLink': 'Copiar enlace',
+  'quick.linkCopied': '¡Enlace copiado!',
+  'quick.copyFailed': 'No se pudo copiar',
+  'related.complementsTitle': 'Complementa tu colección',
+  'related.add': '+ Agregar',
+  'related.added': '✓ Agregado',
+  'related.addAria': ({ title }) => `Agregar ${title} al carrito`,
+  'related.chooseVersion': 'Ver versiones',
+  'related.alsoTitle': 'También te podría interesar',
 
   // Panel: separar una foto en un producto nuevo
   'admin.split.button': 'Separar',
