@@ -325,6 +325,13 @@ body {
     border-radius: var(--radius);
   }
   .vv-input::placeholder { color: var(--color-text-muted); }
+  /* Campos del panel en la revisión rápida: más bajos para que el formulario quepa en una pantalla */
+  .vv-input.vv-input-compact {
+    min-height: 36px;
+    padding-top: 0.375rem;
+    padding-bottom: 0.375rem;
+    font-size: 0.875rem;
+  }
 
   .vv-scroll-x {
     scrollbar-width: none;

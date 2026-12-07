@@ -74,7 +74,7 @@ describe('Nuevo producto', () => {
     const api = fakeApi()
     await pick(api)
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Categoría' }), 'dragon-ball')
-    await userEvent.click(screen.getByRole('radio', { name: 'Original' }))
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Licencia (¿Original?)' }), 'original')
     await userEvent.click(screen.getByRole('checkbox', { name: 'Preventa' }))
     await userEvent.click(screen.getByRole('button', { name: 'Publicar' }))
     await waitFor(() => expect(api.createProduct).toHaveBeenCalledWith(expect.objectContaining({ is_preorder: true, price: '' }), 'published'))
@@ -107,5 +107,24 @@ describe('Nuevo producto', () => {
     expect(URL.revokeObjectURL).toHaveBeenCalledTimes(1)
     await userEvent.click(screen.getByRole('button', { name: 'Guardar borrador' }))
     await waitFor(() => expect(api.createProduct).toHaveBeenCalledWith(expect.objectContaining({ file_hashes: ['bbbbbbbbbbbbbbbb'] }), 'draft'))
+  })
+
+  it('licencia "Sin definir" no deja publicar; los complementarios viajan al crear', async () => {
+    browserOcr.read.mockResolvedValueOnce({ text: 'Álbum Dragon Ball Z (Cod. PV0009) 90 soles', confidence: 90 })
+    const api = fakeApi({ listAll: vi.fn(async () => [{ id: 'id-MICA', code: 'MICA01', title: 'Micas x10', status: 'published', stock: 3 }]) })
+    await pick(api)
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Categoría' }), 'dragon-ball')
+    expect(screen.getByRole('combobox', { name: 'Licencia (¿Original?)' })).toHaveValue('')
+    await userEvent.click(screen.getByRole('button', { name: 'Publicar' }))
+    expect(await screen.findByText('Indica la licencia: original, réplica o licenciado')).toBeInTheDocument()
+    expect(api.createProduct).not.toHaveBeenCalled()
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Licencia (¿Original?)' }), 'licenciado')
+    await userEvent.type(screen.getByRole('combobox', { name: 'Buscar producto complementario' }), 'mica')
+    await userEvent.click(await screen.findByRole('option', { name: /MICA01/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Publicar' }))
+    await waitFor(() => expect(api.createProduct).toHaveBeenCalledWith(
+      expect.objectContaining({ license_type: 'licenciado', complementary_product_ids: ['id-MICA'] }),
+      'published',
+    ))
   })
 })

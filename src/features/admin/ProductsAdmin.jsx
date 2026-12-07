@@ -5,34 +5,13 @@ import { STATUSES, useAdminApi } from './adminApi.js'
 import { appendUnique, removedImages } from '../../shared/imageList.js'
 import PhotoEditor from './PhotoEditor.jsx'
 import { formFromOcr } from './NewProduct.jsx'
+import { ocrOfUploaded, uploadExtra } from './photoActions.js'
 import { useLocale } from '../../lib/locale.jsx'
 import ProductForm from './ProductForm.jsx'
 import LoadingFace from '../catalog/LoadingFace.jsx'
 import { money } from '../catalog/productActions.js'
 
 const STATUS = { draft: 'Borrador', published: 'Publicado', sold: 'Vendido', hidden: 'Oculto' }
-
-/** Sube fotos nuevas durante la edición; quedan en `editing.images` hasta "Guardar cambios". */
-async function uploadExtra(api, code, fileList, onProgress) {
-  const { md5OfFile } = await import('./browserImages.js')
-  const files = [...fileList].filter((f) => f.type.startsWith('image/') || /\.(jpe?g|png|webp|heic)$/i.test(f.name))
-  const items = []
-  for (const file of files) items.push({ file, md5: await md5OfFile(file) })
-  const images = items.length ? await api.uploadImages(code, items, onProgress) : []
-  return { images, md5s: items.map((i) => i.md5) }
-}
-
-/** OCR en el navegador de una foto ya subida; si falla, el borrador sale vacío (código TMP-). */
-async function ocrOfUploaded(image) {
-  try {
-    const browserOcr = await import('./browserOcr.js')
-    const blob = await (await fetch(image.full)).blob()
-    return [await browserOcr.read(blob)]
-  } catch (e) {
-    console.warn('OCR de la foto separada falló:', e.message)
-    return []
-  }
-}
 
 function Row({ row, api, onUpdated, onDeleted, onCreated }) {
   const { t } = useLocale()

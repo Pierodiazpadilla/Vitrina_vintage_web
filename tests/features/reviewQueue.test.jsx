@@ -31,7 +31,7 @@ describe('Revisión rápida', () => {
     const api = await setup()
     title().focus()
     await userEvent.keyboard('{Control>}{Enter}{/Control}')
-    await waitFor(() => expect(api.publish).toHaveBeenCalledWith('id-DB1082', expect.objectContaining({ code: 'DB1082' })))
+    await waitFor(() => expect(api.publish).toHaveBeenCalledWith('id-DB1082', expect.objectContaining({ code: 'DB1082' }), expect.objectContaining({ id: 'id-DB1082' })))
     await waitFor(() => expect(title()).toHaveValue('Album WALT DISNEY'))
     expect(counter()).toBe('1 / 2')
   })
@@ -39,7 +39,7 @@ describe('Revisión rápida', () => {
   it('Enter en un campo de una línea aprueba', async () => {
     const api = await setup()
     await userEvent.type(title(), ' original{Enter}')
-    await waitFor(() => expect(api.publish).toHaveBeenCalledWith('id-DB1082', expect.objectContaining({ title: 'Dragon Ball Z 3 álbum original' })))
+    await waitFor(() => expect(api.publish).toHaveBeenCalledWith('id-DB1082', expect.objectContaining({ title: 'Dragon Ball Z 3 álbum original' }), expect.objectContaining({ id: 'id-DB1082' })))
   })
 
   it('en un textarea, S y H escriben y no disparan atajos', async () => {
@@ -97,3 +97,144 @@ describe('Revisión rápida', () => {
     expect(await screen.findByText('No hay borradores por revisar', {}, { timeout: 5000 })).toBeInTheDocument()
   })
 })
+
+vi.mock('../../src/features/admin/browserImages.js', () => ({
+  md5OfFile: vi.fn(async (f) => `md5-${f.name}`),
+}))
+
+vi.mock('../../src/features/admin/browserOcr.js', () => ({
+  read: vi.fn(async () => ({ text: 'Álbum suelto (Cod. DB0200) 40 soles', confidence: 90 })),
+}))
+
+const photosEditor = () => screen.getByRole('region', { name: 'Fotos del producto' })
+const upload = (name = 'c.jpg') =>
+  fireEvent.change(screen.getByTestId('add-photos'), { target: { files: [new File(['x'], name, { type: 'image/jpeg' })] } })
+
+describe('Revisión rápida: fotos', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  it('la miniatura elegida se ve en grande y quitar una foto se guarda al saltar (sin tocar el resto)', async () => {
+    const api = await setup()
+    await userEvent.click(within(photosEditor()).getByRole('button', { name: 'Ver foto 2' }))
+    expect(screen.getByAltText('Foto 2 de 2')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Quitar foto 2' }))
+    await userEvent.type(title(), ' cambiado')
+    await userEvent.click(screen.getByRole('button', { name: 'Saltar' }))
+    await waitFor(() => expect(counter()).toBe('2 / 3'))
+    expect(api.saveProduct).toHaveBeenCalledWith(
+      'id-DB1082',
+      { images: [expect.objectContaining({ path: 'products/DB1082/a' })], file_hashes: ['m1'] },
+      expect.objectContaining({ id: 'id-DB1082' }),
+    )
+    // volver muestra la fila guardada: una sola foto y el título original
+    await userEvent.click(screen.getByRole('button', { name: 'Anterior' }))
+    await waitFor(() => expect(counter()).toBe('1 / 3'))
+    expect(within(photosEditor()).getAllByRole('listitem')).toHaveLength(1)
+    expect(title()).toHaveValue('Dragon Ball Z 3 álbum')
+  })
+
+  it('saltar sin cambios de fotos no guarda nada', async () => {
+    const api = await setup()
+    await userEvent.click(screen.getByRole('button', { name: 'Saltar' }))
+    await waitFor(() => expect(counter()).toBe('2 / 3'))
+    expect(api.saveProduct).not.toHaveBeenCalled()
+  })
+
+  it('agregar una foto (webp) y aprobar la publica con la foto nueva y su md5', async () => {
+    const api = await setup()
+    upload()
+    await waitFor(() => expect(api.uploadImages).toHaveBeenCalledWith('DB1082', [expect.objectContaining({ md5: 'md5-c.jpg' })], expect.any(Function)))
+    await within(photosEditor()).findByAltText('Foto 3')
+    await userEvent.click(screen.getByRole('button', { name: 'Aprobar y siguiente' }))
+    await waitFor(() => expect(api.publish).toHaveBeenCalledWith(
+      'id-DB1082',
+      expect.objectContaining({ images: expect.arrayContaining([expect.objectContaining({ path: 'p' })]), file_hashes: ['m1', 'md5-c.jpg'] }),
+      expect.objectContaining({ id: 'id-DB1082' }),
+    ))
+    expect(api.removeImageFiles).not.toHaveBeenCalled()
+  })
+
+  it('una foto subida que no se guarda (ocultar) se borra de Storage', async () => {
+    const api = await setup()
+    upload()
+    await within(photosEditor()).findByAltText('Foto 3')
+    await userEvent.click(screen.getByRole('button', { name: 'Ocultar' }))
+    await waitFor(() => expect(api.removeImageFiles).toHaveBeenCalledWith([expect.objectContaining({ path: 'p' })]))
+  })
+
+  it('una foto subida y quitada antes de aprobar se borra de Storage', async () => {
+    const api = await setup()
+    upload()
+    await within(photosEditor()).findByAltText('Foto 3')
+    await userEvent.click(screen.getByRole('button', { name: 'Quitar foto 3' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Aprobar y siguiente' }))
+    await waitFor(() => expect(api.publish).toHaveBeenCalled())
+    await waitFor(() => expect(api.removeImageFiles).toHaveBeenCalledWith([expect.objectContaining({ path: 'p' })]))
+  })
+
+  it('"Separar" crea un borrador nuevo al final de la cola y saca la foto', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const splitImage = vi.fn(async (row, image) => ({
+      original: { ...row, images: row.images.filter((i) => i.path !== image.path), file_hashes: [] },
+      created: draftRow({ code: 'TMP-B', title: 'Foto separada', images: [image] }),
+    }))
+    await setup(rows(), { splitImage })
+    await userEvent.click(screen.getByRole('button', { name: 'Separar la foto 2 como producto nuevo' }))
+    await waitFor(() => expect(splitImage).toHaveBeenCalledWith(expect.objectContaining({ id: 'id-DB1082' }), expect.objectContaining({ path: 'products/DB1082/b' }), expect.any(Object)))
+    await waitFor(() => expect(counter()).toBe('1 / 4'))
+    expect(within(photosEditor()).getAllByRole('listitem')).toHaveLength(1)
+    expect(screen.getByText('Foto separada como borrador TMP-B.')).toBeInTheDocument()
+  })
+})
+
+describe('Revisión rápida: licencia, complementarios y diseño compacto', () => {
+  it('la licencia es un select de 3 opciones; "Sin definir" no deja publicar', async () => {
+    const api = await setup()
+    const select = screen.getByRole('combobox', { name: 'Licencia (¿Original?)' })
+    expect([...select.options].map((o) => o.textContent)).toEqual(['Sin definir', 'Original', 'Réplica', 'Licenciado'])
+    expect(select).toHaveValue('original')
+    await userEvent.selectOptions(select, '')
+    expect(screen.getByRole('button', { name: /^Falta:/ })).toHaveTextContent('la licencia')
+    await userEvent.selectOptions(select, 'licenciado')
+    await userEvent.click(screen.getByRole('button', { name: 'Aprobar y siguiente' }))
+    await waitFor(() => expect(api.publish).toHaveBeenCalledWith('id-DB1082', expect.objectContaining({ license_type: 'licenciado', is_original: null }), expect.anything()))
+  })
+
+  it('busca complementarios (sin el actual), Enter elige sin aprobar y se guardan al aprobar', async () => {
+    const all = [
+      draftRow({ code: 'DB1082', status: 'draft' }),
+      draftRow({ code: 'MICA01', title: 'Micas protectoras x10', status: 'published', stock: 20 }),
+      draftRow({ code: 'MICA02', title: 'Micas premium', status: 'hidden' }),
+    ]
+    const api = await setup(rows(), { listAll: vi.fn(async () => all) })
+    const editor = screen.getByTestId('complements-editor')
+    await userEvent.click(within(editor).getByText('Productos complementarios'))
+    const search = within(editor).getByRole('combobox', { name: 'Buscar producto complementario' })
+    await userEvent.type(search, 'mica')
+    const options = await within(editor).findAllByRole('option')
+    expect(options.map((o) => o.textContent)).toEqual([
+      expect.stringContaining('MICA01'),
+      expect.stringContaining('MICA02'),
+    ])
+    expect(options[1]).toHaveTextContent('no visible en la tienda')
+    await userEvent.keyboard('{Enter}')
+    expect(api.publish).not.toHaveBeenCalled()
+    expect(within(editor).getByRole('button', { name: 'Quitar MICA01' })).toBeInTheDocument()
+    await userEvent.type(search, 'DB10')
+    expect(await within(editor).findByText('Sin resultados')).toBeInTheDocument() // el actual no se ofrece
+    await userEvent.clear(search)
+    await userEvent.click(screen.getByRole('button', { name: 'Aprobar y siguiente' }))
+    await waitFor(() => expect(api.publish).toHaveBeenCalledWith('id-DB1082', expect.objectContaining({ complementary_product_ids: ['id-MICA01'] }), expect.anything()))
+  })
+
+  it('el formulario usa campos compactos y la barra de acciones queda fija', async () => {
+    await setup()
+    expect(title()).toHaveClass('vv-input-compact')
+    expect(screen.getByRole('textbox', { name: 'Incluye (extras)' })).toHaveAttribute('rows', '2')
+    expect(screen.getByTestId('complements-editor')).not.toHaveAttribute('open')
+    expect(screen.getByTestId('english-fields')).not.toHaveAttribute('open')
+    expect(screen.getByTestId('review-actions')).toHaveClass('lg:sticky')
+  })
+})
+

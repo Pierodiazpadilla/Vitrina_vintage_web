@@ -224,4 +224,23 @@ describe('Productos (admin)', () => {
     await userEvent.click(within(row).getByRole('button', { name: 'Editar' }))
     expect(within(row).queryByRole('button', { name: /Separar/ })).toBeNull()
   })
+
+  it('"Editar": licencia en select y complementarios con chips; se guardan con "Guardar cambios"', async () => {
+    const api = await setup()
+    const row = screen.getByTestId('row-DB1082')
+    await userEvent.click(within(row).getByRole('button', { name: 'Editar' }))
+    await userEvent.selectOptions(within(row).getByRole('combobox', { name: 'Licencia (¿Original?)' }), 'replica')
+    const editor = within(row).getByTestId('complements-editor')
+    expect(editor).toHaveAttribute('open') // fuera de la revisión rápida se ve abierto
+    await userEvent.type(within(editor).getByRole('combobox', { name: 'Buscar producto complementario' }), 'stranger')
+    await userEvent.click(await within(editor).findByRole('option', { name: /VR1111/ }))
+    await userEvent.type(within(editor).getByRole('combobox', { name: 'Buscar producto complementario' }), 'oculto')
+    await userEvent.click(await within(editor).findByRole('option', { name: /HID001/ }))
+    await userEvent.click(within(editor).getByRole('button', { name: 'Quitar HID001' }))
+    expect(within(editor).getByRole('list', { name: 'Complementos elegidos' })).toHaveTextContent('Album STRANGER THINGS')
+    await userEvent.click(within(row).getByRole('button', { name: 'Guardar cambios' }))
+    await waitFor(() => expect(api.saveProduct).toHaveBeenCalled())
+    const [, patch] = api.saveProduct.mock.calls[0]
+    expect(patch).toMatchObject({ license_type: 'replica', is_original: false, complementary_product_ids: ['id-VR1111'] })
+  })
 })

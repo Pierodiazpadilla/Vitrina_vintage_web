@@ -37,7 +37,7 @@ const union = (a = [], b = []) => [...new Set([...(a ?? []), ...(b ?? [])])]
 export const EDITABLE = [
   'code', 'code_is_temp', 'title', 'price', 'discount_percent', 'category', 'is_original', 'license_type', 'era', 'condition',
   'tags', 'variants', 'editorial', 'year', 'extras', 'stock', 'is_preorder', 'preorder_eta', 'images', 'image_url',
-  'featured_rank', 'file_hashes', 'title_en', 'extras_en', 'condition_en',
+  'featured_rank', 'file_hashes', 'title_en', 'extras_en', 'condition_en', 'complementary_product_ids',
 ]
 
 /** Columnas editables de un banner. */
@@ -78,6 +78,9 @@ export function toPatch(form) {
     if (k in patch && typeof patch[k] === 'string') patch[k] = patch[k].trim() || null
   }
   if ('images' in patch) patch.image_url = patch.images?.[0]?.full ?? null
+  if ('complementary_product_ids' in patch) {
+    patch.complementary_product_ids = [...new Set((patch.complementary_product_ids ?? []).filter(Boolean))]
+  }
   return patch
 }
 
@@ -179,17 +182,26 @@ export function createAdminApi(client = supabase, deps = {}) {
       return must(await table().insert(row).select('*').single())
     },
 
-    /** Valida antes de tocar la base: si falta algo, no llama al cliente. */
-    async publish(id, product) {
+    /**
+     * Valida antes de tocar la base: si falta algo, no llama al cliente.
+     * @param {object} [current]  fila en la base: con ella, las fotos quitadas se borran de Storage tras publicar.
+     */
+    async publish(id, product, current) {
       const patch = toPatch(product)
       const errors = validateForPublish({ ...product, ...patch })
       if (errors.length) throw new ValidationError(errors)
-      return must(await table().update({
+      const saved = must(await table().update({
         ...patch,
         admin_edited: true,
         status: 'published',
         published_at: product.published_at ?? new Date().toISOString(),
       }).eq('id', id).select('*').single())
+      if ('images' in patch && current?.images) {
+        await api.removeImageFiles(removedImages(current.images, saved?.images ?? patch.images)).catch((e) => {
+          console.warn('No se pudieron borrar fotos quitadas de Storage:', e.message)
+        })
+      }
+      return saved
     },
 
     async hide(id) {

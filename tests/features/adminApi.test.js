@@ -170,6 +170,18 @@ describe('adminApi — fotos y banners', () => {
     expect(storageCalls).toEqual([['remove', 'catalog', ['products/DB1/a-full.webp', 'products/DB1/a-thumb.webp']]])
   })
 
+  it('publish con la fila actual borra de Storage las fotos quitadas, después de publicar', async () => {
+    const valid = { code: 'DB1', title: 'Album', price: 100, category: 'pokemon', license_type: 'original', stock: 1, is_preorder: false }
+    const { client, storageCalls } = fakeClient({ data: { id: 'id1', images: [img('b')] }, error: null })
+    await createAdminApi(client).publish('id1', { ...valid, images: [img('b')] }, { images: [img('a'), img('b')] })
+    expect(storageCalls).toEqual([['remove', 'catalog', ['products/DB1/a-full.webp', 'products/DB1/a-thumb.webp']]])
+  })
+
+  it('toPatch guarda license_type y complementary_product_ids sin repetidos ni vacíos', () => {
+    expect(toPatch({ license_type: 'licenciado', complementary_product_ids: ['a', 'b', 'a', '', null] }))
+      .toEqual({ license_type: 'licenciado', complementary_product_ids: ['a', 'b'] })
+  })
+
   it('saveProduct sin cambios de fotos no toca Storage; si falla el update tampoco', async () => {
     const ok = fakeClient({ data: { id: 'id1' }, error: null })
     await createAdminApi(ok.client).saveProduct('id1', { title: 'x' }, { images: [img('a')] })

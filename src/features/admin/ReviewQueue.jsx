@@ -1,21 +1,35 @@
 // Revisión rápida de borradores: foto + formulario prellenado, "Aprobar y siguiente" y atajos (spec §10.1).
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { CATEGORIES } from '../../shared/catalogRules.js'
 import { validateForPublish } from '../../shared/validation.js'
 import { folderOf, useAdminApi } from './adminApi.js'
 import ProductForm from './ProductForm.jsx'
+import PhotoEditor from './PhotoEditor.jsx'
+import { formFromOcr } from './NewProduct.jsx'
+import { ocrOfUploaded, sameImages, uploadExtra } from './photoActions.js'
+import { appendUnique, removedImages } from '../../shared/imageList.js'
+import { useLocale } from '../../lib/locale.jsx'
 import { useReviewShortcuts } from './useReviewShortcuts.js'
 import LoadingFace from '../catalog/LoadingFace.jsx'
 import { IconArrow } from '../layout/icons.jsx'
 
-const toForm = (row) => ({ ...row, price: row.price ?? '', year: row.year ?? '', variants: row.variants ?? [], tags: row.tags ?? [] })
+const toForm = (row) => ({
+  ...row,
+  price: row.price ?? '',
+  year: row.year ?? '',
+  variants: row.variants ?? [],
+  tags: row.tags ?? [],
+  images: row.images ?? [],
+  complementary_product_ids: row.complementary_product_ids ?? [],
+})
 
 /** "Falta el precio", "Falta la categoría" → "el precio, la categoría" */
 const shortMissing = (errors) => errors.map((e) => e.replace(/^Falta /, '').replace(/^Indica la licencia.*$/, 'la licencia')).join(', ')
 
 export default function ReviewQueue() {
   const api = useAdminApi()
+  const { t } = useLocale()
   const [drafts, setDrafts] = useState(null)
   const [loadError, setLoadError] = useState(null)
   const [filters, setFilters] = useState({ category: '', folder: '', warn: 'all' })
@@ -24,6 +38,10 @@ export default function ReviewQueue() {
   const [photo, setPhoto] = useState(0)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState(null)
+  const [notice, setNotice] = useState(null)
+  // Fotos subidas en este borrador que todavía no están guardadas en la base: si se sale sin
+  // guardarlas (ocultar, filtro, salir del panel), se borran de Storage para no dejar huérfanas.
+  const sessionUploads = useRef([])
 
   useEffect(() => {
     api.listDrafts().then(setDrafts, (e) => setLoadError(e.message))
@@ -43,11 +61,24 @@ export default function ReviewQueue() {
   const current = queue[safeIndex]
   const next = queue[safeIndex + 1]
 
+  const dropUnsavedUploads = useCallback((kept = []) => {
+    const orphans = removedImages(sessionUploads.current, kept)
+    sessionUploads.current = []
+    if (orphans.length) {
+      api.removeImageFiles(orphans).catch((e) => console.warn('No se pudieron borrar fotos sin guardar:', e.message))
+    }
+  }, [api])
+
+  // Solo al cambiar de borrador (no cuando se actualiza la fila del mismo, p. ej. tras "Separar").
+  const currentId = current?.id
   useEffect(() => {
     setForm(current ? toForm(current) : null)
     setPhoto(0)
     setMessage(null)
-  }, [current])
+    setNotice(null)
+    return () => dropUnsavedUploads(current?.images)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentId])
 
   // Precarga la foto del siguiente para que el cambio sea instantáneo.
   useEffect(() => {
@@ -59,6 +90,7 @@ export default function ReviewQueue() {
   const images = form?.images ?? []
 
   const removeCurrent = useCallback((id) => setDrafts((list) => list.filter((r) => r.id !== id)), [])
+  const replaceRow = useCallback((row) => setDrafts((list) => list.map((r) => (r.id === row.id ? { ...r, ...row } : r))), [])
 
   const approve = useCallback(async () => {
     if (!form || busy) return
@@ -68,14 +100,87 @@ export default function ReviewQueue() {
     }
     setBusy(true)
     try {
-      await api.publish(form.id, form)
+      // publish borra de Storage las fotos que se quitaron respecto de la fila guardada
+      await api.publish(form.id, form, current)
+      dropUnsavedUploads(form.images)
       removeCurrent(form.id)
     } catch (e) {
       setMessage(e.message)
     } finally {
       setBusy(false)
     }
-  }, [api, form, busy, removeCurrent])
+  }, [api, form, busy, current, removeCurrent, dropUnsavedUploads])
+
+  /** Al saltar o volver, los cambios de fotos del borrador se guardan (el resto del formulario no). */
+  const savePhotos = useCallback(async () => {
+    if (!form || !current) return true
+    const unchanged = sameImages(form.images, current.images ?? [])
+      && (form.file_hashes ?? []).join() === (current.file_hashes ?? []).join()
+    if (unchanged) return true
+    setBusy(true)
+    setNotice(t('admin.photos.saving'))
+    try {
+      // saveProduct borra de Storage las fotos quitadas después de guardar bien
+      const saved = await api.saveProduct(form.id, { images: form.images, file_hashes: form.file_hashes ?? [] }, current)
+      dropUnsavedUploads(form.images)
+      replaceRow({ ...saved, images: saved?.images ?? form.images, file_hashes: saved?.file_hashes ?? form.file_hashes })
+      setNotice(null)
+      return true
+    } catch (e) {
+      setNotice(null)
+      setMessage(e.message)
+      return false
+    } finally {
+      setBusy(false)
+    }
+  }, [api, form, current, t, dropUnsavedUploads, replaceRow])
+
+  async function addPhotos(fileList) {
+    if (!form) return
+    setBusy(true)
+    setMessage(null)
+    try {
+      const { images: added, md5s } = await uploadExtra(api, form.code || current.code, fileList, (i, n) => setNotice(t('admin.photos.uploading', { i: i + 1, n })))
+      sessionUploads.current = [...sessionUploads.current, ...added]
+      setForm((f) => ({
+        ...f,
+        images: appendUnique(f.images ?? [], added),
+        file_hashes: [...new Set([...(f.file_hashes ?? []), ...md5s])],
+      }))
+    } catch (e) {
+      setMessage(e.message)
+    } finally {
+      setNotice(null)
+      setBusy(false)
+    }
+  }
+
+  /** "Separar": la foto pasa a un borrador nuevo (con OCR) que se suma al final de la cola. */
+  async function splitPhoto(i) {
+    const image = form?.images?.[i]
+    if (!image || !window.confirm(t('admin.split.confirm', { n: i + 1 }))) return
+    setBusy(true)
+    setMessage(null)
+    setNotice(t('admin.split.reading'))
+    try {
+      const prefix = String(image.path).split('/').pop()
+      const ocrForm = formFromOcr(await ocrOfUploaded(image), [prefix])
+      const { original, created } = await api.splitImage(current, image, ocrForm)
+      setDrafts((list) => [...list.map((r) => (r.id === original.id ? { ...r, ...original } : r)), created])
+      setForm((f) => ({
+        ...f,
+        images: (f.images ?? []).filter((x) => x.path !== image.path),
+        file_hashes: original.file_hashes ?? f.file_hashes,
+      }))
+      setPhoto(0)
+      setNotice(t('admin.split.done', { code: created.code }))
+    } catch (e) {
+      setNotice(null)
+      setMessage(t('admin.split.error', { message: e.message }))
+    } finally {
+      setBusy(false)
+    }
+  }
 
   const hide = useCallback(async () => {
     if (!form || busy) return
@@ -90,8 +195,14 @@ export default function ReviewQueue() {
     }
   }, [api, form, busy, removeCurrent])
 
-  const skip = useCallback(() => setIndex((i) => Math.min(i + 1, Math.max(0, queue.length - 1))), [queue.length])
-  const prev = useCallback(() => setIndex((i) => Math.max(0, i - 1)), [])
+  const skip = useCallback(async () => {
+    if (busy || !(await savePhotos())) return
+    setIndex((i) => Math.min(i + 1, Math.max(0, queue.length - 1)))
+  }, [busy, savePhotos, queue.length])
+  const prev = useCallback(async () => {
+    if (busy || !(await savePhotos())) return
+    setIndex((i) => Math.max(0, i - 1))
+  }, [busy, savePhotos])
 
   useReviewShortcuts({
     onApprove: approve,
@@ -156,7 +267,7 @@ export default function ReviewQueue() {
           <div className="vv-box relative overflow-hidden">
             {img ? (
               <a href={img.full} target="_blank" rel="noopener noreferrer" title="Abrir en grande">
-                <img src={img.full} alt={`Foto ${photo + 1} de ${images.length}`} className="max-h-[70vh] w-full bg-card object-contain" />
+                <img src={img.full} alt={`Foto ${photo + 1} de ${images.length}`} className="max-h-[58vh] w-full bg-card object-contain" />
               </a>
             ) : (
               <p className="p-10 text-center text-muted">Sin fotos</p>
@@ -165,15 +276,22 @@ export default function ReviewQueue() {
               <span className="absolute bottom-2 right-2 rounded-[3px] bg-navy px-2 py-1 font-mono text-xs text-card">{photo + 1}/{images.length}</span>
             )}
           </div>
-          {images.length > 1 && (
-            <div className="flex flex-wrap gap-2">
-              {images.map((im, i) => (
-                <button key={im.path ?? i} type="button" onClick={() => setPhoto(i)} aria-pressed={i === photo} aria-label={`Foto ${i + 1}`} className={`h-14 w-14 overflow-hidden rounded-brand bg-card ${i === photo ? 'shadow-hard-sm' : 'opacity-60'}`} style={{ border: 'var(--border-hard)' }}>
-                  <img src={im.thumb} alt="" className="h-full w-full object-cover" />
-                </button>
-              ))}
-            </div>
-          )}
+          <PhotoEditor
+            compact
+            items={images}
+            srcOf={(im) => im.thumb ?? im.full}
+            keyOf={(im) => im.path}
+            selected={Math.min(photo, Math.max(0, images.length - 1))}
+            onSelect={setPhoto}
+            onChange={(list) => {
+              setForm((f) => ({ ...f, images: list }))
+              setPhoto(0)
+            }}
+            onAdd={addPhotos}
+            onSplit={splitPhoto}
+            busy={busy}
+            note={notice ?? t('admin.photos.note')}
+          />
           <p className="text-xs text-muted">{(form.source_files ?? []).join(' · ')}</p>
           {form.raw_ocr_text && (
             <details className="vv-box p-3">
@@ -187,9 +305,10 @@ export default function ReviewQueue() {
         </section>
 
         <section aria-label="Datos del producto">
-          <ProductForm value={form} onChange={setForm} errors={message ? errors : []} />
+          <ProductForm compact value={form} onChange={setForm} errors={message ? errors : []} />
           {message && !errors.length && <p role="alert" className="mt-3 font-bold">{message}</p>}
-          <div className="fixed inset-x-0 bottom-0 z-20 flex gap-2 border-t-4 border-navy bg-surface p-3 lg:static lg:mt-6 lg:border-t-0 lg:bg-transparent lg:p-0">
+          {/* Acciones siempre a mano: fija abajo en móvil, pegada al pie de la columna en escritorio */}
+          <div className="fixed inset-x-0 bottom-0 z-20 flex gap-2 border-t-4 border-navy bg-surface p-3 lg:sticky lg:inset-x-auto lg:mt-3 lg:px-0" data-testid="review-actions">
             <button type="button" onClick={prev} disabled={safeIndex === 0} className="vv-btn vv-btn-ghost px-3" aria-label="Anterior">
               <IconArrow dir="left" width="16" height="16" />
             </button>
