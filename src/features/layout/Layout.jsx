@@ -42,8 +42,11 @@ export default function Layout() {
         <div
           aria-hidden="true"
           data-testid="site-background"
-          className="pointer-events-none fixed inset-0 -z-10 bg-cover bg-center"
-          style={{ backgroundImage: `url(${JSON.stringify(background)})` }}
+          className="vv-site-bg pointer-events-none fixed inset-0 -z-10 bg-cover bg-center"
+          // Velo del color de fondo sobre la imagen: los títulos y textos sueltos se siguen leyendo
+          style={{
+            backgroundImage: `linear-gradient(var(--vv-bg-veil), var(--vv-bg-veil)), url(${JSON.stringify(background)})`,
+          }}
         />
       )}
       <Navbar />

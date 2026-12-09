@@ -40,3 +40,8 @@ export function storagePathFromUrl(url, bucket) {
   if (at < 0) return null
   return decodeURIComponent(String(url).slice(at + marker.length).split('?')[0])
 }
+
+/** Bordes laterales cuando el flyer no cubre el ancho (la imagen nunca se recorta). */
+export const BANNER_EDGE_STYLES = ['blur', 'solid']
+export const DEFAULT_EDGE_STYLE = 'blur'
+export const edgeStyleOf = (banner) => (BANNER_EDGE_STYLES.includes(banner?.edge_style) ? banner.edge_style : DEFAULT_EDGE_STYLE)

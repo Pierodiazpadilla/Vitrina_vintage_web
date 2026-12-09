@@ -123,7 +123,7 @@ export default function ProductDetail({ product, modal = false, titleId, onLeave
   )
 
   return (
-    <article className={modal ? '' : 'mx-auto max-w-6xl px-4 pb-32 pt-4 lg:pb-12'}>
+    <article className={modal ? '' : 'w-full px-4 pb-32 pt-4 md:px-6 lg:px-8 lg:pb-12'}>
       {!modal && <Link to="/#catalogo" className="mb-4 inline-flex min-h-[44px] items-center gap-1 font-bold text-primary-dark">
         <IconArrow dir="left" width="16" height="16" /> {t('detail.back')}
       </Link>}

@@ -3,7 +3,7 @@ import { createContext, useContext } from 'react'
 import { supabase } from '../../lib/supabase.js'
 import { validateForPublish } from '../../shared/validation.js'
 import { removedImages, storagePathsOf } from '../../shared/imageList.js'
-import { normalizeLink, storagePathFromUrl } from '../../shared/banners.js'
+import { BANNER_EDGE_STYLES, DEFAULT_EDGE_STYLE, normalizeLink, storagePathFromUrl } from '../../shared/banners.js'
 import { parseRate } from '../../shared/currency.js'
 import { parseDhlForm, parsePrice } from '../../shared/dhl.js'
 import { parseCouponForm } from '../../shared/coupons.js'
@@ -11,8 +11,8 @@ import { licenseFromBool } from '../../shared/license.js'
 import { DEFAULT_PRODUCT_TYPE, MASCOT_VARIANTS, PRODUCT_TYPES, TAXON_TABLES, parseTaxonForm } from '../../shared/taxonomy.js'
 
 export const BUCKET = 'catalog'
-/** Lado mayor de la imagen de banner (recomendado 1280×720, 16:9; se acepta hasta 1600 de ancho). */
-export const BANNER_MAX = 1600
+/** Lado mayor de la imagen de banner: cualquier proporción se muestra entera; 1920×720 llena el ancho sin bordes. */
+export const BANNER_MAX = 1920
 /** Lado mayor de la imagen de fondo global (se muestra con background-size: cover). */
 export const BACKGROUND_MAX = 1920
 
@@ -45,7 +45,7 @@ export const EDITABLE = [
 ]
 
 /** Columnas editables de un banner. */
-export const BANNER_EDITABLE = ['title', 'subtitle', 'link_url', 'is_active', 'sort_order']
+export const BANNER_EDITABLE = ['title', 'subtitle', 'link_url', 'is_active', 'sort_order', 'edge_style']
 
 /** Limpia y valida lo que viene del formulario de banners (lanza Error si el enlace no es válido). */
 export function toBannerPatch(form) {
@@ -57,6 +57,7 @@ export function toBannerPatch(form) {
   if ('link_url' in patch) patch.link_url = normalizeLink(patch.link_url)
   if ('is_active' in patch) patch.is_active = !!patch.is_active
   if ('sort_order' in patch) patch.sort_order = Math.max(0, Math.floor(Number(patch.sort_order) || 0))
+  if ('edge_style' in patch && !BANNER_EDGE_STYLES.includes(patch.edge_style)) patch.edge_style = DEFAULT_EDGE_STYLE
   return patch
 }
 

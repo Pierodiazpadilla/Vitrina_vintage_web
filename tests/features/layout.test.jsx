@@ -8,11 +8,30 @@ beforeEach(() => {
 })
 
 describe('Layout y navbar', () => {
-  it('muestra el logo real con alt "Vitrina Vintage"', () => {
+  it('el logo del header es el enlace a Inicio; el footer lleva la mascota en vez del logo', () => {
     renderApp('/')
-    // Sobre el header turquesa va siempre el logo de letras blancas; el del pie sigue el tema.
-    expect(within(screen.getByRole('banner')).getByAltText('Vitrina Vintage')).toHaveAttribute('src', '/images/logo-dark.png')
-    expect(within(screen.getByRole('contentinfo')).getByAltText('Vitrina Vintage')).toHaveAttribute('src', '/images/logo.png')
+    // Sobre el header turquesa va siempre el logo de letras blancas
+    const logo = within(screen.getByRole('banner')).getByAltText('Vitrina Vintage')
+    expect(logo).toHaveAttribute('src', '/images/logo-dark.png')
+    expect(logo.closest('a')).toHaveAttribute('href', '/')
+    const footer = within(screen.getByRole('contentinfo'))
+    expect(footer.queryByAltText('Vitrina Vintage')).toBeNull()
+    expect(footer.getByTestId('footer-mascot').getAttribute('src')).toMatch(/MASCOTA%20navidad/)
+  })
+
+  it('la mascota del footer sigue la versión elegida en /admin', () => {
+    renderApp('/', { settings: { usd_exchange_rate: 3.75, mascot_variant: 'normal' } })
+    expect(screen.getByTestId('footer-mascot').getAttribute('src')).toMatch(/MASCOTA%20normal/)
+  })
+
+  it('redes del footer: solo íconos (sin texto) con nombre accesible', () => {
+    renderApp('/')
+    const social = within(screen.getByRole('list', { name: 'Redes sociales' }))
+    for (const name of ['Facebook', 'Instagram', 'TikTok']) {
+      const link = social.getByRole('link', { name })
+      expect(link).toHaveTextContent('')
+      expect(link.querySelector('svg')).not.toBeNull()
+    }
   })
 
   it('el botón de tema cambia a modo oscuro, cambia el logo y lo recuerda', async () => {
@@ -21,13 +40,11 @@ describe('Layout y navbar', () => {
     expect(toggle).toHaveAccessibleName('Activar modo oscuro')
     await userEvent.click(toggle)
     expect(document.documentElement.dataset.theme).toBe('dark')
-    expect(within(screen.getByRole('contentinfo')).getByAltText('Vitrina Vintage')).toHaveAttribute('src', '/images/logo-dark.png')
     expect(within(screen.getByRole('banner')).getByAltText('Vitrina Vintage')).toHaveAttribute('src', '/images/logo-dark.png')
     expect(toggle).toHaveAccessibleName('Activar modo claro')
     expect(JSON.parse(localStorage.getItem('vv:theme:v1'))).toBe('dark')
     await userEvent.click(toggle)
     expect(document.documentElement.dataset.theme).toBe('light')
-    expect(within(screen.getByRole('contentinfo')).getByAltText('Vitrina Vintage')).toHaveAttribute('src', '/images/logo.png')
   })
 
   it('el buscador navega a /?q=… al presionar Enter', async () => {
@@ -45,22 +62,45 @@ describe('Layout y navbar', () => {
     expect(screen.getByTestId('cart-count')).toHaveTextContent('1')
   })
 
-  it('sin botón flotante de WhatsApp: el contacto general es "Contactar" del header', () => {
+  it('WhatsApp ya no está en el header: va como botón flotante junto a la mascota', () => {
     renderApp('/')
-    expect(screen.queryByRole('link', { name: 'Escríbenos por WhatsApp' })).toBeNull()
-    const contact = within(screen.getByRole('banner')).getByRole('link', { name: 'Contactar por WhatsApp' })
-    expect(contact).toHaveTextContent('Contactar')
-    expect(contact.getAttribute('href')).toMatch(/^https:\/\/wa\.me\/51941392619\?text=/)
+    const header = within(screen.getByRole('banner'))
+    expect(header.queryByRole('link', { name: 'Contactar por WhatsApp' })).toBeNull()
+    expect(header.queryByRole('link', { name: 'Políticas' })).toBeNull()
+    expect(header.queryByRole('link', { name: 'Inicio' })).toBeNull()
+    const fab = screen.getByTestId('whatsapp-fab')
+    expect(fab).toHaveAccessibleName('Contactar por WhatsApp')
+    expect(fab.getAttribute('href')).toMatch(/^https:\/\/wa\.me\/51941392619\?text=/)
   })
 
-  it('navegación de texto: Inicio, Preventas, Colecciones ▾, Ofertas y Políticas', async () => {
+  it('el carrito del header es solo el ícono con el contador (sin "Mi lista")', () => {
+    renderApp('/')
+    const cart = within(screen.getByRole('banner')).getByRole('button', { name: /Mi lista de pedido/ })
+    expect(cart).toHaveTextContent(/^0$/)
+    expect(cart.querySelector('svg')).not.toBeNull()
+  })
+
+  it('navegación en la misma línea: Preventas, Colecciones ▾ y Ofertas', async () => {
     renderApp('/')
     const nav = screen.getByRole('navigation', { name: 'Menú principal' })
     const top = [...nav.querySelector('ul').children].map((li) => li.firstElementChild.textContent)
-    expect(top).toEqual(['Inicio', 'Preventas', 'Colecciones', 'Ofertas', 'Políticas'])
+    expect(top).toEqual(['Preventas', 'Colecciones', 'Ofertas'])
     await userEvent.click(within(nav).getByRole('link', { name: 'Preventas' }))
     expect(screen.getByTestId('location').textContent).toMatch(/preorder=1/)
-    expect(within(nav).getByRole('link', { name: 'Políticas' })).toHaveAttribute('href', '/politicas')
+  })
+
+  it('"Colecciones" sale de las categorías de la base (orden y nombre en el idioma)', async () => {
+    renderApp('/', {
+      categories: [
+        { id: 'b', slug: 'tazos', name_es: 'Tazos', name_en: 'Pogs', sort_order: 5 },
+        { id: 'a', slug: 'futbol', name_es: 'Fútbol', name_en: 'Football', sort_order: 1 },
+      ],
+    })
+    const nav = screen.getByRole('navigation', { name: 'Menú principal' })
+    await userEvent.click(within(nav).getByRole('button', { name: 'Colecciones' }))
+    const menu = nav.querySelector('#nav-collections')
+    expect(within(menu).getAllByRole('link').map((a) => a.textContent)).toEqual(['Fútbol', 'Tazos'])
+    expect(within(menu).getByRole('link', { name: 'Tazos' }).getAttribute('href')).toMatch(/cat=tazos/)
   })
 
   it('"Colecciones" despliega las 6 colecciones y se cierra al elegir una', async () => {
@@ -83,15 +123,18 @@ describe('Layout y navbar', () => {
     renderApp('/')
     await userEvent.click(screen.getByRole('button', { name: 'Abrir menú' }))
     const menu = document.getElementById('mobile-menu')
-    expect(within(menu).getByRole('link', { name: 'Inicio' })).toHaveAttribute('href', '/')
+    expect(within(menu).queryByRole('link', { name: 'Inicio' })).toBeNull()
     expect(within(menu).getByRole('link', { name: 'Fútbol' })).toBeInTheDocument()
-    expect(within(menu).getByRole('link', { name: 'Contactar por WhatsApp' })).toBeInTheDocument()
+    expect(within(menu).queryByRole('link', { name: 'Políticas' })).toBeNull()
     await userEvent.click(within(menu).getByRole('link', { name: 'Ofertas' }))
     expect(document.getElementById('mobile-menu')).toBeNull()
   })
 
-  it('el footer enlaza a la guía de políticas', () => {
+  it('el footer enlaza a Términos y condiciones / Políticas y a la guía', () => {
     renderApp('/')
-    expect(within(screen.getByRole('contentinfo')).getByRole('link', { name: 'Guía de compra y envíos' })).toHaveAttribute('href', '/politicas')
+    const footer = within(screen.getByRole('contentinfo'))
+    expect(footer.getByRole('link', { name: 'Términos y condiciones / Políticas' })).toHaveAttribute('href', '/politicas')
+    expect(footer.getByRole('link', { name: 'Guía de compra y envíos' })).toHaveAttribute('href', '/politicas')
+    expect(footer.getAllByText(/5 días/).length).toBeGreaterThan(0)
   })
 })

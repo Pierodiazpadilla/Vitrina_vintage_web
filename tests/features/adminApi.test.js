@@ -202,6 +202,8 @@ describe('adminApi — fotos y banners', () => {
     expect(toBannerPatch({ title: '  Preventa ', subtitle: '', link_url: '/?cat=anime', is_active: 1, sort_order: '2', extra: 'x' }))
       .toEqual({ title: 'Preventa', subtitle: null, link_url: '/?cat=anime', is_active: true, sort_order: 2 })
     expect(() => toBannerPatch({ link_url: 'javascript:alert(1)' })).toThrow()
+    expect(toBannerPatch({ edge_style: 'solid' })).toEqual({ edge_style: 'solid' })
+    expect(toBannerPatch({ edge_style: '<script>' })).toEqual({ edge_style: 'blur' })
   })
 
   const bannerDeps = { toWebpVariants: vi.fn(async () => ({ full: 'blob', thumb: 'blob', w: 1600, h: 600 })), randomId: () => 'r1' }
@@ -209,7 +211,7 @@ describe('adminApi — fotos y banners', () => {
   it('createBanner sube a catalog/banners/ y crea la fila con la URL pública', async () => {
     const { client, calls, storageCalls, op } = fakeClient((q) => ({ data: { id: 'b1', ...op(q, 'insert')?.[1] }, error: null }))
     const row = await createAdminApi(client, bannerDeps).createBanner({ title: 'Mundial', link_url: '/p/x', is_active: true, sort_order: 3 }, new Blob(['x']))
-    expect(bannerDeps.toWebpVariants).toHaveBeenCalledWith(expect.anything(), {}, { fullMax: 1600 })
+    expect(bannerDeps.toWebpVariants).toHaveBeenCalledWith(expect.anything(), {}, { fullMax: 1920 })
     expect(storageCalls[0]).toEqual(['upload', 'catalog', 'banners/r1.webp', { contentType: 'image/webp', upsert: false }])
     expect(calls[0].table).toBe('banners')
     expect(row).toMatchObject({ title: 'Mundial', link_url: '/p/x', sort_order: 3, image_url: 'https://cdn.test/banners/r1.webp' })

@@ -1,18 +1,21 @@
-// Cabecera: logo · buscador · Contactar / idioma-moneda / cuenta / carrito; debajo, navegación de texto.
-// En móvil la navegación vive en un menú (☰) y el buscador baja a su propia fila.
+// Cabecera en una sola línea de extremo a extremo (PC): logo (= Inicio) · buscador · Preventas · Colecciones ▾ ·
+// Ofertas · idioma-moneda · tema · cuenta · carrito (ícono + contador). WhatsApp va junto a la mascota flotante
+// y las Políticas en el footer. En móvil la navegación vive en un menú (☰) y el buscador baja a su propia fila.
+// Las colecciones salen de public.categories (activas, en su orden).
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { COLLECTIONS, OFFERS_ITEM, PREORDERS_ITEM } from '../../shared/navigation.js'
+import { OFFERS_ITEM, PREORDERS_ITEM, categoryNavItem } from '../../shared/navigation.js'
 import { filtersToParams } from '../../shared/search.js'
-import { generalMessage, waLink } from '../../shared/whatsapp.js'
 import BrandLogo from './BrandLogo.jsx'
 import ThemeToggle from './ThemeToggle.jsx'
 import { navLabel } from '../../shared/labels.js'
 import { useLocale } from '../../lib/locale.jsx'
 import { useCart } from '../cart/cartStore.js'
 import { useCustomer } from '../../lib/customer.jsx'
+import { useCategoryList } from '../../lib/categories.js'
+import { taxonName } from '../../shared/taxonomy.js'
 import SearchBox from '../catalog/SearchBox.jsx'
-import { IconBag, IconChevron, IconClose, IconMenu, IconUser, IconWhatsApp } from './icons.jsx'
+import { IconBag, IconChevron, IconClose, IconMenu, IconUser } from './icons.jsx'
 import PrefsSwitch from './PrefsSwitch.jsx'
 
 export const navHref = (item) => `/?${filtersToParams(item.filters).toString()}#catalogo`
@@ -26,6 +29,13 @@ function isActive(item, location) {
 }
 
 const isHome = (location) => location.pathname === '/' && !location.search
+
+/** Ítems "Colecciones" a partir de las categorías de la base, con su nombre en el idioma activo. */
+function useCollections() {
+  const { lang } = useLocale()
+  const categories = useCategoryList()
+  return categories.map((c) => ({ ...categoryNavItem(c.slug), label: taxonName(c, lang) }))
+}
 
 /** Ingresar / Mi cuenta. compact = solo ícono (fila del buscador en móvil). */
 function AccountLink({ testId, compact = false, className = '' }) {
@@ -41,27 +51,11 @@ function AccountLink({ testId, compact = false, className = '' }) {
       className={`vv-btn vv-btn-ghost relative shrink-0 ${compact ? 'w-11 p-0' : 'px-3'} ${className}`}
     >
       <IconUser />
-      {!compact && <span className="hidden xl:inline" aria-hidden="true">{label}</span>}
+      {!compact && <span className="hidden 2xl:inline" aria-hidden="true">{label}</span>}
       {status === 'signed-in' && (
         <span aria-hidden="true" className="absolute -right-1 -top-1 h-3 w-3 rounded-[2px] bg-[var(--color-primary)]" style={{ border: 'var(--border-hard)' }} />
       )}
     </Link>
-  )
-}
-
-function ContactLink({ className = '' }) {
-  const { t, lang } = useLocale()
-  return (
-    <a
-      href={waLink(generalMessage(lang))}
-      target="_blank"
-      rel="noopener noreferrer"
-      aria-label={t('nav.contactAria')}
-      data-testid="contact-link"
-      className={`vv-btn vv-btn-ghost px-3 ${className}`}
-    >
-      <IconWhatsApp width="18" height="18" /> {t('nav.contact')}
-    </a>
   )
 }
 
@@ -73,9 +67,10 @@ const NAV_LINK =
 function CollectionsMenu() {
   const { t } = useLocale()
   const location = useLocation()
+  const collections = useCollections()
   const [open, setOpen] = useState(false)
   const ref = useRef(null)
-  const active = COLLECTIONS.some((item) => isActive(item, location))
+  const active = collections.some((item) => isActive(item, location))
 
   useEffect(() => setOpen(false), [location])
   useEffect(() => {
@@ -98,14 +93,14 @@ function CollectionsMenu() {
       </button>
       {open && (
         <ul id="nav-collections" className="absolute left-0 top-full z-40 mt-2 min-w-[240px] rounded-brand bg-card p-1.5" style={{ border: 'var(--border-hard)', boxShadow: 'var(--shadow-hard)' }}>
-          {COLLECTIONS.map((item) => (
+          {collections.map((item) => (
             <li key={item.id}>
               <Link
                 to={navHref(item)}
                 aria-current={isActive(item, location) ? 'page' : undefined}
                 className="flex min-h-[44px] items-center rounded-[3px] px-3 text-[15px] font-bold text-navy hover:bg-[var(--color-primary-tint)] aria-[current=page]:bg-navy aria-[current=page]:text-card"
               >
-                {navLabel(t, item)}
+                {item.label}
               </Link>
             </li>
           ))}
@@ -119,6 +114,7 @@ function CollectionsMenu() {
 function MobileMenu({ onClose }) {
   const { t } = useLocale()
   const location = useLocation()
+  const collections = useCollections()
   const row = 'flex min-h-[48px] items-center rounded-[3px] px-3 text-base font-bold text-navy hover:bg-[var(--color-primary-tint)] aria-[current=page]:bg-navy aria-[current=page]:text-card'
   const item = (to, label, active) => (
     <li key={to}><Link to={to} onClick={onClose} aria-current={active ? 'page' : undefined} className={row}>{label}</Link></li>
@@ -132,19 +128,16 @@ function MobileMenu({ onClose }) {
   return (
     <nav id="mobile-menu" aria-label={t('nav.main')} className="pointer-events-auto max-h-[calc(100dvh-7rem)] overflow-y-auto bg-card px-4 pb-4 pt-2 lg:hidden" style={{ borderBottom: 'var(--divider)', boxShadow: 'var(--shadow-hard)' }}>
       <ul className="space-y-0.5">
-        {item('/', t('nav.homeLink'), isHome(location))}
         {item(navHref(PREORDERS_ITEM), navLabel(t, PREORDERS_ITEM), isActive(PREORDERS_ITEM, location))}
       </ul>
       <p className="mt-3 px-3 font-display text-[11px] text-muted">{t('nav.collections')}</p>
       <ul className="mt-1 grid grid-cols-2 gap-0.5">
-        {COLLECTIONS.map((c) => item(navHref(c), navLabel(t, c), isActive(c, location)))}
+        {collections.map((c) => item(navHref(c), c.label, isActive(c, location)))}
       </ul>
       <ul className="mt-3 space-y-0.5 pt-3" style={{ borderTop: 'var(--border-hard)' }}>
         {item(navHref(OFFERS_ITEM), navLabel(t, OFFERS_ITEM), isActive(OFFERS_ITEM, location))}
-        {item('/politicas', t('nav.policies'), location.pathname === '/politicas')}
       </ul>
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 pt-3" style={{ borderTop: 'var(--border-hard)' }}>
-        <ContactLink className="vv-btn-ghost" />
+      <div className="mt-3 flex flex-wrap items-center justify-end gap-2 pt-3 sm:hidden" style={{ borderTop: 'var(--border-hard)' }}>
         <PrefsSwitch />
       </div>
     </nav>
@@ -164,7 +157,7 @@ export default function Navbar() {
     <header className="pointer-events-none sticky top-0 z-30">
       {/* Barra turquesa: tokens claros fijos (vv-theme-light) para verse igual en modo claro y oscuro */}
       <div className="vv-theme-light vv-header pointer-events-auto relative z-10" style={{ borderBottom: 'var(--divider)' }}>
-        <div className="mx-auto flex max-w-6xl items-center gap-2 px-4 py-2 sm:gap-3 lg:gap-6 lg:py-3">
+        <div className="flex w-full items-center gap-2 px-4 py-2 sm:gap-3 md:px-6 lg:gap-2 lg:px-8 xl:gap-4">
           <button
             type="button"
             onClick={() => setMenuOpen((o) => !o)}
@@ -176,25 +169,32 @@ export default function Navbar() {
             {menuOpen ? <IconClose /> : <IconMenu />}
           </button>
 
-          <Link to="/" className="shrink-0" aria-label={t('nav.home')}>
-            <BrandLogo onColor className="h-11 w-auto min-[400px]:h-12 lg:h-[68px]" />
+          {/* El logo es el enlace a Inicio */}
+          <Link to="/" className="shrink-0" aria-label={t('nav.home')} aria-current={isHome(location) ? 'page' : undefined}>
+            <BrandLogo onColor className="h-11 w-auto min-[400px]:h-12 lg:h-10 xl:h-14" />
           </Link>
 
-          <SearchBox className="mx-auto hidden w-full max-w-xl flex-1 lg:block" />
+          <SearchBox className="hidden min-w-[120px] flex-1 lg:block" />
 
-          <div className="ml-auto flex items-center gap-1.5 sm:gap-2 lg:ml-0">
-            <ContactLink className="hidden lg:inline-flex" />
+          <nav aria-label={t('nav.main')} className="hidden lg:block">
+            <ul className="flex items-center gap-2 xl:gap-3">
+              <li><Link to={navHref(PREORDERS_ITEM)} aria-current={isActive(PREORDERS_ITEM, location) ? 'page' : undefined} className={NAV_LINK}>{navLabel(t, PREORDERS_ITEM)}</Link></li>
+              <CollectionsMenu />
+              <li><Link to={navHref(OFFERS_ITEM)} aria-current={isActive(OFFERS_ITEM, location) ? 'page' : undefined} className={NAV_LINK}>{navLabel(t, OFFERS_ITEM)}</Link></li>
+            </ul>
+          </nav>
+
+          <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2 lg:ml-0">
             <PrefsSwitch className="hidden sm:flex" />
             <ThemeToggle />
             <AccountLink testId="account-link" className="hidden lg:inline-flex" />
             <button
               type="button"
               onClick={openPanel}
-              className="vv-btn vv-btn-navy relative px-2.5 sm:px-3"
+              className="vv-btn vv-btn-navy relative shrink-0 gap-1.5 px-2.5"
               aria-label={t('nav.cart', { n: count })}
             >
               <IconBag />
-              <span className="hidden sm:inline">{t('nav.myList')}</span>
               <span data-testid="cart-count" className="min-w-[1.5rem] rounded-[3px] bg-card px-1 font-mono text-sm font-bold text-navy">
                 {count}
               </span>
@@ -202,20 +202,10 @@ export default function Navbar() {
           </div>
         </div>
 
-        <div className="mx-auto flex max-w-6xl items-center gap-2 px-4 pb-2 lg:hidden">
+        <div className="flex w-full items-center gap-2 px-4 pb-2 md:px-6 lg:hidden">
           <SearchBox className="min-w-0 flex-1" />
           <AccountLink testId="account-link-mobile" compact />
         </div>
-
-        <nav aria-label={t('nav.main')} className="hidden lg:block">
-          <ul className="mx-auto flex max-w-6xl items-center gap-3 px-4 pb-3">
-            <li><Link to="/" aria-current={isHome(location) ? 'page' : undefined} className={NAV_LINK}>{t('nav.homeLink')}</Link></li>
-            <li><Link to={navHref(PREORDERS_ITEM)} aria-current={isActive(PREORDERS_ITEM, location) ? 'page' : undefined} className={NAV_LINK}>{navLabel(t, PREORDERS_ITEM)}</Link></li>
-            <CollectionsMenu />
-            <li><Link to={navHref(OFFERS_ITEM)} aria-current={isActive(OFFERS_ITEM, location) ? 'page' : undefined} className={NAV_LINK}>{navLabel(t, OFFERS_ITEM)}</Link></li>
-            <li><Link to="/politicas" aria-current={location.pathname === '/politicas' ? 'page' : undefined} className={NAV_LINK}>{t('nav.policies')}</Link></li>
-          </ul>
-        </nav>
       </div>
 
       {menuOpen && <MobileMenu onClose={closeMenu} />}

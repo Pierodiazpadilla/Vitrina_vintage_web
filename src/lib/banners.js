@@ -4,7 +4,7 @@ import { safeStorage } from './storage.js'
 import { activeBanners } from '../shared/banners.js'
 
 export const BANNERS_CACHE_KEY = 'vv:banners:v1'
-export const BANNER_COLUMNS = 'id,title,subtitle,image_url,link_url,is_active,sort_order,created_at'
+export const BANNER_COLUMNS = 'id,title,subtitle,image_url,link_url,is_active,sort_order,edge_style,created_at'
 
 /** @param {object|null} [client]  sin argumento carga supabase-js en un chunk aparte; null = sin configurar. */
 export async function fetchActiveBanners(client) {

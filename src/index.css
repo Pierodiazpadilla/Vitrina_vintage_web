@@ -465,6 +465,20 @@ body {
   transition: transform 100ms steps(2, end), box-shadow 100ms steps(2, end);
 }
 .vv-fab:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--color-brand-navy); }
+/* Imagen de fondo global (/admin/configuracion): velo del color de superficie para mantener la legibilidad */
+.vv-site-bg { --vv-bg-veil: color-mix(in srgb, var(--color-surface) 72%, transparent); }
+
+/* Redes del footer: solo el ícono, turquesa del header con trazo azul marino; al pasar, se invierte */
+.vv-social {
+  background: var(--color-header);
+  color: var(--color-brand-navy);
+  border: 2px solid var(--color-brand-navy);
+  box-shadow: 2px 2px 0 var(--color-brand-navy);
+}
+.vv-social:hover, .vv-social:focus-visible { background: var(--color-brand-navy); color: var(--color-brand-white); }
+
+/* WhatsApp: el cian de acción de la marca con ícono blanco (contraste AA sobre --color-primary-dark) */
+.vv-fab-wa { background: var(--color-primary-dark); color: var(--color-brand-white); }
 .vv-fab-badge {
   background: var(--color-brand-navy);
   color: var(--color-brand-white);

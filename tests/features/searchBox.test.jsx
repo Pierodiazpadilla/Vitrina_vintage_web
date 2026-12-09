@@ -71,7 +71,7 @@ describe('Buscador', () => {
   })
   it('la grilla tiene altura mínima y el CSS raíz reserva la barra de scroll sin scroll-padding', () => {
     renderApp('/?q=zzzz')
-    expect(screen.getByTestId('catalog-results')).toHaveClass('min-h-screen')
+    expect(screen.getByTestId('catalog-results')).toHaveClass('min-h-[60vh]')
     const css = readFileSync('src/index.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
     expect(css).toContain('scrollbar-gutter: stable')
     expect(css).not.toContain('scroll-padding')

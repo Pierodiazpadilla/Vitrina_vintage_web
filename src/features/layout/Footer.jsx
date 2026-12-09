@@ -1,33 +1,47 @@
+// Footer a ancho completo: la mascota (versión activa en store_settings) en lugar del logo, guía de compra con
+// Términos y condiciones / Políticas, WhatsApp y redes solo con íconos en los colores de la marca.
 import { Link } from 'react-router-dom'
 import { BRAND, SOCIAL_LINKS } from '../../shared/brand.js'
-import BrandLogo from './BrandLogo.jsx'
 import { generalMessage, waLink, WHATSAPP_NUMBER } from '../../shared/whatsapp.js'
 import { useLocale } from '../../lib/locale.jsx'
-import { IconWhatsApp } from './icons.jsx'
+import { useSettings } from '../../lib/storeSettings.js'
+import { IconFacebook, IconInstagram, IconTikTok, IconWhatsApp } from './icons.jsx'
 
 const prettyPhone = (n) => `+${n.slice(0, 2)} ${n.slice(2, 5)} ${n.slice(5, 8)} ${n.slice(8)}`
+const SOCIAL_ICONS = { facebook: IconFacebook, instagram: IconInstagram, tiktok: IconTikTok }
 
 export default function Footer() {
   const { t, lang } = useLocale()
+  const { mascot_variant: variant } = useSettings()
+  const mascot = BRAND.mascots[variant] ?? BRAND.mascot
   const linked = SOCIAL_LINKS.filter((s) => s.url)
   const unlinked = SOCIAL_LINKS.filter((s) => !s.url).map((s) => s.label)
+  const link = 'inline-flex min-h-[44px] items-center text-navy underline-offset-4 hover:underline'
 
   return (
     <footer className="mt-16 bg-card pb-28 lg:pb-10" style={{ borderTop: 'var(--divider)' }}>
-      <div className="mx-auto grid max-w-6xl gap-8 px-4 pt-8 md:grid-cols-[1.2fr_1fr_1fr]">
+      <div className="grid w-full gap-8 px-4 pt-8 md:grid-cols-[1.2fr_1fr_1fr] md:px-6 lg:px-8">
         <div>
-          <BrandLogo loading="lazy" className="h-16 w-auto" />
-          <p className="mt-3 max-w-xs text-sm text-muted">
-            {t('footer.about')}
-          </p>
+          <img
+            src={mascot}
+            alt={t('footer.mascotAlt')}
+            width="112"
+            height="112"
+            loading="lazy"
+            decoding="async"
+            className="vv-mascot-img h-24 w-24 object-contain"
+            data-testid="footer-mascot"
+          />
+          <p className="mt-3 max-w-xs text-sm text-muted">{t('footer.about')}</p>
         </div>
 
         <div>
           <h2 className="font-title text-lg font-bold">{t('footer.buyCalm')}</h2>
-          <ul className="mt-2 space-y-1 text-[15px]">
-            <li><Link className="inline-block py-2 font-bold text-primary-dark underline-offset-4 hover:underline" to="/politicas">{t('footer.guide')}</Link></li>
-            <li><Link className="inline-block py-2 text-navy underline-offset-4 hover:underline" to="/politicas#preventas">{t('footer.preorders')}</Link></li>
-            <li><Link className="inline-block py-2 text-navy underline-offset-4 hover:underline" to="/politicas#garantia">{t('footer.claims', { days: BRAND.claimDays })}</Link></li>
+          <ul className="mt-2 text-[15px]">
+            <li><Link className={`${link} font-bold !text-primary-dark`} to="/politicas">{t('footer.terms')}</Link></li>
+            <li><Link className={link} to="/politicas">{t('footer.guide')}</Link></li>
+            <li><Link className={link} to="/politicas#preventas">{t('footer.preorders')}</Link></li>
+            <li><Link className={link} to="/politicas#garantia">{t('footer.claims', { days: BRAND.claimDays })}</Link></li>
           </ul>
         </div>
 
@@ -45,11 +59,24 @@ export default function Footer() {
             <>
               <h2 className="mt-6 font-title text-lg font-bold">{t('footer.follow')}</h2>
               <ul className="mt-2 flex flex-wrap gap-2" aria-label={t('footer.social')}>
-                {linked.map((s) => (
-                  <li key={s.id}>
-                    <a className="vv-btn vv-btn-ghost" href={s.url} target="_blank" rel="noopener noreferrer">{s.label}</a>
-                  </li>
-                ))}
+                {linked.map((s) => {
+                  const Icon = SOCIAL_ICONS[s.id]
+                  return (
+                    <li key={s.id}>
+                      <a
+                        className="vv-social vv-press inline-flex h-11 w-11 items-center justify-center rounded-brand"
+                        href={s.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={s.label}
+                        title={s.label}
+                        data-testid={`social-${s.id}`}
+                      >
+                        {Icon ? <Icon width="22" height="22" /> : <span className="font-mono text-xs font-bold">{s.label.slice(0, 2)}</span>}
+                      </a>
+                    </li>
+                  )
+                })}
               </ul>
               <p className="mt-3 text-sm text-muted">{t('footer.ratings')}</p>
             </>
@@ -59,7 +86,7 @@ export default function Footer() {
           )}
         </div>
       </div>
-      <p className="mx-auto mt-8 max-w-6xl px-4 font-display text-xs text-muted">
+      <p className="mt-8 w-full px-4 font-display text-xs text-muted md:px-6 lg:px-8">
         © {new Date().getFullYear()} VITRINA VINTAGE · {t('footer.tagline')}
       </p>
     </footer>

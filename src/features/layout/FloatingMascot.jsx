@@ -1,17 +1,17 @@
-// Mascota de temporada (consola con gorro navideño).
-// · PC ancho (≥1440 px): acompaña al Hero desde el margen izquierdo, rozando el borde del contenido centrado.
-//   Flota en reposo, se desfasa con un resorte al hacer scroll y lleva un globito retro (hover, foco o un
-//   momento al cruzar los 300 px): arriba saluda y abre WhatsApp; abajo dice "¡Subir ↑!" y vuelve al inicio.
-//   La × (hover/foco) la oculta durante la sesión. Desde 1440 px: en laptops de 1280–1366 px taparía el Hero.
-// · Celular y pantallas menores: botón circular turquesa abajo a la derecha (tras bajar 280 px) con la
-//   mascota saliendo por arriba y una pastilla ↑; al tocarlo vuelve arriba.
+// Mascota flotante + WhatsApp, juntos abajo a la derecha (el header ya no tiene "Contactar").
+// · WhatsApp: botón circular siempre visible (celular y PC), en cian con el ícono.
+// · PC (≥1024 px): la mascota flota sobre el botón de WhatsApp. Se desfasa con un resorte al hacer scroll y lleva
+//   un globito retro (hover, foco o un momento al cruzar los 300 px): arriba saluda y abre WhatsApp; abajo dice
+//   "¡Subir ↑!" y vuelve al inicio. La × (hover/foco) la oculta durante la sesión.
+// · Celular: tras bajar 280 px aparece sobre WhatsApp un botón con la mascota y una pastilla ↑ que vuelve arriba.
+// La imagen sigue store_settings.mascot_variant (navideña o normal).
 import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { BRAND } from '../../shared/brand.js'
 import { generalMessage, waLink } from '../../shared/whatsapp.js'
 import { useLocale } from '../../lib/locale.jsx'
 import { useSettings } from '../../lib/storeSettings.js'
-import { IconClose } from './icons.jsx'
+import { IconClose, IconWhatsApp } from './icons.jsx'
 
 export const MASCOT_HIDDEN_KEY = 'vv:mascot:hidden'
 export const DESKTOP_SCROLL_THRESHOLD = 300
@@ -151,12 +151,10 @@ function DesktopMascot() {
   const actClass = 'vv-mascot-act flex w-full flex-col items-center'
 
   return (
-    // Anclada por su borde derecho al borde izquierdo del Hero (contenido max-w-6xl = 1152 px, px-4):
-    // el ~15 % transparente del .webp hace que el personaje apenas lo roce sin taparlo.
+    // Sobre el botón de WhatsApp, pegada al borde derecho (no tapa el contenido de ancho completo)
     <div
       data-testid="mascot-desktop"
-      className="vv-mascot fixed bottom-[16vh] z-20 hidden w-44 xl:w-48 2xl:w-52 min-[1440px]:flex"
-      style={{ left: 'calc(50% - 540px)', transform: 'translateX(-100%)' }}
+      className="vv-mascot fixed bottom-[84px] right-2 z-20 hidden w-32 lg:flex xl:w-36 2xl:w-40"
     >
       <div ref={springRef} className="relative w-full">
         {down ? (
@@ -190,7 +188,7 @@ function MiniMascot() {
   const shown = useScrolledPast(MINI_SCROLL_THRESHOLD)
   if (!shown) return null
   // En la ficha de producto el celular tiene la barra de compra fija abajo: el botón sube por encima.
-  const bottom = pathname.startsWith('/p/') ? 'bottom-[92px] lg:bottom-5' : 'bottom-5'
+  const bottom = pathname.startsWith('/p/') ? 'bottom-[164px]' : 'bottom-[88px]'
 
   return (
     <button
@@ -199,7 +197,7 @@ function MiniMascot() {
       onClick={scrollToTop}
       aria-label={t('mascot.backToTop')}
       title={t('mascot.backToTop')}
-      className={`vv-pop vv-fab fixed right-4 z-20 h-14 w-14 rounded-full min-[1440px]:hidden ${bottom}`}
+      className={`vv-pop vv-fab fixed right-4 z-20 h-14 w-14 rounded-full lg:hidden ${bottom}`}
     >
       {/* Más grande que el círculo y alineada abajo: el gorro y la carita sobresalen por arriba */}
       <img
@@ -221,11 +219,33 @@ function MiniMascot() {
   )
 }
 
+/** WhatsApp siempre a mano (CTA de contacto): abajo a la derecha, bajo la mascota. */
+function WhatsAppButton() {
+  const { t, lang } = useLocale()
+  const { pathname } = useLocation()
+  // En la ficha de producto el celular tiene la barra de compra fija abajo: el botón sube por encima.
+  const bottom = pathname.startsWith('/p/') ? 'bottom-[92px] lg:bottom-5' : 'bottom-5'
+  return (
+    <a
+      href={waLink(generalMessage(lang))}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={t('nav.contactAria')}
+      title={t('nav.contactAria')}
+      data-testid="whatsapp-fab"
+      className={`vv-fab vv-fab-wa fixed right-4 z-20 flex h-14 w-14 items-center justify-center rounded-full ${bottom}`}
+    >
+      <IconWhatsApp width="28" height="28" />
+    </a>
+  )
+}
+
 export default function FloatingMascot() {
   return (
     <>
       <DesktopMascot />
       <MiniMascot />
+      <WhatsAppButton />
     </>
   )
 }

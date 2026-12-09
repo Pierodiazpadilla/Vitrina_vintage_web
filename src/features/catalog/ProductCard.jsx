@@ -42,7 +42,8 @@ function PhotoControls({ count, index, onPick }) {
   )
 }
 
-export default function ProductCard({ product, priority = false }) {
+/** testIdPrefix: los estantes de la portada usan "shelf-card" para no duplicar los ids del catálogo. */
+export default function ProductCard({ product, priority = false, testIdPrefix = 'card' }) {
   const { t, text } = useLocale()
   const href = `/p/${product.code.toLowerCase()}`
   const stock = stockBadge(product)
@@ -74,7 +75,7 @@ export default function ProductCard({ product, priority = false }) {
     <article
       {...swipe}
       className={`vv-box vv-lift relative flex h-full flex-col overflow-hidden ${sold ? 'opacity-75' : ''}`}
-      data-testid={`card-${product.code}`}
+      data-testid={`${testIdPrefix}-${product.code}`}
     >
       {/* Mismo cuadro de foto en todas las tarjetas: los avisos van encima, sin empujarlo */}
       <div className="relative aspect-square w-full overflow-hidden bg-card" style={{ borderBottom: 'var(--border-hard)' }}>

@@ -34,6 +34,7 @@ describe('PUBLIC_COLUMNS', () => {
       'id', 'code', 'title', 'price', 'discount_percent', 'category', 'is_original', 'license_type', 'era', 'condition', 'tags',
       'editorial', 'year', 'extras', 'variants', 'stock', 'featured_rank', 'is_preorder', 'preorder_eta',
       'images', 'status', 'published_at', 'title_en', 'extras_en', 'condition_en', 'complementary_product_ids',
+      'product_type', 'is_most_requested', 'subcategory_id', 'filter_ids',
     ])
   })
   it('never exposes internal columns', () => {

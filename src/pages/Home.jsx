@@ -1,16 +1,27 @@
+// Portada (Fase 2), de arriba abajo:
+//  1. Header (Layout)  2. Banners de preventas/campañas a todo el ancho  3. Consola "Nuevos ingresos" en paralelo
+//  con "Explora tu vitrina"  4. Catálogo (16 por página, con filtros)  5. Los más solicitados  6. Álbumes
+//  7. Tazos  8. Cartas  9. Otros productos  10. Colecciones licenciadas. Los estantes vacíos no se muestran.
+// Todo a ancho completo con margen lateral chico (px-4 · md:px-6 · lg:px-8).
 import { useCallback, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useCatalog } from '../lib/catalogContext.jsx'
 import { useBannerList } from '../lib/banners.js'
 import { filterProducts, filtersFromParams, filtersToParams, sortProducts } from '../shared/search.js'
+import { homeShelves, paginate } from '../shared/homeSections.js'
 import { generalMessage, waLink } from '../shared/whatsapp.js'
 import { useLocale } from '../lib/locale.jsx'
 import Hero, { HeroSkeleton } from '../features/catalog/Hero.jsx'
+import BannerCarousel from '../features/catalog/BannerCarousel.jsx'
 import CategoryTiles from '../features/catalog/CategoryTiles.jsx'
 import ProductGrid from '../features/catalog/ProductGrid.jsx'
-import TrustSection from '../features/catalog/TrustSection.jsx'
+import ProductShelf from '../features/catalog/ProductShelf.jsx'
+import Pagination from '../features/catalog/Pagination.jsx'
 import LoadingFace from '../features/catalog/LoadingFace.jsx'
 import { FilterFields, FilterSheet, FilterToolbar } from '../features/catalog/Filters.jsx'
+
+/** Margen lateral de todas las secciones de ancho completo. */
+export const PAGE_X = 'w-full px-4 md:px-6 lg:px-8'
 
 /** Con búsqueda y sin orden elegido se respeta la relevancia (código exacto primero). */
 export function visibleProducts(products, filters) {
@@ -46,25 +57,52 @@ export default function Home() {
   const [sheetOpen, setSheetOpen] = useState(false)
   const filters = useMemo(() => filtersFromParams(params), [params])
   const results = useMemo(() => visibleProducts(products, filters), [products, filters])
+  const { page, pages, items } = paginate(results, params.get('page'))
+  const shelves = useMemo(() => homeShelves(products), [products])
 
+  // Cambiar filtros vuelve a la página 1 (filtersToParams no lleva "page")
   const onChange = useCallback(
     (next) => setParams(filtersToParams(next), { replace: true, preventScrollReset: true }),
     [setParams],
   )
+  const onPage = useCallback((n) => {
+    const next = filtersToParams(filters)
+    if (n > 1) next.set('page', String(n))
+    setParams(next, { preventScrollReset: true })
+    document.getElementById('catalogo')?.scrollIntoView?.({ block: 'start' })
+  }, [filters, setParams])
   const closeSheet = useCallback(() => setSheetOpen(false), [])
+  const loadingFirst = loading && !products.length
 
   return (
     <>
-      {loading && !products.length ? <HeroSkeleton /> : <Hero products={products} banners={banners} />}
-      <CategoryTiles products={products} />
+      <h1 className="sr-only">{t('home.h1')}</h1>
 
-      <section id="catalogo" aria-labelledby="catalogo-title" className="mx-auto max-w-6xl scroll-mt-36 px-4 py-8">
+      {/* 2. Banners de preventas y campañas (desde /admin/banners), a todo el ancho */}
+      {banners.length > 0 && (
+        <div className={`${PAGE_X} pt-4 lg:pt-5`} data-testid="home-banners">
+          <BannerCarousel banners={banners} wide />
+        </div>
+      )}
+
+      {/* 3. Consola "Nuevos ingresos" + "Explora tu vitrina" (en paralelo en PC, apiladas en celular) */}
+      <div className={`${PAGE_X} grid grid-cols-1 items-start gap-6 py-6 lg:grid-cols-12 lg:gap-8`} data-testid="home-intro">
+        {loadingFirst ? (
+          <HeroSkeleton className="lg:col-span-4 xl:col-span-3" />
+        ) : (
+          <Hero products={products} className="lg:col-span-4 xl:col-span-3" />
+        )}
+        <CategoryTiles products={products} className="lg:col-span-8 xl:col-span-9" />
+      </div>
+
+      {/* 4. Catálogo general */}
+      <section id="catalogo" aria-labelledby="catalogo-title" className={`${PAGE_X} scroll-mt-36 py-8`}>
         <h2 id="catalogo-title" className="vv-section-title">{t('home.catalog')}</h2>
         <hr className="vv-divider mb-5 mt-3" />
 
         <div className="lg:grid lg:grid-cols-[240px_1fr] lg:gap-8">
           <aside className="hidden lg:block" aria-label={t('home.filters')}>
-            <div className="sticky top-40">
+            <div className="sticky top-28">
               <FilterFields filters={filters} onChange={onChange} products={products} />
             </div>
           </aside>
@@ -76,8 +114,8 @@ export default function Home() {
               resultCount={results.length}
               onOpenSheet={() => setSheetOpen(true)}
             />
-            <div className="min-h-screen" data-testid="catalog-results">
-            {loading && !products.length ? (
+            <div className="min-h-[60vh] space-y-6" data-testid="catalog-results">
+            {loadingFirst ? (
               <LoadingFace label={t('home.loadingCatalog')} />
             ) : error && !products.length ? (
               <div className="vv-box p-6 text-center" role="alert">
@@ -88,7 +126,10 @@ export default function Home() {
                 </button>
               </div>
             ) : results.length ? (
-              <ProductGrid products={results} />
+              <>
+                <ProductGrid products={items} />
+                <Pagination page={page} pages={pages} onPage={onPage} />
+              </>
             ) : (
               <EmptyState onClear={() => onChange({})} />
             )}
@@ -97,7 +138,8 @@ export default function Home() {
         </div>
       </section>
 
-      <TrustSection />
+      {/* 5–10. Estantes: más solicitados, álbumes, tazos, cartas, otros y colecciones licenciadas */}
+      {shelves.map((shelf) => <ProductShelf key={shelf.id} shelf={shelf} />)}
 
       <FilterSheet
         open={sheetOpen}
