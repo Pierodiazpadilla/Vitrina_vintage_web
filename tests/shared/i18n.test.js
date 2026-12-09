@@ -15,8 +15,8 @@ const byCode = (code) => PRODUCTS.find((p) => p.code === code)
 
 describe('translate / translator', () => {
   it('traduce, interpola y cae al español y luego al texto de los datos', () => {
-    expect(translate('en', 'cart.title')).toBe('MY LIST')
-    expect(translate('es', 'cart.title')).toBe('MI LISTA')
+    expect(translate('en', 'cart.title')).toBe('MY COLLECTIONS')
+    expect(translate('es', 'cart.title')).toBe('MIS COLECCIONES')
     expect(translate('en', 'count.products', { n: 1 })).toBe('1 product')
     expect(translate('es', 'count.products', { n: 3 })).toBe('3 productos')
     expect(translate('en', 'category.futbol', null, 'Fútbol')).toBe('Football')
@@ -45,8 +45,8 @@ describe('translate / translator', () => {
   })
 
   it('un idioma desconocido usa español', () => {
-    expect(translator('fr')('cart.title')).toBe('MI LISTA')
-    expect(translator()('cart.title')).toBe('MI LISTA')
+    expect(translator('fr')('cart.title')).toBe('MIS COLECCIONES')
+    expect(translator()('cart.title')).toBe('MIS COLECCIONES')
   })
 
   it('toda la interfaz en español tiene su versión en inglés', () => {

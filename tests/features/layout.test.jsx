@@ -19,6 +19,20 @@ describe('Layout y navbar', () => {
     expect(footer.getByTestId('footer-mascot').getAttribute('src')).toMatch(/MASCOTA%20navidad/)
   })
 
+  it('header: aviso de envíos con globo terráqueo; footer: mascota grande con el texto al costado', () => {
+    renderApp('/')
+    const notes = within(screen.getByRole('banner')).getAllByTestId('shipping-note')
+    expect(notes.length).toBeGreaterThan(0)
+    for (const note of notes) {
+      expect(note).toHaveTextContent('Envíos nacionales e internacionales')
+      expect(note.querySelector('svg')).not.toBeNull()
+    }
+    const about = screen.getByTestId('footer-about')
+    expect(about).toHaveClass('flex', 'items-center')
+    expect(about.firstElementChild).toBe(screen.getByTestId('footer-mascot'))
+    expect(about.querySelector('p')).not.toBeNull()
+  })
+
   it('la mascota del footer sigue la versión elegida en /admin', () => {
     renderApp('/', { settings: { usd_exchange_rate: 3.75, mascot_variant: 'normal' } })
     expect(screen.getByTestId('footer-mascot').getAttribute('src')).toMatch(/MASCOTA%20normal/)
@@ -75,7 +89,7 @@ describe('Layout y navbar', () => {
 
   it('el carrito del header es solo el ícono con el contador (sin "Mi lista")', () => {
     renderApp('/')
-    const cart = within(screen.getByRole('banner')).getByRole('button', { name: /Mi lista de pedido/ })
+    const cart = within(screen.getByRole('banner')).getByRole('button', { name: /Mis colecciones,/ })
     expect(cart).toHaveTextContent(/^0$/)
     expect(cart.querySelector('svg')).not.toBeNull()
   })
@@ -85,6 +99,8 @@ describe('Layout y navbar', () => {
     const nav = screen.getByRole('navigation', { name: 'Menú principal' })
     const top = [...nav.querySelector('ul').children].map((li) => li.firstElementChild.textContent)
     expect(top).toEqual(['Preventas', 'Colecciones', 'Ofertas'])
+    // se ven en MAYÚSCULAS (PREVENTAS · COLECCIONES ▾ · OFERTAS) sin cambiar el nombre accesible
+    for (const li of nav.querySelector('ul').children) expect(li.firstElementChild).toHaveClass('uppercase')
     await userEvent.click(within(nav).getByRole('link', { name: 'Preventas' }))
     expect(screen.getByTestId('location').textContent).toMatch(/preorder=1/)
   })

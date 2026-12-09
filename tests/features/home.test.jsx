@@ -89,7 +89,18 @@ describe('Consola "Nuevos ingresos"', () => {
     await userEvent.click(within(hero).getByRole('button', { name: 'Producto siguiente' }))
     expect(within(hero).getByText('02/08')).toBeInTheDocument()
     expect(hero.querySelector('a[href*="wa.me"]')).toBeNull()
-    expect(within(hero).getByRole('link', { name: 'Ver detalles' })).toBeInTheDocument()
+    // sin el botón de texto "Ver detalles": lupa y 3 rayitas sobre la pantalla
+    expect(within(hero).queryByRole('link', { name: 'Ver detalles' })).toBeNull()
+    const actions = within(hero).getByTestId('hero-photo-actions')
+    expect(within(actions).getByRole('button', { name: /^Ampliar imagen de / })).toBeInTheDocument()
+    expect(within(actions).getByRole('link', { name: /^Ver detalles de / })).toBeInTheDocument()
+  })
+
+  it('consola: la lupa abre el visor ampliado', async () => {
+    renderApp('/')
+    const hero = screen.getByTestId('hero')
+    await userEvent.click(within(hero).getByRole('button', { name: /^Ampliar imagen de / }))
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
   })
 
   it('consola: pantalla cuadrada y COLECCIONAR con contador', async () => {
@@ -97,7 +108,7 @@ describe('Consola "Nuevos ingresos"', () => {
     const hero = screen.getByTestId('hero')
     expect(hero.querySelector('.aspect-square img')).toHaveClass('h-full', 'w-full', 'object-contain')
     await userEvent.click(within(hero).getByRole('button', { name: 'COLECCIONAR' }))
-    expect(within(hero).getByRole('group', { name: /en tu lista/ })).toHaveTextContent('1')
+    expect(within(hero).getByRole('group', { name: /en tus colecciones/ })).toHaveTextContent('1')
     expect(screen.getByTestId('cart-count')).toHaveTextContent('1')
   })
 })
@@ -172,6 +183,15 @@ describe('Explora la vitrina', () => {
     expect(assignCovers([[a], [a]]).map((x) => x?.full ?? null)).toEqual(['a', null])
   })
 
+  it('nombres largos usan un rótulo corto en la tarjeta sin cambiar el filtro', () => {
+    renderApp('/', {
+      categories: [{ id: 'c1', slug: 'caballeros-del-zodiaco', name_es: 'Caballeros del Zodiaco', sort_order: 1 }],
+    })
+    const tile = screen.getByTestId('tile-caballeros-del-zodiaco')
+    expect(within(tile).getByText('CABALL. DEL ZOD.')).toBeInTheDocument()
+    expect(within(tile).getByRole('link').getAttribute('href')).toContain('caballeros-del-zodiaco')
+  })
+
   it('las imágenes renderizadas no se repiten', () => {
     renderApp('/')
     const region = screen.getByRole('region', { name: 'EXPLORA TU VITRINA' })
@@ -187,8 +207,9 @@ describe('Explora la vitrina', () => {
       ],
     })
     const region = screen.getByRole('region', { name: 'EXPLORA TU VITRINA' })
+    // nombre visible en MAYÚSCULAS; el nombre real queda para lectores de pantalla
     expect(within(region).getAllByRole('link').map((a) => a.textContent)).toEqual([
-      expect.stringMatching(/^Fútbol/), expect.stringMatching(/^Tazos/),
+      expect.stringMatching(/^FÚTBOLFútbol/), expect.stringMatching(/^TAZOSTazos/),
     ])
     expect(within(screen.getByTestId('tile-tazos')).getByText('0 productos')).toBeInTheDocument()
     expect(screen.getByTestId('tile-tazos').querySelector('img').getAttribute('src')).toBe('https://x.test/tazos.webp')

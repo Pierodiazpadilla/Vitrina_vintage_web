@@ -14,7 +14,7 @@ const RATES = [
 
 beforeEach(() => localStorage.clear())
 
-async function cart(cartName = /Mi lista de pedido/, abroad = 'Extranjero', rates = RATES) {
+async function cart(cartName = /Mis colecciones,/, abroad = 'Extranjero', rates = RATES) {
   localStorage.setItem(CART_KEY, JSON.stringify([{ code: 'VR1111', variant: null, qty: 2 }]))
   render(
     <MemoryRouter>
@@ -22,7 +22,7 @@ async function cart(cartName = /Mi lista de pedido/, abroad = 'Extranjero', rate
     </MemoryRouter>,
   )
   await userEvent.click(screen.getByRole('button', { name: cartName }))
-  const d = await screen.findByRole('dialog', { name: /LIST/ }, { timeout: 5000 })
+  const d = await screen.findByRole('dialog', { name: /COLECCIONES|COLLECTIONS/ }, { timeout: 5000 })
   await userEvent.click(within(d).getByRole('radio', { name: abroad }))
   return d
 }
@@ -47,7 +47,7 @@ describe('DHL en Mi lista', () => {
   it('en inglés y dólares convierte el envío', async () => {
     localStorage.setItem(LANG_KEY, JSON.stringify('en'))
     localStorage.setItem(CURRENCY_KEY, JSON.stringify('USD'))
-    const d = await cart(/My order list/, 'Abroad')
+    const d = await cart(/My collections/, 'Abroad')
     await userEvent.selectOptions(within(d).getByRole('combobox', { name: 'Country' }), 'MX')
     expect(within(d).getByTestId('summary-dhl')).toHaveTextContent('$ 60.00 USD')
     expect(within(d).getByTestId('order-total')).toHaveTextContent('$ 85.00 USD')

@@ -33,6 +33,13 @@ describe('ProductCard', () => {
     expect(within(card).getByText('-35%')).toBeInTheDocument()
   })
 
+  it('preventa: "LLEGA: …" en MAYÚSCULAS, en una insignia de una sola línea', () => {
+    const card = renderCard({ ...byCode('PV0002'), preorder_eta: '12 de diciembre' })
+    const eta = within(card).getByTestId('eta-badge')
+    expect(eta).toHaveTextContent('LLEGA: 12 DE DICIEMBRE')
+    expect(eta).toHaveClass('vv-eta')
+  })
+
   it('stock 5 → "Quedan 5"', () => {
     expect(within(renderCard(byCode('VR1111'))).getByText('Quedan 5')).toBeInTheDocument()
   })
@@ -114,7 +121,7 @@ describe('ProductCard', () => {
 })
 
 describe('COLECCIONAR con contador inline', () => {
-  const qty = (card) => within(card).getByRole('group', { name: /en tu lista/ })
+  const qty = (card) => within(card).getByRole('group', { name: /en tus colecciones/ })
 
   it('al coleccionar aparece − 1 +; suma hasta el stock y al bajar a 0 vuelve COLECCIONAR', async () => {
     const card = renderCard({ ...byCode('VR1111'), stock: 3 })
@@ -129,7 +136,7 @@ describe('COLECCIONAR con contador inline', () => {
     expect(JSON.parse(localStorage.getItem(CART_KEY))).toEqual([{ code: 'VR1111', variant: null, qty: 3 }])
     for (let i = 0; i < 3; i++) await userEvent.click(within(card).getByRole('button', { name: 'Quitar uno' }))
     expect(within(card).getByRole('button', { name: 'COLECCIONAR' })).toBeInTheDocument()
-    expect(within(card).queryByRole('group', { name: /en tu lista/ })).toBeNull()
+    expect(within(card).queryByRole('group', { name: /en tus colecciones/ })).toBeNull()
     expect(JSON.parse(localStorage.getItem(CART_KEY))).toEqual([])
   })
 

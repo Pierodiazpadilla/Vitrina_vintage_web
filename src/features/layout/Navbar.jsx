@@ -15,7 +15,7 @@ import { useCustomer } from '../../lib/customer.jsx'
 import { useCategoryList } from '../../lib/categories.js'
 import { taxonName } from '../../shared/taxonomy.js'
 import SearchBox from '../catalog/SearchBox.jsx'
-import { IconBag, IconChevron, IconClose, IconMenu, IconUser } from './icons.jsx'
+import { IconBag, IconChevron, IconClose, IconGlobe, IconMenu, IconUser } from './icons.jsx'
 import PrefsSwitch from './PrefsSwitch.jsx'
 
 export const navHref = (item) => `/?${filtersToParams(item.filters).toString()}#catalogo`
@@ -59,9 +59,24 @@ function AccountLink({ testId, compact = false, className = '' }) {
   )
 }
 
+/** Aviso de envíos (texto blanco sobre el turquesa). En PC va entre el buscador y el menú, en dos líneas
+ *  cortas hasta que hay ancho para una; en pantallas menores, en una línea propia bajo la barra. */
+function ShippingNote({ className = '' }) {
+  const { t } = useLocale()
+  return (
+    <p data-testid="shipping-note" className={`items-center ${className}`}>
+      {/* Pastilla azul marino translúcida: el blanco pasa de ~3:1 a ~4.9:1 sobre el turquesa (AA) */}
+      <span className="vv-ship-pill inline-flex items-center gap-1.5 rounded-brand px-2 py-1 font-bold">
+        <IconGlobe width={18} height={18} className="shrink-0" />
+        <span>{t('nav.shipping')}</span>
+      </span>
+    </p>
+  )
+}
+
 /** Ítems de la navegación: bloques azul marino sobre el turquesa; el activo se invierte a blanco (ver .vv-navlink). */
 const NAV_LINK =
-  'vv-press vv-navlink inline-flex min-h-[44px] items-center gap-1 whitespace-nowrap rounded-brand border-2 border-navy px-3 text-sm font-bold'
+  'vv-press vv-navlink inline-flex min-h-[44px] items-center gap-1 whitespace-nowrap rounded-brand border-2 border-navy px-3 text-sm font-bold uppercase'
 
 /** "Colecciones ▾": se abre con clic/toque; se cierra al elegir, al tocar fuera o con Escape. */
 function CollectionsMenu() {
@@ -115,7 +130,7 @@ function MobileMenu({ onClose }) {
   const { t } = useLocale()
   const location = useLocation()
   const collections = useCollections()
-  const row = 'flex min-h-[48px] items-center rounded-[3px] px-3 text-base font-bold text-navy hover:bg-[var(--color-primary-tint)] aria-[current=page]:bg-navy aria-[current=page]:text-card'
+  const row = 'flex min-h-[48px] items-center rounded-[3px] px-3 text-base font-bold uppercase text-navy hover:bg-[var(--color-primary-tint)] aria-[current=page]:bg-navy aria-[current=page]:text-card'
   const item = (to, label, active) => (
     <li key={to}><Link to={to} onClick={onClose} aria-current={active ? 'page' : undefined} className={row}>{label}</Link></li>
   )
@@ -176,6 +191,8 @@ export default function Navbar() {
 
           <SearchBox className="hidden min-w-[120px] flex-1 lg:block" />
 
+          <ShippingNote className="hidden max-w-[10.5rem] shrink-0 text-[13px] leading-tight xl:flex 2xl:max-w-none 2xl:whitespace-nowrap" />
+
           <nav aria-label={t('nav.main')} className="hidden lg:block">
             <ul className="flex items-center gap-2 xl:gap-3">
               <li><Link to={navHref(PREORDERS_ITEM)} aria-current={isActive(PREORDERS_ITEM, location) ? 'page' : undefined} className={NAV_LINK}>{navLabel(t, PREORDERS_ITEM)}</Link></li>
@@ -206,6 +223,7 @@ export default function Navbar() {
           <SearchBox className="min-w-0 flex-1" />
           <AccountLink testId="account-link-mobile" compact />
         </div>
+        <ShippingNote className="flex justify-center px-4 pb-1.5 text-[12px] leading-none xl:hidden" />
       </div>
 
       {menuOpen && <MobileMenu onClose={closeMenu} />}

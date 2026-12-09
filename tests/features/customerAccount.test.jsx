@@ -54,8 +54,8 @@ function renderStore(path, customer) {
 }
 
 async function openPanel() {
-  await userEvent.click(screen.getByRole('button', { name: /Mi lista de pedido|My order list/ }))
-  return screen.findByRole('dialog', { name: /MI LISTA|MY LIST/ }, { timeout: 5000 })
+  await userEvent.click(screen.getByRole('button', { name: /Mis colecciones,|My collections/ }))
+  return screen.findByRole('dialog', { name: /MIS COLECCIONES|MY COLLECTIONS/ }, { timeout: 5000 })
 }
 
 beforeEach(() => localStorage.clear())

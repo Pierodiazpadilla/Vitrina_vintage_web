@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { stockBadge } from '../../shared/pricing.js'
-import { OverlayBadges, Sticker } from './Badges.jsx'
+import { EtaBadge, OverlayBadges, Sticker } from './Badges.jsx'
 import Price from './Price.jsx'
 import ProductImage, { ProtectLayer } from './ProductImage.jsx'
 import CartButton from './CartButton.jsx'
@@ -153,9 +153,7 @@ export default function ProductCard({ product, priority = false, testIdPrefix = 
 
         <div className="mt-auto space-y-1 pt-1">
           <Price product={product} />
-          {product.is_preorder && product.preorder_eta && (
-            <p className="font-mono text-xs text-muted">{t('product.eta', { eta: product.preorder_eta })}</p>
-          )}
+          <EtaBadge product={product} />
           {stock && !sold && (
             <Sticker tone={stock.tone === 'warm' ? 'warm' : 'plain'} mono>{stockText(t, stock, product)}</Sticker>
           )}

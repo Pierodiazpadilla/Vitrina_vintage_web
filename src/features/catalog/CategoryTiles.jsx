@@ -11,6 +11,16 @@ import { useLocale } from '../../lib/locale.jsx'
 import { useCategoryList } from '../../lib/categories.js'
 const imageKey = (img) => img.full || img.thumb || img.path
 
+/** Rótulos cortos solo para la tarjeta (el filtro y el nombre accesible usan el nombre real). */
+const SHORT_TILE_NAMES = {
+  'caballeros-del-zodiaco': 'CABALL. DEL ZOD.',
+}
+
+/** Nombre visible del cartucho, en MAYÚSCULAS; abreviado si la categoría tiene rótulo corto. */
+export function tileLabel(category, name) {
+  return SHORT_TILE_NAMES[category.slug] ?? name.toLocaleUpperCase('es')
+}
+
 /**
  * Asigna a cada tarjeta una foto que ninguna otra use. candidates: fotos en orden de preferencia.
  * Emparejamiento bipartito (Kuhn): si una categoría solo tiene una foto posible, se le reserva
@@ -59,9 +69,9 @@ export default function CategoryTiles({ products, className = '' }) {
     <section aria-labelledby="explora" className={`min-w-0 ${className}`}>
       <h2 id="explora" className="vv-section-title">{t('tiles.title')}</h2>
       <hr className="vv-divider mb-4 mt-3" />
-      <ul className="vv-scroll-x -mx-4 flex gap-3 overflow-x-auto px-4 pb-3 sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0 xl:grid-cols-4 2xl:grid-cols-6">
+      <ul className="grid grid-cols-2 gap-4 pb-1 sm:grid-cols-3">
         {tiles.map(({ category, count, cover }) => (
-          <li key={category.slug} className="w-[136px] shrink-0 sm:w-auto" data-testid={`tile-${category.slug}`}>
+          <li key={category.slug} className="min-w-0" data-testid={`tile-${category.slug}`}>
             <Link to={navHref(categoryNavItem(category.slug))} className="vv-box vv-press block overflow-hidden">
               {/* ranura del cartucho */}
               <div className="bg-navy px-2 pb-2 pt-1.5">
@@ -75,7 +85,10 @@ export default function CategoryTiles({ products, className = '' }) {
                 )}
               </div>
               <div className="px-2 py-2">
-                <p className="font-title text-[15px] font-bold leading-tight">{taxonName(category, lang)}</p>
+                <p className="truncate font-title text-[15px] font-bold leading-tight" title={taxonName(category, lang)}>
+                  <span aria-hidden="true">{tileLabel(category, taxonName(category, lang))}</span>
+                  <span className="sr-only">{taxonName(category, lang)}</span>
+                </p>
                 <p className="font-mono text-xs text-muted">{t('count.products', { n: count })}</p>
               </div>
             </Link>

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { stockBadge } from '../../shared/pricing.js'
 import { BRAND } from '../../shared/brand.js'
 import { useCart } from '../cart/cartStore.js'
-import Badges, { OverlayBadges, Sticker } from '../catalog/Badges.jsx'
+import Badges, { EtaBadge, OverlayBadges, Sticker } from '../catalog/Badges.jsx'
 import Price from '../catalog/Price.jsx'
 import { buyState, hasVariants } from '../catalog/productActions.js'
 import { QtyStepper, useLineQty } from '../catalog/CartButton.jsx'
@@ -146,9 +146,7 @@ export default function ProductDetail({ product, modal = false, titleId, onLeave
 
           <div className="space-y-2">
             <Price product={product} variant={variant} size="lg" />
-            {product.is_preorder && product.preorder_eta && (
-              <p className="font-mono text-sm">{t('product.eta', { eta: product.preorder_eta })}</p>
-            )}
+            <EtaBadge product={product} large />
             {stock && !sold && <Sticker tone={stock.tone === 'warm' ? 'warm' : 'plain'} mono>{stockText(t, stock, product)}</Sticker>}
             {sold && <p className="font-bold">{t('detail.soldNote')}</p>}
           </div>

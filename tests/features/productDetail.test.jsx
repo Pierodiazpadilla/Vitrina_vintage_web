@@ -29,8 +29,8 @@ describe('Detalle de producto', () => {
     expect(within(screen.getByRole('article')).getByText('S/ 90.00', { selector: 'span.text-3xl' })).toBeInTheDocument()
     await userEvent.click(within(bar).getByRole('button', { name: 'COLECCIONAR' }))
     expect(JSON.parse(localStorage.getItem(CART_KEY))).toEqual([{ code: 'TMP-3f9a1c2b', variant: 'Tapa dura', qty: 1 }])
-    expect(within(bar).getByRole('button', { name: '✓ Ver mi lista' })).toBeInTheDocument()
-    expect(within(bar).getByRole('group', { name: /en tu lista/ })).toHaveTextContent('1')
+    expect(within(bar).getByRole('button', { name: '✓ Ver mis colecciones' })).toBeInTheDocument()
+    expect(within(bar).getByRole('group', { name: /en tus colecciones/ })).toHaveTextContent('1')
   })
 
   it('"COLECCIONAR" agrega {code, variant: null}, se vuelve contador y no hay WhatsApp en la ficha', async () => {

@@ -116,22 +116,24 @@ function DesktopMascot() {
   }
 
   return (
-    // Sobre el botón de WhatsApp, pegada al borde derecho. El envoltorio deja pasar los clics.
+    // Sobre el botón de WhatsApp, con margen al borde derecho para que el globito no se corte. El envoltorio deja pasar los clics.
     <div
       data-testid="mascot-desktop"
-      className="vv-mascot pointer-events-none fixed bottom-[84px] right-1 z-20 hidden w-28 lg:flex xl:w-32 2xl:w-36"
+      className="vv-mascot pointer-events-none fixed bottom-[88px] right-6 z-20 hidden w-28 lg:flex xl:w-32 2xl:w-36"
     >
       <div ref={springRef} className="vv-mascot-body relative w-full">
         {/* Globito: decorativo y sin clics (el nombre accesible está en el enlace) */}
         <span className="pointer-events-none absolute inset-x-0 bottom-full mb-3 flex justify-center" aria-hidden="true">
           <span
-            className="vv-bubble flex flex-col items-center gap-1 whitespace-nowrap px-2.5 py-1.5 font-display text-[11px] uppercase leading-none"
+            className="vv-bubble flex flex-col items-center gap-1.5 whitespace-nowrap px-3 py-2 font-display text-[12px] uppercase leading-none tracking-wide"
             data-show={flash}
             data-testid="mascot-bubble"
           >
             <span>{t('mascot.hello')}</span>
-            <span className="flex items-center gap-1 font-body text-[12px] font-bold normal-case">
-              {t('mascot.write')} <IconWhatsApp width="14" height="14" />
+            {/* "¡Escríbenos!" y el ícono de WhatsApp en la misma línea */}
+            <span className="inline-flex flex-nowrap items-center gap-1.5 whitespace-nowrap font-body text-[12px] font-bold normal-case" data-testid="mascot-write">
+              <span>{t('mascot.write')}</span>
+              <IconWhatsApp width="15" height="15" className="shrink-0" />
             </span>
           </span>
         </span>

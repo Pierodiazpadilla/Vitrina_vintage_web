@@ -48,6 +48,12 @@ describe('Mascota flotante', () => {
     expect(bubble).toHaveTextContent('¡Hola coleccionista!')
     expect(bubble).toHaveTextContent('¡Escríbenos!')
     expect(bubble.querySelector('svg')).not.toBeNull()
+    // el ícono de WhatsApp va al costado de "¡Escríbenos!", en la misma línea
+    const write = screen.getByTestId('mascot-write')
+    expect(write).toHaveClass('whitespace-nowrap', 'flex-nowrap')
+    expect(write.querySelector('svg')).not.toBeNull()
+    // separada del borde para que el globito no se corte
+    expect(screen.getByTestId('mascot-desktop')).toHaveClass('right-6')
   })
 
   it('al bajar 300 px aparece "↑ Subir": sube sin abrir WhatsApp; la × tampoco abre WhatsApp', async () => {
