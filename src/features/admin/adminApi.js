@@ -3,15 +3,18 @@ import { createContext, useContext } from 'react'
 import { supabase } from '../../lib/supabase.js'
 import { validateForPublish } from '../../shared/validation.js'
 import { removedImages, storagePathsOf } from '../../shared/imageList.js'
-import { normalizeLink, storagePathFromUrl } from '../../shared/banners.js'
+import { BANNER_EDGE_STYLES, DEFAULT_EDGE_STYLE, normalizeLink, storagePathFromUrl } from '../../shared/banners.js'
 import { parseRate } from '../../shared/currency.js'
 import { parseDhlForm, parsePrice } from '../../shared/dhl.js'
 import { parseCouponForm } from '../../shared/coupons.js'
 import { licenseFromBool } from '../../shared/license.js'
+import { DEFAULT_PRODUCT_TYPE, MASCOT_VARIANTS, PRODUCT_TYPES, TAXON_TABLES, parseTaxonForm } from '../../shared/taxonomy.js'
 
 export const BUCKET = 'catalog'
-/** Lado mayor de la imagen de banner (recomendado 1280×720, 16:9; se acepta hasta 1600 de ancho). */
-export const BANNER_MAX = 1600
+/** Lado mayor de la imagen de banner: cualquier proporción se muestra entera; 1920×720 llena el ancho sin bordes. */
+export const BANNER_MAX = 1920
+/** Lado mayor de la imagen de fondo global (se muestra con background-size: cover). */
+export const BACKGROUND_MAX = 1920
 
 /** Estados válidos (mismo check que supabase/schema.sql). */
 export const STATUSES = ['published', 'draft', 'sold', 'hidden']
@@ -38,10 +41,11 @@ export const EDITABLE = [
   'code', 'code_is_temp', 'title', 'price', 'discount_percent', 'category', 'is_original', 'license_type', 'era', 'condition',
   'tags', 'variants', 'editorial', 'year', 'extras', 'stock', 'is_preorder', 'preorder_eta', 'images', 'image_url',
   'featured_rank', 'file_hashes', 'title_en', 'extras_en', 'condition_en', 'complementary_product_ids',
+  'subcategory_id', 'filter_ids', 'product_type', 'is_most_requested',
 ]
 
 /** Columnas editables de un banner. */
-export const BANNER_EDITABLE = ['title', 'subtitle', 'link_url', 'is_active', 'sort_order']
+export const BANNER_EDITABLE = ['title', 'subtitle', 'link_url', 'is_active', 'sort_order', 'edge_style']
 
 /** Limpia y valida lo que viene del formulario de banners (lanza Error si el enlace no es válido). */
 export function toBannerPatch(form) {
@@ -53,6 +57,7 @@ export function toBannerPatch(form) {
   if ('link_url' in patch) patch.link_url = normalizeLink(patch.link_url)
   if ('is_active' in patch) patch.is_active = !!patch.is_active
   if ('sort_order' in patch) patch.sort_order = Math.max(0, Math.floor(Number(patch.sort_order) || 0))
+  if ('edge_style' in patch && !BANNER_EDGE_STYLES.includes(patch.edge_style)) patch.edge_style = DEFAULT_EDGE_STYLE
   return patch
 }
 
@@ -81,6 +86,10 @@ export function toPatch(form) {
   if ('complementary_product_ids' in patch) {
     patch.complementary_product_ids = [...new Set((patch.complementary_product_ids ?? []).filter(Boolean))]
   }
+  if ('subcategory_id' in patch) patch.subcategory_id = patch.subcategory_id || null
+  if ('filter_ids' in patch) patch.filter_ids = [...new Set((patch.filter_ids ?? []).filter(Boolean))]
+  if ('product_type' in patch) patch.product_type = PRODUCT_TYPES.includes(patch.product_type) ? patch.product_type : DEFAULT_PRODUCT_TYPE
+  if ('is_most_requested' in patch) patch.is_most_requested = !!patch.is_most_requested
   return patch
 }
 
@@ -92,12 +101,33 @@ function must({ data, error }) {
   return data
 }
 
+/** Errores de la taxonomía en palabras del panel. */
+function mustTaxon({ data, error }, kind) {
+  if (error) {
+    if (error.code === '23505') throw new Error('Ya existe otro registro con ese slug.')
+    if (error.code === '23503') {
+      throw new Error(kind === 'category'
+        ? 'Esta categoría tiene productos: muévelos a otra categoría (o desactívala) antes de borrarla.'
+        : 'Este registro está en uso y no se puede borrar.')
+    }
+    throw new Error(error.message)
+  }
+  return data
+}
+
 /**
  * @param {object} client  cliente de Supabase (sesión del admin)
  * @param {{ toWebpVariants?: Function }} deps  conversión a webp (inyectable en pruebas)
  */
 export function createAdminApi(client = supabase, deps = {}) {
   const table = () => client.from('products')
+
+  async function removeBackgroundFile(url) {
+    const path = storagePathFromUrl(url, BUCKET)
+    if (!path?.startsWith('backgrounds/')) return
+    const { error } = await client.storage.from(BUCKET).remove([path])
+    if (error) console.warn('No se pudo borrar la imagen de fondo anterior:', error.message)
+  }
 
   async function listRows(build) {
     const rows = []
@@ -388,6 +418,79 @@ export function createAdminApi(client = supabase, deps = {}) {
       const parsed = parseRate(input)
       if (!parsed.ok) throw new Error(parsed.error)
       return must(await client.from('store_settings').update({ usd_exchange_rate: parsed.value }).eq('id', 1).select('*').single())
+    },
+
+    /** Mascota de la tienda: 'christmas' | 'normal'. */
+    async updateMascotVariant(variant) {
+      if (!MASCOT_VARIANTS.includes(variant)) throw new Error('Versión de mascota no válida.')
+      return must(await client.from('store_settings').update({ mascot_variant: variant }).eq('id', 1).select('*').single())
+    },
+
+    /** Sube la imagen de fondo global a catalog/backgrounds/ (webp) y borra la anterior si vivía ahí. */
+    async uploadBackground(file, current) {
+      if (!file) throw new Error('Elige una imagen de fondo.')
+      const convert = deps.toWebpVariants ?? (await import('./browserImages.js')).toWebpVariants
+      const { full } = await convert(file, {}, { fullMax: BACKGROUND_MAX })
+      const id = deps.randomId?.() ?? globalThis.crypto.randomUUID()
+      const path = `backgrounds/${id}.webp`
+      const up = await client.storage.from(BUCKET).upload(path, full, { contentType: 'image/webp', upsert: false })
+      if (up.error) throw new Error(`No se pudo subir la imagen: ${up.error.message}`)
+      const url = client.storage.from(BUCKET).getPublicUrl(path).data.publicUrl
+      let saved
+      try {
+        saved = must(await client.from('store_settings').update({ background_image_url: url }).eq('id', 1).select('*').single())
+      } catch (e) {
+        await client.storage.from(BUCKET).remove([path])
+        throw e
+      }
+      await removeBackgroundFile(current)
+      return saved
+    },
+
+    /** Vuelve al fondo por defecto y borra la imagen subida. */
+    async removeBackground(current) {
+      const saved = must(await client.from('store_settings').update({ background_image_url: null }).eq('id', 1).select('*').single())
+      await removeBackgroundFile(current)
+      return saved
+    },
+
+    // ─────────────── Taxonomía (categories, subcategories, catalog_filters) ───────────────
+
+    /** Todo, activos e inactivos (la RLS solo se los muestra completos a is_admin()). */
+    async listTaxonomy() {
+      const order = (table) => client.from(table).select('*').order('sort_order', { ascending: true }).order('name_es', { ascending: true })
+      const [categories, subcategories, filters] = await Promise.all([
+        order('categories').then(must),
+        order('subcategories').then(must),
+        order('catalog_filters').then(must),
+      ])
+      return { categories, subcategories, filters }
+    },
+
+    /** kind: 'category' | 'subcategory' | 'filter'. Valida (parseTaxonForm) y crea. */
+    async createTaxon(kind, form) {
+      const parsed = parseTaxonForm(kind, form)
+      if (!parsed.ok) throw new ValidationError(parsed.errors)
+      return mustTaxon(await client.from(TAXON_TABLES[kind]).insert(parsed.value).select('*').single(), kind)
+    },
+
+    /** Edita nombre, slug, orden, activo (y padre o grupo). Cambiar el slug de una categoría arrastra a sus productos. */
+    async updateTaxon(kind, id, form) {
+      const parsed = parseTaxonForm(kind, form)
+      if (!parsed.ok) throw new ValidationError(parsed.errors)
+      return mustTaxon(await client.from(TAXON_TABLES[kind]).update(parsed.value).eq('id', id).select('*').single(), kind)
+    },
+
+    /** Solo activar/desactivar (o reordenar) sin revalidar el resto. */
+    async setTaxonFields(kind, id, patch) {
+      const allowed = {}
+      if ('is_active' in patch) allowed.is_active = !!patch.is_active
+      if ('sort_order' in patch) allowed.sort_order = Math.max(0, Math.floor(Number(patch.sort_order) || 0))
+      return mustTaxon(await client.from(TAXON_TABLES[kind]).update(allowed).eq('id', id).select('*').single(), kind)
+    },
+
+    async deleteTaxon(kind, id) {
+      mustTaxon(await client.from(TAXON_TABLES[kind]).delete().eq('id', id), kind)
     },
 
     // ─────────────── Envíos DHL (public.dhl_shipping_rates) ───────────────

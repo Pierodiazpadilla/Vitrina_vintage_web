@@ -62,8 +62,11 @@ Prohibido usar `Inter`, `Roboto` o `Arial` (ni como fallback explícito; usar `s
 ## Tarjetas de producto (componente clave)
 - Fondo `var(--color-card)`, borde `var(--border-hard)`, sombra `var(--shadow-hard)`, radio `var(--radius)`.
 - **Hover/active con sensación táctil de botón:** `transform: translate(2px, 2px)` + sombra a `var(--shadow-hard-sm)`; transición rápida (≤120 ms).
-- Estructura: foto real → nombre → estado → precio → CTA.
-- **Estado del álbum siempre visible** como etiqueta tipo sticker: Nuevo/Sellado, Completo, Para pegar, Tapa dura, + Año y Editorial (Panini, Navarrete, etc.).
+- **Tarjeta compacta del catálogo** (estructura): foto real → nombre → precio → aviso de stock → CTA **"COLECCIONAR"**.
+  - Sobre la foto solo van avisos comerciales cortos: Preventa, Vendido, −% / OFERTA, y abajo a la derecha los botones de ícono **lupa** (visor ampliado) y **3 rayitas** (modal de detalles).
+  - Al coleccionar, el CTA se vuelve un contador inline `− | n | +` topado al stock; en 0 vuelve "COLECCIONAR".
+  - **No** se muestran en la tarjeta las etiquetas largas ni los filtros: estado (Sellado, Completo, Para pegar, Tapa dura…), licencia (Original / Licenciado / Réplica), editorial y año.
+- **El estado del álbum, la licencia, la editorial y el año viven en el modal / ficha de detalles**, siempre visibles ahí como stickers y en la tabla de datos.
 - Variar tarjetas destacadas (ej. "Edición Limitada" con cinta ámbar o tamaño doble) para evitar la grilla monótona.
 
 ## Micro-detalles de marca

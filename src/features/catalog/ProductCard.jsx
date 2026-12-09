@@ -1,11 +1,12 @@
 import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { stockBadge } from '../../shared/pricing.js'
-import Badges, { OverlayBadges, Sticker } from './Badges.jsx'
+import { OverlayBadges, Sticker } from './Badges.jsx'
 import Price from './Price.jsx'
 import ProductImage, { ProtectLayer } from './ProductImage.jsx'
-import CartButton, { DetailsLink } from './CartButton.jsx'
-import { IconArrow } from '../layout/icons.jsx'
+import CartButton from './CartButton.jsx'
+import ImageViewer from '../product/ImageViewer.jsx'
+import { IconArrow, IconMenu, IconZoomIn } from '../layout/icons.jsx'
 import { useLocale } from '../../lib/locale.jsx'
 import { useQuickViewLink } from '../../lib/quickView.js'
 import { SWIPE_MIN } from '../product/Gallery.jsx'
@@ -13,6 +14,9 @@ import { SWIPE_MIN } from '../product/Gallery.jsx'
 /** Texto del aviso de stock en el idioma activo. */
 export const stockText = (t, badge, product) =>
   (badge.tone === 'warm' ? t('stock.last') : t('stock.left', { n: Number(product.stock) }))
+
+/** Con más fotos que esto, en vez de puntos se muestra "2/6" (deja sitio a la lupa y al menú). */
+export const MAX_DOTS = 4
 
 /** Flechas (al pasar el cursor) y puntos para ver las fotos sin abrir la ficha. */
 function PhotoControls({ count, index, onPick }) {
@@ -31,18 +35,25 @@ function PhotoControls({ count, index, onPick }) {
       <button type="button" onClick={act(index + 1)} aria-label={t('gallery.next')} className={`${arrow} right-0`}>
         <span><IconArrow dir="right" width="16" height="16" /></span>
       </button>
-      <div className="vv-card-dots absolute inset-x-0 bottom-0 z-10 flex justify-center" role="group" aria-label={t('gallery.pick')}>
-        {Array.from({ length: count }, (_, i) => (
-          <button key={i} type="button" onClick={act(i)} aria-label={t('gallery.view', { n: i + 1 })} aria-pressed={i === index}>
-            <span />
-          </button>
-        ))}
-      </div>
+      {count <= MAX_DOTS ? (
+        <div className="vv-card-dots absolute bottom-0 left-1 z-10 flex" role="group" aria-label={t('gallery.pick')}>
+          {Array.from({ length: count }, (_, i) => (
+            <button key={i} type="button" onClick={act(i)} aria-label={t('gallery.view', { n: i + 1 })} aria-pressed={i === index}>
+              <span />
+            </button>
+          ))}
+        </div>
+      ) : (
+        <span className="pointer-events-none absolute bottom-2.5 left-2 z-10 rounded-[3px] bg-navy px-1.5 py-0.5 font-mono text-[11px] text-card" aria-hidden="true">
+          {index + 1}/{count}
+        </span>
+      )}
     </>
   )
 }
 
-export default function ProductCard({ product, priority = false }) {
+/** testIdPrefix: los estantes de la portada usan "shelf-card" para no duplicar los ids del catálogo. */
+export default function ProductCard({ product, priority = false, testIdPrefix = 'card' }) {
   const { t, text } = useLocale()
   const href = `/p/${product.code.toLowerCase()}`
   const stock = stockBadge(product)
@@ -54,6 +65,8 @@ export default function ProductCard({ product, priority = false }) {
   const image = images[index]
   const multi = images.length > 1
   const quickView = useQuickViewLink()
+  const [viewer, setViewer] = useState(false)
+  const title = text(product, 'title')
   const touch = useRef(null)
   const swipe = multi && {
     onTouchStart: (e) => { touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY } },
@@ -71,10 +84,11 @@ export default function ProductCard({ product, priority = false }) {
   }
 
   return (
+    <>
     <article
       {...swipe}
       className={`vv-box vv-lift relative flex h-full flex-col overflow-hidden ${sold ? 'opacity-75' : ''}`}
-      data-testid={`card-${product.code}`}
+      data-testid={`${testIdPrefix}-${product.code}`}
     >
       {/* Mismo cuadro de foto en todas las tarjetas: los avisos van encima, sin empujarlo */}
       <div className="relative aspect-square w-full overflow-hidden bg-card" style={{ borderBottom: 'var(--border-hard)' }}>
@@ -101,15 +115,41 @@ export default function ProductCard({ product, priority = false }) {
           )}
         </Link>
         {multi && <PhotoControls count={images.length} index={index} onPick={setPhoto} />}
+        {/* Lupa (imagen ampliada) y 3 rayitas (ficha completa), juntas abajo a la derecha de la foto */}
+        <div className="absolute bottom-0 right-0 z-20 flex" data-testid="photo-actions">
+          {images.length > 0 && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.preventDefault()
+                e.stopPropagation()
+                setViewer(true)
+              }}
+              aria-label={t('card.zoom', { title })}
+              title={t('card.zoomShort')}
+              className="vv-img-action"
+            >
+              <span><IconZoomIn width="18" height="18" /></span>
+            </button>
+          )}
+          <Link
+            to={href}
+            {...quickView(product.code)}
+            aria-label={t('card.detailsOf', { title })}
+            title={t('card.details')}
+            className="vv-img-action"
+          >
+            <span><IconMenu width="18" height="18" /></span>
+          </Link>
+        </div>
       </div>
 
-      <div className="flex flex-1 flex-col gap-2 p-2.5 sm:p-3">
+      <div className="flex flex-1 flex-col gap-1.5 p-2.5 sm:p-3">
         <h3 className="line-clamp-3 break-words font-title text-[15px] font-semibold leading-snug text-navy">
           <Link to={href} {...quickView(product.code)} className="after:absolute after:inset-0 after:content-['']">
-            {text(product, 'title')}
+            {title}
           </Link>
         </h3>
-        <Badges product={product} limit={2} />
 
         <div className="mt-auto space-y-1 pt-1">
           <Price product={product} />
@@ -121,12 +161,14 @@ export default function ProductCard({ product, priority = false }) {
           )}
         </div>
 
-        {/* Los botones quedan por encima del enlace que cubre la tarjeta. Primario: carrito; secundario: ver. */}
-        <div className="relative z-10 flex flex-col gap-2 pt-1">
-          <CartButton product={product} compact className="w-full px-1 text-[13px] sm:px-2 sm:text-sm" />
-          <DetailsLink product={product} className="w-full px-1 text-[13px] sm:px-2 sm:text-sm" />
+        {/* COLECCIONAR (o su contador) queda por encima del enlace que cubre la tarjeta */}
+        <div className="relative z-10 pt-1">
+          <CartButton product={product} compact className="w-full px-1 text-[13px] uppercase tracking-wide sm:px-2 sm:text-sm" />
         </div>
       </div>
     </article>
+    {/* Fuera del <article>: los gestos del visor no llegan al deslizar de la tarjeta (eventos de React en portales) */}
+    {viewer && <ImageViewer images={images} title={title} start={index} onClose={() => setViewer(false)} />}
+    </>
   )
 }

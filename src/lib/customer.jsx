@@ -22,13 +22,22 @@ export function authErrorKey(error) {
 
 const clean = (s, max) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, max)
 
-/** Lo que va a customer_profiles desde el formulario (o desde los metadatos del registro). */
+/**
+ * Lo que va a customer_profiles desde el formulario (o desde los metadatos del registro).
+ * Publicidad = consentimiento expreso (Ley N° 29733): solo `true` explícito la activa.
+ */
 export function profileFields({ fullName, phone, acceptsMarketing }) {
   return {
     full_name: clean(fullName, NAME_MAX),
     phone: clean(phone, PHONE_MAX) || null,
-    accepts_marketing: acceptsMarketing !== false,
+    accepts_marketing: acceptsMarketing === true,
   }
+}
+
+/** URL a la que vuelve Google OAuth (siempre /cuenta del sitio actual). */
+export const oauthRedirect = () => {
+  const origin = globalThis.window?.location?.origin
+  return origin ? `${origin}/cuenta` : undefined
 }
 
 const MEMBER_COUPON_COLUMNS = 'id, code, description_es, description_en, discount_type, discount_value, min_purchase_pen, expires_at, requires_login'
@@ -52,7 +61,9 @@ export function createCustomerApi(client) {
      * (así funciona aunque haya que confirmar el correo antes de tener sesión).
      * @returns {{ error: string|null, needsConfirmation: boolean }}
      */
-    async signUp({ fullName, email, password, phone, acceptsMarketing }) {
+    async signUp({ fullName, email, password, phone, acceptsMarketing, acceptsTerms }) {
+      // Sin aceptar Términos / Políticas / Cookies no se crea la cuenta (el formulario ya lo bloquea).
+      if (acceptsTerms !== true) return { error: 'account.err.terms', needsConfirmation: false }
       const fields = profileFields({ fullName, phone, acceptsMarketing })
       const origin = globalThis.window?.location?.origin
       const { data, error } = await client.auth.signUp({
@@ -61,7 +72,8 @@ export function createCustomerApi(client) {
         options: {
           // localhost hoy, el dominio oficial mañana: siempre vuelve al sitio desde el que se registró
           ...(origin ? { emailRedirectTo: origin } : {}),
-          data: { full_name: fields.full_name, phone: fields.phone ?? '', accepts_marketing: fields.accepts_marketing },
+          // accepted_terms: el trigger handle_new_customer registra fecha y versión con la hora del servidor
+          data: { full_name: fields.full_name, phone: fields.phone ?? '', accepts_marketing: fields.accepts_marketing, accepted_terms: true },
         },
       })
       if (error) return { error: authErrorKey(error), needsConfirmation: false }
@@ -69,6 +81,41 @@ export function createCustomerApi(client) {
     },
 
     signOut: () => client.auth.signOut(),
+
+    /** Inicia el flujo de Google (redirige fuera del sitio y vuelve a /cuenta). */
+    async signInWithGoogle() {
+      const redirectTo = oauthRedirect()
+      const { error } = await client.auth.signInWithOAuth({ provider: 'google', options: redirectTo ? { redirectTo } : {} })
+      return error ? authErrorKey(error) : null
+    },
+
+    /** ¿Google está habilitado en Supabase Auth? (ajustes públicos; si no responde, no se muestra el botón). */
+    async googleEnabled() {
+      const url = client.supabaseUrl
+      const key = client.supabaseKey
+      if (!url || !key || typeof fetch !== 'function') return false
+      try {
+        const res = await fetch(`${url}/auth/v1/settings`, { headers: { apikey: key } })
+        if (!res.ok) return false
+        return (await res.json())?.external?.google === true
+      } catch {
+        return false
+      }
+    },
+
+    /**
+     * Paso de confirmación legal (primer ingreso con Google o cuentas sin aceptación registrada).
+     * La fecha y la versión las fija el servidor (RPC accept_customer_terms); si no hay perfil, lo crea.
+     */
+    async acceptTerms({ acceptsMarketing, fullName, phone }) {
+      const { data, error } = await client.rpc('accept_customer_terms', {
+        p_accepts_marketing: acceptsMarketing === true,
+        p_full_name: clean(fullName, NAME_MAX) || null,
+        p_phone: clean(phone, PHONE_MAX) || null,
+      })
+      if (error) throw new Error(error.message)
+      return Array.isArray(data) ? data[0] ?? null : data
+    },
 
     /** Perfil del cliente; si falta (cuenta creada antes del trigger), se crea con los metadatos del registro. */
     async getProfile(user) {
@@ -117,8 +164,12 @@ export function staticCustomer(overrides = {}) {
     user: null,
     profile: null,
     signIn: async () => 'account.err.generic',
+    profileReady: true,
     signUp: async () => ({ error: 'account.err.generic', needsConfirmation: false }),
     signOut: async () => {},
+    signInWithGoogle: async () => 'account.err.generic',
+    googleEnabled: async () => false,
+    acceptTerms: unconfigured,
     updateProfile: unconfigured,
     listMemberCoupons: async () => [],
     validateCoupon: async () => ({ valid: false, reason: 'not_found' }),
@@ -131,16 +182,17 @@ const CustomerContext = createContext(staticCustomer())
 
 function LiveCustomer({ client: injected, children }) {
   const [api, setApi] = useState(null)
-  const [state, setState] = useState({ status: 'loading', user: null, profile: null })
+  // profileReady: ya se consultó el perfil (evita mostrar el paso legal mientras carga)
+  const [state, setState] = useState({ status: 'loading', user: null, profile: null, profileReady: false })
 
   useEffect(() => {
     let alive = true
     const load = injected !== undefined ? Promise.resolve(injected) : import('./supabase.js').then((m) => m.supabase)
     load.then((client) => {
       if (!alive) return
-      if (!client) return setState({ status: 'unconfigured', user: null, profile: null })
+      if (!client) return setState({ status: 'unconfigured', user: null, profile: null, profileReady: true })
       setApi(createCustomerApi(client))
-    }, () => alive && setState({ status: 'unconfigured', user: null, profile: null }))
+    }, () => alive && setState({ status: 'unconfigured', user: null, profile: null, profileReady: true }))
     return () => {
       alive = false
     }
@@ -153,14 +205,17 @@ function LiveCustomer({ client: injected, children }) {
     const apply = async (session) => {
       const mine = ++seq
       if (!session?.user) {
-        if (alive) setState({ status: 'anon', user: null, profile: null })
+        if (alive) setState({ status: 'anon', user: null, profile: null, profileReady: true })
         return
       }
-      setState((s) => ({ status: 'signed-in', user: session.user, profile: s.user?.id === session.user.id ? s.profile : null }))
+      setState((s) => {
+        const same = s.user?.id === session.user.id
+        return { status: 'signed-in', user: session.user, profile: same ? s.profile : null, profileReady: same && s.profileReady }
+      })
       const profile = await api.getProfile(session.user).catch(() => null)
-      if (alive && mine === seq) setState({ status: 'signed-in', user: session.user, profile })
+      if (alive && mine === seq) setState({ status: 'signed-in', user: session.user, profile, profileReady: true })
     }
-    api.getSession().then(apply, () => alive && setState({ status: 'anon', user: null, profile: null }))
+    api.getSession().then(apply, () => alive && setState({ status: 'anon', user: null, profile: null, profileReady: true }))
     const off = api.onChange((session) => {
       // supabase-js pide no esperar otras llamadas dentro del callback
       setTimeout(() => alive && apply(session), 0)
@@ -184,6 +239,13 @@ function LiveCustomer({ client: injected, children }) {
       signIn: api.signIn,
       signUp: api.signUp,
       signOut: api.signOut,
+      signInWithGoogle: api.signInWithGoogle,
+      googleEnabled: api.googleEnabled,
+      acceptTerms: async (form) => {
+        const profile = await api.acceptTerms(form)
+        setState((s) => ({ ...s, profile, profileReady: true }))
+        return profile
+      },
       listMemberCoupons: api.listMemberCoupons,
       validateCoupon: api.validateCoupon,
       refreshProfile,
@@ -204,5 +266,8 @@ export function CustomerProvider({ value, client, children }) {
   return <LiveCustomer client={client}>{children}</LiveCustomer>
 }
 
-/** { status: 'loading'|'anon'|'signed-in'|'unconfigured', user, profile, signIn, signUp, signOut, ... } */
+/**
+ * { status: 'loading'|'anon'|'signed-in'|'unconfigured', user, profile, profileReady, signIn, signUp, signOut,
+ *   signInWithGoogle, googleEnabled, acceptTerms, ... }
+ */
 export const useCustomer = () => useContext(CustomerContext)

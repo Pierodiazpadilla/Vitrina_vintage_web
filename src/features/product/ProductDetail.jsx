@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { maxQty, stockBadge } from '../../shared/pricing.js'
+import { stockBadge } from '../../shared/pricing.js'
 import { BRAND } from '../../shared/brand.js'
 import { useCart } from '../cart/cartStore.js'
 import Badges, { OverlayBadges, Sticker } from '../catalog/Badges.jsx'
 import Price from '../catalog/Price.jsx'
 import { buyState, hasVariants } from '../catalog/productActions.js'
+import { QtyStepper, useLineQty } from '../catalog/CartButton.jsx'
 import { IconArrow, IconBag } from '../layout/icons.jsx'
 import Gallery from './Gallery.jsx'
 import VariantPicker from './VariantPicker.jsx'
@@ -50,12 +51,14 @@ function useDocumentMeta(product, title, enabled) {
   }, [product, title, enabled])
 }
 
-/** Única acción de compra de la ficha: agregar al carrito (o por qué no se puede todavía). */
+/**
+ * Única acción de compra de la ficha: COLECCIONAR. Ya en la lista, se vuelve el contador − n + (por versión)
+ * junto a "Ver mi lista".
+ */
 function AddButton({ product, variant, needsVariant, onLeave }) {
-  const { add, lines, openPanel } = useCart()
-  const [added, setAdded] = useState(false)
+  const { add, openPanel } = useCart()
   const { t } = useLocale()
-  useEffect(() => setAdded(false), [variant])
+  const qty = useLineQty(product, variant)
   const state = buyState(product)
   if (state === 'sold' || state === 'pending') {
     return (
@@ -64,25 +67,25 @@ function AddButton({ product, variant, needsVariant, onLeave }) {
       </button>
     )
   }
-  const line = lines.find((l) => l.code === product.code && l.variant === (variant ?? null))
-  const full = line && line.qty >= maxQty(product)
-
-  if (added || full) {
+  if (qty > 0 && !needsVariant) {
     return (
-      <button type="button" onClick={() => { onLeave?.(); openPanel() }} className="vv-btn vv-btn-ghost flex-1">
-        {t('detail.viewList')}
-      </button>
+      <>
+        <QtyStepper product={product} variant={variant} qty={qty} className="min-w-[9.5rem] flex-1" />
+        <button type="button" onClick={() => { onLeave?.(); openPanel() }} className="vv-btn vv-btn-ghost flex-1 px-3">
+          {t('detail.viewList')}
+        </button>
+      </>
     )
   }
   return (
     <button
       type="button"
       disabled={needsVariant}
-      onClick={() => setAdded(add(product, variant))}
-      className="vv-btn vv-btn-primary flex-1"
+      onClick={() => add(product, variant)}
+      className="vv-btn vv-btn-primary flex-1 uppercase tracking-wide"
     >
       {!needsVariant && <IconBag width="18" height="18" aria-hidden="true" />}
-      {needsVariant ? t('detail.chooseVersion') : t('card.addToCart')}
+      {needsVariant ? t('detail.chooseVersion') : t('card.collect')}
     </button>
   )
 }
@@ -123,7 +126,7 @@ export default function ProductDetail({ product, modal = false, titleId, onLeave
   )
 
   return (
-    <article className={modal ? '' : 'mx-auto max-w-6xl px-4 pb-32 pt-4 lg:pb-12'}>
+    <article className={modal ? '' : 'w-full px-4 pb-32 pt-4 md:px-6 lg:px-8 lg:pb-12'}>
       {!modal && <Link to="/#catalogo" className="mb-4 inline-flex min-h-[44px] items-center gap-1 font-bold text-primary-dark">
         <IconArrow dir="left" width="16" height="16" /> {t('detail.back')}
       </Link>}

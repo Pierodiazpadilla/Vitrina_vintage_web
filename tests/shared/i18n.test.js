@@ -19,9 +19,9 @@ describe('translate / translator', () => {
     expect(translate('es', 'cart.title')).toBe('MI LISTA')
     expect(translate('en', 'count.products', { n: 1 })).toBe('1 product')
     expect(translate('es', 'count.products', { n: 3 })).toBe('3 productos')
-    expect(translate('en', 'category.futbol', null, 'Mundiales y Fútbol')).toBe('World Cups & Football')
+    expect(translate('en', 'category.futbol', null, 'Fútbol')).toBe('Football')
     // en español no hay clave: se usa el texto que ya viene en los datos
-    expect(translate('es', 'category.futbol', null, 'Mundiales y Fútbol')).toBe('Mundiales y Fútbol')
+    expect(translate('es', 'category.futbol', null, 'Fútbol')).toBe('Fútbol')
     expect(translate('en', 'no.existe', null, 'respaldo')).toBe('respaldo')
     expect(translate('en', 'no.existe')).toBe('no.existe')
   })
@@ -154,15 +154,17 @@ describe('WhatsApp en inglés y en dólares', () => {
   })
 
   it('las claves nuevas de cabecera y acciones tienen paridad exacta ES/EN', () => {
-    const phase1 = ['nav.main', 'nav.homeLink', 'nav.collections', 'nav.policies', 'nav.contact', 'nav.contactAria', 'nav.openMenu', 'nav.closeMenu',
-      'card.addToCart', 'card.addShort', 'card.inCart', 'card.pricePending', 'card.comingSoon', 'card.soldOut', 'card.details']
+    const phase1 = ['nav.main', 'nav.collections', 'nav.contactAria', 'nav.openMenu', 'nav.closeMenu',
+      'card.collect', 'card.pricePending', 'card.comingSoon', 'card.soldOut', 'card.details', 'card.zoomShort', 'viewer.open', 'viewer.close', 'mascot.write']
     for (const k of phase1) {
       expect(typeof MESSAGES.es[k]).toBe('string')
       expect(typeof MESSAGES.en[k]).toBe('string')
     }
-    expect(translate('en', 'card.addToCart')).toBe('Add to cart')
+    expect(translate('en', 'card.collect')).toBe('COLLECT')
+    expect(translate('es', 'card.collect')).toBe('COLECCIONAR')
     // lo que se quitó (WhatsApp por producto y botón flotante) no queda en ningún idioma
-    for (const gone of ['wa.float', 'action.pedir.label', 'hero.cta.pedir', 'card.add', 'card.inList']) {
+    // Fase 2: el header ya no tiene Inicio, Contactar, Políticas ni el texto "Mi lista"
+    for (const gone of ['wa.float', 'action.pedir.label', 'hero.cta.pedir', 'card.add', 'card.inList', 'card.addToCart', 'card.addShort', 'card.inCart', 'nav.homeLink', 'nav.contact', 'nav.policies', 'nav.myList']) {
       expect(MESSAGES.es[gone]).toBeUndefined()
       expect(MESSAGES.en[gone]).toBeUndefined()
     }
@@ -172,7 +174,7 @@ describe('WhatsApp en inglés y en dólares', () => {
 describe('textos derivados en inglés', () => {
   it('chips de filtros con precio en USD', () => {
     const chips = activeChips({ cat: ['futbol'], min: 75, preorder: true }, { lang: 'en', currency: 'USD', rate: 3.75 })
-    expect(chips.map((c) => c.label)).toEqual(['World Cups & Football', 'Pre-orders', 'From $ 20 USD'])
+    expect(chips.map((c) => c.label)).toEqual(['Football', 'Pre-orders', 'From $ 20 USD'])
     expect(activeChips({ min: 50 }).map((c) => c.label)).toEqual(['Desde S/ 50'])
   })
 

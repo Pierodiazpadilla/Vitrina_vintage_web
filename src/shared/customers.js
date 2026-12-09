@@ -64,3 +64,8 @@ export function signUpErrors({ fullName, email, password, phone }) {
   if (tel && (tel.length > PHONE_MAX || !/^[+\d][\d\s()-]*$/.test(tel))) errors.push('account.err.phone')
   return errors
 }
+
+/** Consentimientos del registro: aceptar Términos / Políticas / Cookies es obligatorio; publicidad, opcional. */
+export function consentErrors({ acceptsTerms }) {
+  return acceptsTerms === true ? [] : ['account.err.terms']
+}

@@ -20,7 +20,7 @@ describe('searchProducts', () => {
   })
   it('matches the category label', () => {
     expect(codes(searchProducts(P, 'caballeros'))).toContain('CZ0010')
-    expect(codes(searchProducts(P, 'mundiales'))).toContain('VR1149')
+    expect(codes(searchProducts(P, 'futbol'))).toContain('VR1149')
   })
   it('returns everything for an empty query and nothing for gibberish', () => {
     expect(searchProducts(P, '').length).toBe(P.length)
@@ -110,8 +110,8 @@ describe('URL params', () => {
 describe('navigation', () => {
   it('has the spec order', () => {
     expect(NAV_ITEMS.map((i) => i.label)).toEqual([
-      'Preventas', 'Dragon Ball', 'Pokémon', 'Caballeros del Zodiaco', 'Digimon', 'Anime',
-      'Mundiales y Fútbol', 'Variados', 'Retro', 'Ofertas', 'Combos', 'Sobres',
+      'Preventas', 'Dragon Ball', 'Pokémon', 'Caballeros del Zodiaco', 'Digimon',
+      'Fútbol', 'Variados', 'Retro', 'Ofertas', 'Combos', 'Sobres',
     ])
   })
   it('matches products to items', () => {

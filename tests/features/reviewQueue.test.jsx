@@ -238,3 +238,63 @@ describe('Revisión rápida: licencia, complementarios y diseño compacto', () =
   })
 })
 
+
+describe('Revisión rápida — taxonomía dinámica', () => {
+  const form = () => within(screen.getByRole('region', { name: 'Datos del producto' }))
+
+  it('categorías de la base (sin Anime), subcategoría dependiente, tipo, filtros y "más solicitados" viajan al aprobar', async () => {
+    const api = await setup()
+    const category = form().getByRole('combobox', { name: 'Categoría' })
+    const options = within(category).getAllByRole('option').map((o) => o.textContent)
+    expect(options).toContain('Fútbol')
+    expect(options).not.toContain('Anime')
+
+    // Dragon Ball no tiene subcategorías: el selector queda deshabilitado
+    const sub = form().getByRole('combobox', { name: /Subcategoría/ })
+    expect(sub).toBeDisabled()
+    await userEvent.selectOptions(category, 'variado')
+    expect(sub).toBeEnabled()
+    expect(within(sub).getAllByRole('option').map((o) => o.textContent)).toEqual(['Sin subcategoría', 'Para ella', 'Musical'])
+    await userEvent.selectOptions(sub, 's-mus')
+
+    await userEvent.selectOptions(form().getByRole('combobox', { name: 'Tipo de producto' }), 'tazo')
+    // En "Filtros adicionales" solo están los creados aparte: estado, licencia y época no se repiten
+    const filtersBox = within(screen.getByTestId('filters-accordion'))
+    expect(filtersBox.queryByRole('checkbox', { name: 'Sellado' })).toBeNull()
+    expect(filtersBox.queryByRole('checkbox', { name: 'Original' })).toBeNull()
+    await userEvent.click(filtersBox.getByRole('checkbox', { name: 'Holográfico' }))
+    await userEvent.click(screen.getByRole('switch', { name: /Los más solicitados/ }))
+    // Época "Retro" agrega su filtro en segundo plano
+    await userEvent.selectOptions(form().getByRole('combobox', { name: 'Época' }), 'retro')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Aprobar y siguiente' }))
+    await waitFor(() => expect(api.publish).toHaveBeenCalled())
+    const sent = api.publish.mock.calls[0][1]
+    expect(sent).toMatchObject({ category: 'variado', subcategory_id: 's-mus', product_type: 'tazo', is_most_requested: true })
+    // sellado (etiqueta), original (licencia) y retro (época) se sincronizan solos; holográfico se eligió a mano
+    expect([...sent.filter_ids].sort()).toEqual(['f-holo', 'f-original', 'f-retro', 'f-sellado'])
+  })
+
+  it('quitar una etiqueta quita su filtro; las barras plegables muestran un resumen', async () => {
+    const api = await setup()
+    const tagsBar = screen.getByTestId('tags-accordion')
+    expect(tagsBar).not.toHaveAttribute('open')
+    expect(within(tagsBar).getByTestId('tags-accordion-summary')).toHaveTextContent('Sellado')
+    expect(within(screen.getByTestId('filters-accordion')).getByTestId('filters-accordion-summary')).toHaveTextContent('Nada elegido')
+    await userEvent.click(within(tagsBar).getByText('Etiquetas y estado'))
+    await userEvent.click(within(tagsBar).getByRole('checkbox', { name: 'Sellado' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Aprobar y siguiente' }))
+    await waitFor(() => expect(api.publish).toHaveBeenCalled())
+    expect(api.publish.mock.calls[0][1].filter_ids).toEqual(['f-original'])
+  })
+
+  it('cambiar de categoría limpia la subcategoría elegida', async () => {
+    const api = await setup([draftRow({ code: 'VR0001', category: 'variado', subcategory_id: 's-ella' })])
+    const sub = form().getByRole('combobox', { name: /Subcategoría/ })
+    expect(sub).toHaveValue('s-ella')
+    await userEvent.selectOptions(form().getByRole('combobox', { name: 'Categoría' }), 'pokemon')
+    expect(sub).toHaveValue('')
+    await userEvent.click(screen.getByRole('button', { name: 'Aprobar y siguiente' }))
+    await waitFor(() => expect(api.publish).toHaveBeenCalledWith('id-VR0001', expect.objectContaining({ category: 'pokemon', subcategory_id: null }), expect.anything()))
+  })
+})

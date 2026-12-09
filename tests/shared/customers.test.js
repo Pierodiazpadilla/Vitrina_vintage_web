@@ -1,4 +1,4 @@
-import { csvCell, customersToCsv, filterCustomers, limaDate, marketingEmails, signUpErrors } from '../../src/shared/customers.js'
+import { consentErrors, csvCell, customersToCsv, filterCustomers, limaDate, marketingEmails, signUpErrors } from '../../src/shared/customers.js'
 import { authErrorKey, createCustomerApi, profileFields } from '../../src/lib/customer.jsx'
 
 const ROWS = [
@@ -56,9 +56,11 @@ describe('registro de clientes', () => {
       .toEqual(['account.err.name', 'account.err.email', 'account.err.password', 'account.err.phone'])
   })
 
-  it('profileFields limpia los datos y acepta novedades por defecto', () => {
-    expect(profileFields({ fullName: '  Ana   Ruiz ', phone: ' ' })).toEqual({ full_name: 'Ana Ruiz', phone: null, accepts_marketing: true })
+  it('profileFields limpia los datos y la publicidad solo con un sí explícito (Ley N° 29733)', () => {
+    expect(profileFields({ fullName: '  Ana   Ruiz ', phone: ' ' })).toEqual({ full_name: 'Ana Ruiz', phone: null, accepts_marketing: false })
     expect(profileFields({ fullName: 'Ana', phone: '999', acceptsMarketing: false }).accepts_marketing).toBe(false)
+    expect(profileFields({ fullName: 'Ana', acceptsMarketing: 'true' }).accepts_marketing).toBe(false)
+    expect(profileFields({ fullName: 'Ana', acceptsMarketing: true }).accepts_marketing).toBe(true)
   })
 
   it('traduce los errores de Supabase Auth a claves de i18n', () => {
@@ -71,16 +73,58 @@ describe('registro de clientes', () => {
   it('signUp manda los datos en los metadatos y emailRedirectTo = window.location.origin', async () => {
     const signUp = vi.fn(async () => ({ data: { session: null, user: { id: 'u' } }, error: null }))
     const api = createCustomerApi({ auth: { signUp } })
-    const res = await api.signUp({ fullName: 'Ana Ruiz', email: ' Ana@Example.com ', password: 'secreta123', phone: '999', acceptsMarketing: true })
+    const res = await api.signUp({ fullName: 'Ana Ruiz', email: ' Ana@Example.com ', password: 'secreta123', phone: '999', acceptsMarketing: true, acceptsTerms: true })
     expect(res).toEqual({ error: null, needsConfirmation: true })
     expect(signUp).toHaveBeenCalledWith({
       email: 'ana@example.com',
       password: 'secreta123',
       options: {
         emailRedirectTo: window.location.origin,
-        data: { full_name: 'Ana Ruiz', phone: '999', accepts_marketing: true },
+        data: { full_name: 'Ana Ruiz', phone: '999', accepts_marketing: true, accepted_terms: true },
       },
     })
+  })
+
+  it('signUp sin aceptar los términos no llama a Supabase', async () => {
+    const signUp = vi.fn()
+    const api = createCustomerApi({ auth: { signUp } })
+    expect(await api.signUp({ fullName: 'Ana', email: 'a@b.co', password: 'secreta123' })).toEqual({ error: 'account.err.terms', needsConfirmation: false })
+    expect(await api.signUp({ fullName: 'Ana', email: 'a@b.co', password: 'secreta123', acceptsTerms: 'yes' })).toEqual({ error: 'account.err.terms', needsConfirmation: false })
+    expect(signUp).not.toHaveBeenCalled()
+  })
+
+  it('consentErrors: los términos son obligatorios', () => {
+    expect(consentErrors({ acceptsTerms: false })).toEqual(['account.err.terms'])
+    expect(consentErrors({})).toEqual(['account.err.terms'])
+    expect(consentErrors({ acceptsTerms: true })).toEqual([])
+  })
+
+  it('acceptTerms llama al RPC sin fechas (las pone el servidor)', async () => {
+    const row = { user_id: 'u', accepted_terms_at: '2026-12-08T16:00:00Z', terms_version: '2026-12-v1' }
+    const rpc = vi.fn(async () => ({ data: row, error: null }))
+    const api = createCustomerApi({ rpc })
+    expect(await api.acceptTerms({ acceptsMarketing: true, fullName: '  Gabo   G ', phone: '' })).toEqual(row)
+    expect(rpc).toHaveBeenCalledWith('accept_customer_terms', { p_accepts_marketing: true, p_full_name: 'Gabo G', p_phone: null })
+    const call = JSON.stringify(rpc.mock.calls[0])
+    expect(call).not.toMatch(/accepted_terms_at|_at"/)
+    rpc.mockResolvedValueOnce({ data: null, error: { message: 'Debes iniciar sesión' } })
+    await expect(api.acceptTerms({ acceptsMarketing: false })).rejects.toThrow('Debes iniciar sesión')
+  })
+
+  it('Google: OAuth vuelve a /cuenta y el botón depende de los ajustes públicos de Auth', async () => {
+    const signInWithOAuth = vi.fn(async () => ({ error: null }))
+    const api = createCustomerApi({ auth: { signInWithOAuth }, supabaseUrl: 'https://x.supabase.co', supabaseKey: 'anon' })
+    expect(await api.signInWithGoogle()).toBeNull()
+    expect(signInWithOAuth).toHaveBeenCalledWith({ provider: 'google', options: { redirectTo: `${window.location.origin}/cuenta` } })
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({ ok: true, json: async () => ({ external: { google: true } }) })
+    expect(await api.googleEnabled()).toBe(true)
+    expect(fetchSpy).toHaveBeenCalledWith('https://x.supabase.co/auth/v1/settings', { headers: { apikey: 'anon' } })
+    fetchSpy.mockResolvedValueOnce({ ok: true, json: async () => ({ external: { google: false } }) })
+    expect(await api.googleEnabled()).toBe(false)
+    fetchSpy.mockRejectedValueOnce(new Error('offline'))
+    expect(await api.googleEnabled()).toBe(false)
+    fetchSpy.mockRestore()
+    expect(await createCustomerApi({}).googleEnabled()).toBe(false)
   })
 
   it('validateCoupon llama al RPC con el subtotal en soles y normaliza la respuesta', async () => {

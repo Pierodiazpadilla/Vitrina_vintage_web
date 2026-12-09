@@ -27,19 +27,36 @@ describe('Detalle de producto', () => {
     expect(add).toBeDisabled()
     await userEvent.click(screen.getByRole('radio', { name: /Tapa dura/ }))
     expect(within(screen.getByRole('article')).getByText('S/ 90.00', { selector: 'span.text-3xl' })).toBeInTheDocument()
-    await userEvent.click(within(bar).getByRole('button', { name: 'Agregar al carrito' }))
+    await userEvent.click(within(bar).getByRole('button', { name: 'COLECCIONAR' }))
     expect(JSON.parse(localStorage.getItem(CART_KEY))).toEqual([{ code: 'TMP-3f9a1c2b', variant: 'Tapa dura', qty: 1 }])
     expect(within(bar).getByRole('button', { name: '✓ Ver mi lista' })).toBeInTheDocument()
+    expect(within(bar).getByRole('group', { name: /en tu lista/ })).toHaveTextContent('1')
   })
 
-  it('"Agregar al carrito" agrega {code, variant: null} y no hay WhatsApp en la ficha', async () => {
+  it('"COLECCIONAR" agrega {code, variant: null}, se vuelve contador y no hay WhatsApp en la ficha', async () => {
     renderApp('/p/vr1111')
     const bar = screen.getByTestId('buy-bar')
     expect(within(bar).queryByRole('link')).toBeNull()
     expect(screen.getByRole('main').querySelector('a[href*="wa.me"]')).toBeNull()
-    await userEvent.click(within(bar).getByRole('button', { name: 'Agregar al carrito' }))
+    await userEvent.click(within(bar).getByRole('button', { name: 'COLECCIONAR' }))
     expect(JSON.parse(localStorage.getItem(CART_KEY))).toEqual([{ code: 'VR1111', variant: null, qty: 1 }])
     expect(screen.getByTestId('cart-count')).toHaveTextContent('1')
+    await userEvent.click(within(bar).getByRole('button', { name: 'Agregar uno' }))
+    expect(screen.getByTestId('cart-count')).toHaveTextContent('2')
+    await userEvent.click(within(bar).getByRole('button', { name: 'Quitar uno' }))
+    await userEvent.click(within(bar).getByRole('button', { name: 'Quitar uno' }))
+    expect(within(bar).getByRole('button', { name: 'COLECCIONAR' })).toBeInTheDocument()
+    expect(JSON.parse(localStorage.getItem(CART_KEY))).toEqual([])
+  })
+
+  it('la lupa de la galería abre el visor ampliado en la foto actual', async () => {
+    renderApp('/p/vr1149')
+    await userEvent.click(screen.getByRole('button', { name: 'Foto siguiente' }))
+    await userEvent.click(screen.getByTestId('gallery-zoom'))
+    const viewer = screen.getByRole('dialog', { name: /Imagen ampliada de/ })
+    expect(within(viewer).getByTestId('viewer-counter')).toHaveTextContent('2/2')
+    await userEvent.click(within(viewer).getByRole('button', { name: 'Cerrar imagen ampliada' }))
+    expect(screen.queryByTestId('image-viewer')).toBeNull()
   })
 
   it('la galería navega con botones accesibles', async () => {

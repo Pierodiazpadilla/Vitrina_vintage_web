@@ -1,4 +1,5 @@
-// Transcripción de docs/politicas_y_condiciones_de_vitrina_vintage.md §1–5 (reclamos: 5 días).
+// Transcripción de docs/politicas_y_condiciones_de_vitrina_vintage.md §1–5 (reclamos: 5 días) y, en la
+// última pestaña ("legal"), la ampliación §7–11 (versión 2026-12-v1). Las 5 primeras pestañas no se tocan.
 // Cada bloque: { title, items[] } o { title, text }.
 import { PICKUP_POINTS } from '../../shared/checkoutRules.js'
 
@@ -132,6 +133,58 @@ export const POLICY_TABS = [
       },
     ],
   },
+  {
+    id: 'legal',
+    label: 'Términos legales',
+    intro: 'Cláusulas 7 a 11, que se suman a las anteriores (no reemplazan ninguna). Versión de términos 2026-12-v1, vigente desde el 8 de diciembre de 2026. Al crear tu cuenta las aceptas y guardamos la fecha de tu aceptación.',
+    blocks: [
+      {
+        title: '7. Naturaleza de los artículos vintage y de colección',
+        items: [
+          'Gran parte del catálogo son piezas antiguas, descontinuadas o de segunda mano. Las piezas abiertas, usadas o fabricadas hace años pueden tener desgaste natural propio de su antigüedad: papel amarillento, marcas de almacenamiento, esquinas o lomos gastados, decoloración, restos de pegamento o pequeñas imperfecciones de fábrica.',
+          'Cada publicación muestra fotografías reales de la pieza. El estado visible en esas fotos, junto con el texto de la publicación, es la descripción del producto que aceptas al comprar.',
+          'Si necesitas más fotos, videos o el detalle de alguna imperfección, pídelos por WhatsApp antes de comprar o separar. El desgaste natural que se ve en las fotos o se informa en la publicación no es un defecto para efectos de reclamo.',
+          'Esto no limita el plazo de reclamos (05 días) para diferencias reales entre lo publicado y lo entregado.',
+        ],
+      },
+      {
+        title: '8. Originales, licenciados y réplicas / sin licencia',
+        items: [
+          'En la ficha de cada artículo informamos su clasificación: Original (producto oficial de su editorial o fabricante), Licenciado (producido o distribuido bajo licencia del titular de la marca) o Réplica / Reimpresión / Sin licencia (no oficial). Compras conociendo esa clasificación.',
+          'Los nombres, personajes, logotipos, marcas y obras de las franquicias pertenecen a sus respectivos titulares de derechos. Los mencionamos solo para identificar cada artículo.',
+          'Vitrina Vintage es una tienda independiente: que una marca aparezca en el catálogo no implica afiliación, patrocinio ni respaldo oficial de su titular, salvo en los artículos señalados expresamente como distribución licenciada.',
+        ],
+      },
+      {
+        title: '9. Disponibilidad, errores tipográficos y precios',
+        items: [
+          'Muchos artículos son piezas únicas o de stock muy limitado, y el stock se actualiza a mano: puede no reflejar al instante una venta por WhatsApp, redes o en persona.',
+          'Si dos o más clientes compran o separan la misma pieza única a la vez, es de quien complete primero el pago o la separación confirmada por la tienda. A los demás les avisamos y les reembolsamos íntegramente lo pagado (o les ofrecemos otro producto).',
+          'Si por error de digitación o de sistema se publica un precio, descuento o tipo de cambio claramente equivocado, podemos anular el pedido y reembolsarte íntegramente antes del despacho. Puedes optar por comprar al precio correcto.',
+          'Los montos en dólares son referenciales, con el tipo de cambio configurado por la tienda; el monto final se confirma al coordinar el pago.',
+        ],
+      },
+      {
+        title: '10. Privacidad, datos personales (Ley N° 29733) y cookies',
+        items: [
+          'Tratamos tus datos conforme a la Ley N° 29733, Ley de Protección de Datos Personales, y su Reglamento (D.S. N° 003-2013-JUS).',
+          'Datos: nombre, correo, teléfono (opcional), los datos de entrega y pago que compartes en un pedido, y la fecha y versión de los términos que aceptaste.',
+          'Finalidades: crear y administrar tu cuenta; gestionar pedidos, pagos, separaciones, preventas, envíos y reclamos; validar cupones para miembros. Solo si lo autorizas de forma expresa y separada, enviarte publicidad, novedades y cupones por correo o WhatsApp. Esa autorización es opcional, no condiciona tu compra y puedes retirarla cuando quieras desde "Mi cuenta" o por WhatsApp.',
+          'Los datos se guardan en la plataforma de base de datos y autenticación de la web (Supabase) y se comparten con couriers (Olva, Shalom, DHL) y pasarelas de pago solo en lo necesario para entregar y cobrar cada pedido. No los vendemos ni cedemos para publicidad de terceros.',
+          'Cookies y almacenamiento local: solo usamos almacenamiento técnico esencial del navegador para mantener tu sesión, guardar tu lista de pedido, recordar idioma, moneda y tema, y cargar el catálogo más rápido. No usamos cookies publicitarias ni de rastreo de terceros. Puedes borrarlo desde tu navegador, pero perderás tu lista y tus preferencias.',
+          'Derechos ARCO (acceso, rectificación, cancelación y oposición): escríbenos al WhatsApp oficial +51 941 392 619 o por mensaje directo a nuestras redes, con tu nombre y el correo de tu cuenta. Respondemos dentro de los plazos de ley (hasta 20 días hábiles para acceso; hasta 10 para rectificación, cancelación u oposición). Si no quedas conforme, puedes acudir a la Autoridad Nacional de Protección de Datos Personales del Ministerio de Justicia y Derechos Humanos.',
+        ],
+      },
+      {
+        title: '11. Propiedad intelectual del sitio y atención de reclamos',
+        items: [
+          'Las fotos y videos del catálogo tomados por la tienda, los textos de las publicaciones, el diseño de la web, el logotipo, la mascota y la marca Vitrina Vintage — Coleccionistas como tú son propiedad de la tienda.',
+          'Está prohibido copiar, descargar, reproducir o usar con fines comerciales el catálogo fotográfico propio de la tienda (por ejemplo, para revender los mismos artículos o publicarlos en otras tiendas o redes) sin autorización escrita. Compartir el enlace de una publicación para recomendarla sí está permitido.',
+          'Canal oficial de consultas, quejas y reclamos: WhatsApp +51 941 392 619, con el detalle del pedido, el problema y fotos o videos del producto recibido. Aplica el plazo de reclamos de 05 días calendario desde la entrega o envío, sin perjuicio de tus derechos según el Código de Protección y Defensa del Consumidor (Ley N° 29571).',
+        ],
+      },
+    ],
+  },
 ]
 
 // English version of the same policies (same tab ids, so /politicas#preventas works in both languages).
@@ -262,6 +315,58 @@ export const POLICY_TABS_EN = [
       {
         title: 'Ratings',
         text: 'You can see recent ratings from buyers in Lima, the provinces and abroad in the "Ratings" section of our Facebook page, as well as on Instagram and TikTok.',
+      },
+    ],
+  },
+  {
+    id: 'legal',
+    label: 'Legal terms',
+    intro: 'Clauses 7 to 11, added to the previous ones (they replace none of them). Terms version 2026-12-v1, effective December 8, 2026. When you create your account you accept them and we record the date of your acceptance.',
+    blocks: [
+      {
+        title: '7. Nature of vintage and collectible items',
+        items: [
+          'Much of the catalog consists of old, discontinued or second-hand pieces. Opened, used or older items may show natural wear due to their age: yellowed paper, storage marks, worn corners or spines, fading, glue residue or small factory flaws.',
+          'Each listing shows real photos of the item. The condition visible in those photos, together with the listing text, is the product description you accept when you buy.',
+          'If you need more photos, videos or details of any flaw, ask on WhatsApp before buying or reserving. Natural wear shown in the photos or stated in the listing is not a defect for claim purposes.',
+          'This does not limit the claims period (05 days) for real differences between what was listed and what was delivered.',
+        ],
+      },
+      {
+        title: '8. Originals, licensed items and replicas / unlicensed',
+        items: [
+          'Each product page states its classification: Original (official product of its publisher or maker), Licensed (produced or distributed under license from the brand owner) or Replica / Reprint / Unlicensed (unofficial). You buy knowing that classification.',
+          'Names, characters, logos, trademarks and works of the franchises belong to their respective rights holders. We mention them only to identify each item.',
+          'Vitrina Vintage is an independent store: a brand appearing in the catalog does not imply affiliation, sponsorship or official endorsement by its owner, except for items expressly marked as licensed distribution.',
+        ],
+      },
+      {
+        title: '9. Availability, typos and prices',
+        items: [
+          'Many items are one-of-a-kind or very limited, and stock is updated by hand: it may not instantly reflect a sale made on WhatsApp, social media or in person.',
+          'If two or more customers buy or reserve the same unique item at the same time, it goes to whoever first completes the payment or the reservation confirmed by the store. The others are notified and fully refunded (or offered another product).',
+          'If a clearly wrong price, discount or exchange rate is published due to a typo or system error, we may cancel the order and fully refund you before shipping. You may choose to buy at the correct price.',
+          'Dollar amounts are for reference, using the exchange rate set by the store; the final amount is confirmed when arranging payment.',
+        ],
+      },
+      {
+        title: '10. Privacy, personal data (Peruvian Law No. 29733) and cookies',
+        items: [
+          'We process your data under Law No. 29733, the Personal Data Protection Law of Peru, and its Regulations (Supreme Decree No. 003-2013-JUS).',
+          'Data: name, email, phone (optional), the delivery and payment details you share in an order, and the date and version of the terms you accepted.',
+          'Purposes: creating and managing your account; handling orders, payments, reservations, pre-orders, shipping and claims; validating member coupons. Only if you authorize it expressly and separately, sending you advertising, news and coupons by email or WhatsApp. That authorization is optional, does not condition your purchase and can be withdrawn at any time from "My account" or on WhatsApp.',
+          'Data is stored on the website\'s database and authentication platform (Supabase) and shared with couriers (Olva, Shalom, DHL) and payment gateways only as needed to deliver and charge each order. We do not sell it or share it for third-party advertising.',
+          'Cookies and local storage: we only use essential technical browser storage to keep you signed in, save your order list, remember language, currency and theme, and load the catalog faster. We do not use advertising or third-party tracking cookies. You can clear it from your browser, but you will lose your list and preferences.',
+          'ARCO rights (access, rectification, cancellation and objection): message our official WhatsApp +51 941 392 619 or our official social media, with your name and account email. We reply within the legal deadlines (up to 20 business days for access; up to 10 for rectification, cancellation or objection). If you are not satisfied, you may contact Peru\'s National Personal Data Protection Authority (Ministry of Justice and Human Rights).',
+        ],
+      },
+      {
+        title: '11. Website intellectual property and claims',
+        items: [
+          'The catalog photos and videos taken by the store, listing texts, website design, logo, mascot and the Vitrina Vintage — Coleccionistas como tú brand are the store\'s property.',
+          'Copying, downloading, reproducing or commercially using the store\'s own photo catalog (for example, to resell the same items or post them in other stores or social media) without written permission is prohibited. Sharing a listing link to recommend it is allowed.',
+          'Official channel for questions, complaints and claims: WhatsApp +51 941 392 619, with the order details, the issue and photos or videos of the product received. The 05-calendar-day claims period from delivery or shipping applies, without prejudice to your rights under Peru\'s Consumer Protection and Defense Code (Law No. 29571).',
+        ],
       },
     ],
   },

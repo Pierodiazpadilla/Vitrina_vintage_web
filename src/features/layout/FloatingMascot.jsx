@@ -1,18 +1,21 @@
-// Mascota de temporada (consola con gorro navideño).
-// · PC ancho (≥1440 px): acompaña al Hero desde el margen izquierdo, rozando el borde del contenido centrado.
-//   Flota en reposo, se desfasa con un resorte al hacer scroll y lleva un globito retro (hover, foco o un
-//   momento al cruzar los 300 px): arriba saluda y abre WhatsApp; abajo dice "¡Subir ↑!" y vuelve al inicio.
-//   La × (hover/foco) la oculta durante la sesión. Desde 1440 px: en laptops de 1280–1366 px taparía el Hero.
-// · Celular y pantallas menores: botón circular turquesa abajo a la derecha (tras bajar 280 px) con la
-//   mascota saliendo por arriba y una pastilla ↑; al tocarlo vuelve arriba.
+// Mascota flotante + WhatsApp, juntos abajo a la derecha (el header ya no tiene "Contactar").
+// · WhatsApp: botón circular siempre visible (celular y PC), en cian con el ícono.
+// · PC (≥1024 px): la mascota flota sobre el botón de WhatsApp y se desfasa con un resorte al hacer scroll.
+//   Clic en la mascota → WhatsApp de la tienda (pestaña nueva). El globito retro (hover, foco o un momento al
+//   cruzar los 300 px) saluda e invita a escribir. Tras bajar 300 px aparece la pastilla "↑ Subir".
+//   La × la oculta solo en esta visita (estado de React): al recargar (F5) vuelve a aparecer.
+//   El contenedor no recibe clics (pointer-events-none): nunca bloquea filtros ni tarjetas, solo la mascota,
+//   la × y la pastilla son clicables.
+// · Celular: tras bajar 280 px aparece sobre WhatsApp un botón con la mascota y una pastilla ↑ que vuelve arriba.
+// La imagen sigue store_settings.mascot_variant (navideña o normal).
 import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { BRAND } from '../../shared/brand.js'
 import { generalMessage, waLink } from '../../shared/whatsapp.js'
 import { useLocale } from '../../lib/locale.jsx'
-import { IconClose } from './icons.jsx'
+import { useSettings } from '../../lib/storeSettings.js'
+import { IconClose, IconWhatsApp } from './icons.jsx'
 
-export const MASCOT_HIDDEN_KEY = 'vv:mascot:hidden'
 export const DESKTOP_SCROLL_THRESHOLD = 300
 export const MINI_SCROLL_THRESHOLD = 280
 const BUBBLE_FLASH_MS = 2200
@@ -48,20 +51,10 @@ function useFlash(value) {
   return flash
 }
 
-function readHidden() {
-  try {
-    return globalThis.sessionStorage?.getItem(MASCOT_HIDDEN_KEY) === '1'
-  } catch {
-    return false
-  }
-}
-
-function saveHidden() {
-  try {
-    globalThis.sessionStorage?.setItem(MASCOT_HIDDEN_KEY, '1')
-  } catch {
-    // sin sessionStorage (navegadores in-app): se oculta solo hasta recargar
-  }
+/** Imagen de la mascota según store_settings.mascot_variant (navideña por defecto). */
+function useMascotSrc() {
+  const { mascot_variant: variant } = useSettings()
+  return BRAND.mascots[variant] ?? BRAND.mascot
 }
 
 /** Desfase elástico: al bajar, la mascota se queda un poco atrás y vuelve con un resorte amortiguado. */
@@ -103,69 +96,84 @@ function useScrollSpring(ref, enabled) {
 
 function DesktopMascot() {
   const { t, lang } = useLocale()
-  const [hidden, setHidden] = useState(readHidden)
+  const mascotSrc = useMascotSrc()
+  const [hidden, setHidden] = useState(false) // solo esta visita: sin localStorage ni sessionStorage
   const springRef = useRef(null)
   const down = useScrolledPast(DESKTOP_SCROLL_THRESHOLD - 1)
   const flash = useFlash(down)
   useScrollSpring(springRef, !hidden)
   if (hidden) return null
 
-  const hide = () => {
-    saveHidden()
+  const hide = (e) => {
+    e.stopPropagation()
+    e.preventDefault()
     setHidden(true)
   }
-
-  const content = (
-    <>
-      <span
-        className="vv-bubble mb-3 whitespace-nowrap px-2.5 py-1.5 font-display text-[11px] uppercase leading-none"
-        data-show={flash}
-        aria-hidden="true"
-      >
-        {down ? t('mascot.up') : t('mascot.hello')}
-      </span>
-      <span className="vv-mascot-tilt block w-full">
-        <span className="vv-float block">
-          <img
-            src={BRAND.mascot}
-            alt=""
-            width="426"
-            height="426"
-            loading="lazy"
-            decoding="async"
-            draggable="false"
-            className="vv-mascot-img h-auto w-full scale-110 select-none"
-          />
-        </span>
-      </span>
-    </>
-  )
-  const actClass = 'vv-mascot-act flex w-full flex-col items-center'
+  const goUp = (e) => {
+    e.stopPropagation()
+    e.preventDefault()
+    scrollToTop()
+  }
 
   return (
-    // Anclada por su borde derecho al borde izquierdo del Hero (contenido max-w-6xl = 1152 px, px-4):
-    // el ~15 % transparente del .webp hace que el personaje apenas lo roce sin taparlo.
+    // Sobre el botón de WhatsApp, pegada al borde derecho. El envoltorio deja pasar los clics.
     <div
       data-testid="mascot-desktop"
-      className="vv-mascot fixed bottom-[16vh] z-20 hidden w-44 xl:w-48 2xl:w-52 min-[1440px]:flex"
-      style={{ left: 'calc(50% - 540px)', transform: 'translateX(-100%)' }}
+      className="vv-mascot pointer-events-none fixed bottom-[84px] right-1 z-20 hidden w-28 lg:flex xl:w-32 2xl:w-36"
     >
-      <div ref={springRef} className="relative w-full">
-        {down ? (
-          <button type="button" onClick={scrollToTop} aria-label={t('mascot.backToTop')} className={actClass}>
-            {content}
+      <div ref={springRef} className="vv-mascot-body relative w-full">
+        {/* Globito: decorativo y sin clics (el nombre accesible está en el enlace) */}
+        <span className="pointer-events-none absolute inset-x-0 bottom-full mb-3 flex justify-center" aria-hidden="true">
+          <span
+            className="vv-bubble flex flex-col items-center gap-1 whitespace-nowrap px-2.5 py-1.5 font-display text-[11px] uppercase leading-none"
+            data-show={flash}
+            data-testid="mascot-bubble"
+          >
+            <span>{t('mascot.hello')}</span>
+            <span className="flex items-center gap-1 font-body text-[12px] font-bold normal-case">
+              {t('mascot.write')} <IconWhatsApp width="14" height="14" />
+            </span>
+          </span>
+        </span>
+        <a
+          href={waLink(generalMessage(lang))}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={t('mascot.helloAria')}
+          data-testid="mascot-whatsapp"
+          className="vv-mascot-act pointer-events-auto block w-full"
+        >
+          <span className="vv-mascot-tilt block w-full">
+            <span className="vv-float block">
+              <img
+                src={mascotSrc}
+                alt=""
+                width="426"
+                height="426"
+                loading="lazy"
+                decoding="async"
+                draggable="false"
+                className="vv-mascot-img h-auto w-full scale-110 select-none"
+              />
+            </span>
+          </span>
+        </a>
+        {down && (
+          <button
+            type="button"
+            onClick={goUp}
+            aria-label={t('mascot.backToTop')}
+            className="vv-pop vv-up-pill pointer-events-auto absolute -bottom-1 left-1/2 flex min-h-[32px] -translate-x-1/2 items-center gap-1 whitespace-nowrap rounded-brand px-2.5 font-mono text-xs font-bold"
+          >
+            {t('mascot.up')}
           </button>
-        ) : (
-          <a href={waLink(generalMessage(lang))} target="_blank" rel="noopener noreferrer" aria-label={t('mascot.helloAria')} className={actClass}>
-            {content}
-          </a>
         )}
         <button
           type="button"
           onClick={hide}
           aria-label={t('mascot.hide')}
           title={t('mascot.hide')}
-          className="vv-mascot-close vv-press absolute right-4 top-12 flex h-8 w-8 items-center justify-center rounded-brand bg-card text-navy shadow-hard-sm"
+          className="vv-mascot-close vv-press pointer-events-auto absolute right-3 top-2 flex h-8 w-8 items-center justify-center rounded-brand bg-card text-navy shadow-hard-sm"
           style={{ border: 'var(--border-hard)' }}
         >
           <IconClose width="14" height="14" />
@@ -177,11 +185,12 @@ function DesktopMascot() {
 
 function MiniMascot() {
   const { t } = useLocale()
+  const mascotSrc = useMascotSrc()
   const { pathname } = useLocation()
   const shown = useScrolledPast(MINI_SCROLL_THRESHOLD)
   if (!shown) return null
   // En la ficha de producto el celular tiene la barra de compra fija abajo: el botón sube por encima.
-  const bottom = pathname.startsWith('/p/') ? 'bottom-[92px] lg:bottom-5' : 'bottom-5'
+  const bottom = pathname.startsWith('/p/') ? 'bottom-[164px]' : 'bottom-[88px]'
 
   return (
     <button
@@ -190,11 +199,11 @@ function MiniMascot() {
       onClick={scrollToTop}
       aria-label={t('mascot.backToTop')}
       title={t('mascot.backToTop')}
-      className={`vv-pop vv-fab fixed right-4 z-20 h-14 w-14 rounded-full min-[1440px]:hidden ${bottom}`}
+      className={`vv-pop vv-fab fixed right-4 z-20 h-14 w-14 rounded-full lg:hidden ${bottom}`}
     >
       {/* Más grande que el círculo y alineada abajo: el gorro y la carita sobresalen por arriba */}
       <img
-        src={BRAND.mascot}
+        src={mascotSrc}
         alt=""
         width="84"
         height="84"
@@ -212,11 +221,33 @@ function MiniMascot() {
   )
 }
 
+/** WhatsApp siempre a mano (CTA de contacto): abajo a la derecha, bajo la mascota. */
+function WhatsAppButton() {
+  const { t, lang } = useLocale()
+  const { pathname } = useLocation()
+  // En la ficha de producto el celular tiene la barra de compra fija abajo: el botón sube por encima.
+  const bottom = pathname.startsWith('/p/') ? 'bottom-[92px] lg:bottom-5' : 'bottom-5'
+  return (
+    <a
+      href={waLink(generalMessage(lang))}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={t('nav.contactAria')}
+      title={t('nav.contactAria')}
+      data-testid="whatsapp-fab"
+      className={`vv-fab vv-fab-wa fixed right-4 z-20 flex h-14 w-14 items-center justify-center rounded-full ${bottom}`}
+    >
+      <IconWhatsApp width="28" height="28" />
+    </a>
+  )
+}
+
 export default function FloatingMascot() {
   return (
     <>
       <DesktopMascot />
       <MiniMascot />
+      <WhatsAppButton />
     </>
   )
 }

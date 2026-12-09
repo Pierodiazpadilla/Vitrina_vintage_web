@@ -47,9 +47,10 @@ describe('Selectores del header', () => {
     expect(within(nav).getByRole('link', { name: 'Pre-orders' })).toBeInTheDocument()
     expect(within(nav).getByRole('button', { name: 'Collections' })).toBeInTheDocument()
     expect(screen.getAllByRole('searchbox', { name: 'Search the catalog' })[0]).toHaveAttribute('placeholder', 'What collection are you looking for?')
-    expect(within(screen.getByTestId('card-VR1111')).getByRole('button', { name: 'Add to cart' })).toBeInTheDocument()
+    expect(within(screen.getByTestId('card-VR1111')).getByRole('button', { name: 'COLLECT' })).toBeInTheDocument()
     expect(screen.getAllByRole('searchbox', { name: 'Search the catalog' }).length).toBeGreaterThan(0)
-    expect(screen.getByText('SAFE PURCHASE')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'NEW ARRIVALS' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'EXPLORE YOUR SHOWCASE' })).toBeInTheDocument()
     expect(screen.getByText(/COLLECTORS LIKE YOU/)).toBeInTheDocument()
     expect(JSON.parse(localStorage.getItem(LANG_KEY))).toBe('en')
     await waitFor(() => expect(document.documentElement.lang).toBe('en'))
@@ -90,7 +91,7 @@ describe('Productos en inglés', () => {
     renderStore()
     expect(within(screen.getByTestId('card-DB1082')).getByRole('link', { name: 'Dragon Ball Z 3 albums' })).toBeInTheDocument()
     expect(within(screen.getByTestId('card-VR1111')).getByRole('link', { name: 'Álbum STRANGER THINGS' })).toBeInTheDocument()
-    expect(within(screen.getByTestId('card-DB1082')).getByText('Sealed')).toBeInTheDocument()
+    expect(within(screen.getByTestId('card-DB1082')).getByRole('link', { name: 'See details of Dragon Ball Z 3 albums' })).toBeInTheDocument()
   })
 
   it('detalle: título, estado, datos y botones traducidos', async () => {
@@ -102,7 +103,7 @@ describe('Productos en inglés', () => {
     const facts = screen.getByText('Condition').closest('dl')
     expect(within(facts).getByText('Sealed')).toBeInTheDocument()
     expect(within(facts).getByText('Category')).toBeInTheDocument()
-    expect(within(screen.getByTestId('buy-bar')).getByRole('button', { name: 'Add to cart' })).toBeInTheDocument()
+    expect(within(screen.getByTestId('buy-bar')).getByRole('button', { name: 'COLLECT' })).toBeInTheDocument()
   })
 
   it('preventa sin precio: "Price on request" sin convertir', () => {
@@ -159,10 +160,19 @@ describe('Filtros de precio en USD', () => {
 })
 
 describe('store_settings en la tienda', () => {
+  const DEFAULTS = { mascot_variant: 'christmas', background_image_url: null }
+
   it('normaliza el valor de Supabase y nunca deja un tipo de cambio inválido', () => {
-    expect(normalizeSettings({ usd_exchange_rate: '3.8000' })).toEqual({ usd_exchange_rate: 3.8 })
-    expect(normalizeSettings({ usd_exchange_rate: 0 })).toEqual({ usd_exchange_rate: DEFAULT_USD_RATE })
-    expect(normalizeSettings(null)).toEqual({ usd_exchange_rate: DEFAULT_USD_RATE })
+    expect(normalizeSettings({ usd_exchange_rate: '3.8000' })).toEqual({ usd_exchange_rate: 3.8, ...DEFAULTS })
+    expect(normalizeSettings({ usd_exchange_rate: 0 })).toEqual({ usd_exchange_rate: DEFAULT_USD_RATE, ...DEFAULTS })
+    expect(normalizeSettings(null)).toEqual({ usd_exchange_rate: DEFAULT_USD_RATE, ...DEFAULTS })
+  })
+
+  it('normaliza la apariencia: mascota válida y fondo solo con URL http(s) o ruta', () => {
+    expect(normalizeSettings({ mascot_variant: 'normal', background_image_url: 'https://x.test/bg.webp' }))
+      .toMatchObject({ mascot_variant: 'normal', background_image_url: 'https://x.test/bg.webp' })
+    expect(normalizeSettings({ mascot_variant: 'pirata', background_image_url: 'javascript:alert(1)' }))
+      .toMatchObject(DEFAULTS)
   })
 
   it('fetchStoreSettings lee la fila 1; sin cliente devuelve el default', async () => {
@@ -170,10 +180,11 @@ describe('store_settings en la tienda', () => {
     const q = {
       select: (c) => { calls.push(['select', c]); return q },
       eq: (k, v) => { calls.push(['eq', k, v]); return q },
-      maybeSingle: async () => ({ data: { usd_exchange_rate: '3.9000' }, error: null }),
+      maybeSingle: async () => ({ data: { usd_exchange_rate: '3.9000', mascot_variant: 'normal' }, error: null }),
     }
-    expect(await fetchStoreSettings({ from: (t) => { calls.push(['from', t]); return q } })).toEqual({ usd_exchange_rate: 3.9 })
-    expect(calls).toEqual([['from', 'store_settings'], ['select', 'usd_exchange_rate'], ['eq', 'id', 1]])
-    expect(await fetchStoreSettings(null)).toEqual({ usd_exchange_rate: DEFAULT_USD_RATE })
+    expect(await fetchStoreSettings({ from: (t) => { calls.push(['from', t]); return q } }))
+      .toEqual({ usd_exchange_rate: 3.9, mascot_variant: 'normal', background_image_url: null })
+    expect(calls).toEqual([['from', 'store_settings'], ['select', 'usd_exchange_rate, mascot_variant, background_image_url'], ['eq', 'id', 1]])
+    expect(await fetchStoreSettings(null)).toEqual({ usd_exchange_rate: DEFAULT_USD_RATE, ...DEFAULTS })
   })
 })

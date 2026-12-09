@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderApp } from './helpers.jsx'
 import { PRODUCTS, byCode } from '../fixtures/products.js'
@@ -19,6 +19,12 @@ const deliveryNames = (dialog) =>
 const paymentNames = (dialog) =>
   within(within(dialog).getByRole('group', { name: 'Pago' })).getAllByRole('radio').map((r) => r.closest('label').querySelector('.font-bold').textContent)
 
+// El panel se carga con lazy(): se precarga el módulo para que la primera prueba no pague su transformación
+// bajo carga (era la causa del fallo intermitente de "al abrir revalida y muestra los avisos").
+beforeAll(async () => {
+  await import('../../src/features/cart/CartPanel.jsx')
+})
+
 beforeEach(() => localStorage.clear())
 
 describe('Lista de pedido y checkout', () => {
@@ -28,12 +34,13 @@ describe('Lista de pedido y checkout', () => {
       p.code === 'DB1082' ? { ...p, status: 'sold' } : p.code === 'VR1111' ? { ...p, stock: 2 } : p)
     renderApp('/', { products })
     const dialog = await openPanel()
-    const status = within(dialog).getByRole('status')
-    expect(status).toHaveTextContent('DB1082 ya fue vendido')
+    // el panel se carga diferido: el aviso de revalidación puede llegar un instante después
+    const status = await within(dialog).findByRole('status', {}, { timeout: 5000 })
+    await waitFor(() => expect(status).toHaveTextContent('DB1082 ya fue vendido'), { timeout: 5000 })
     expect(status).toHaveTextContent(/VR1111: solo quedan 2/)
     expect(within(dialog).queryByTestId('line-DB1082')).toBeNull()
     expect(within(within(dialog).getByTestId('line-VR1111')).getByText('2')).toBeInTheDocument()
-  })
+  }, 15000)
 
   it('lista vacía invita a ver el catálogo', async () => {
     renderApp('/')

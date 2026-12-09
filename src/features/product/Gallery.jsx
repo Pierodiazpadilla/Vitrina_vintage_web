@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react'
 import ProductImage from '../catalog/ProductImage.jsx'
-import { IconArrow } from '../layout/icons.jsx'
+import { IconArrow, IconZoomIn } from '../layout/icons.jsx'
 import ZoomImage from './ZoomImage.jsx'
+import ImageViewer from './ImageViewer.jsx'
 import { useLocale } from '../../lib/locale.jsx'
 
 export const SWIPE_MIN = 40
@@ -10,6 +11,7 @@ export default function Gallery({ images = [], title, children }) {
   const { t } = useLocale()
   const [index, setIndex] = useState(0)
   const [zoom, setZoom] = useState(null) // null | 'hover' | 'tap'
+  const [viewer, setViewer] = useState(false)
   const tapZoom = zoom === 'tap'
   const touch = useRef(null)
   const count = images.length
@@ -64,12 +66,25 @@ export default function Gallery({ images = [], title, children }) {
             </button>
           </>
         )}
+        {count > 0 && !tapZoom && (
+          <button
+            type="button"
+            onClick={() => setViewer(true)}
+            aria-label={t('viewer.open')}
+            title={t('viewer.open')}
+            data-testid="gallery-zoom"
+            className="vv-img-action absolute bottom-1 left-1 z-10"
+          >
+            <span><IconZoomIn width="20" height="20" /></span>
+          </button>
+        )}
         {count > 1 && (
           <span className="pointer-events-none absolute bottom-2 right-2 rounded-[3px] bg-navy px-2 py-1 font-mono text-xs text-card" aria-live="polite">
             {safeIndex + 1}/{count}
           </span>
         )}
       </div>
+      {viewer && <ImageViewer images={images} title={title} start={safeIndex} onClose={() => setViewer(false)} />}
       <p className="mt-2 hidden text-xs text-muted md:block" aria-hidden="true">{t('gallery.hintMouse')}</p>
       <p className="mt-2 text-xs text-muted md:hidden" aria-hidden="true">{t('gallery.hintTouch')}</p>
       {count > 1 && (

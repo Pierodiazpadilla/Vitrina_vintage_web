@@ -1,12 +1,52 @@
 // Banners de la portada: subir, activar/desactivar, reordenar y eliminar.
 import { useEffect, useState } from 'react'
-import { changedOrder, normalizeLink, withSortOrder } from '../../shared/banners.js'
+import { changedOrder, DEFAULT_EDGE_STYLE, edgeStyleOf, normalizeLink, withSortOrder } from '../../shared/banners.js'
 import { moveItem } from '../../shared/imageList.js'
 import LoadingFace from '../catalog/LoadingFace.jsx'
+import BannerImage from '../catalog/BannerImage.jsx'
+import { WIDE_FRAME } from '../catalog/BannerCarousel.jsx'
 import { useAdminApi } from './adminApi.js'
 
-const EMPTY = { title: '', subtitle: '', link_url: '', is_active: true }
+const EMPTY = { title: '', subtitle: '', link_url: '', is_active: true, edge_style: DEFAULT_EDGE_STYLE }
 const small = 'vv-btn vv-btn-ghost min-h-[44px] px-3 text-sm'
+const EDGE_OPTIONS = [
+  { value: 'blur', label: 'Desenfoque del flyer' },
+  { value: 'solid', label: 'Borde sólido azul marino' },
+]
+
+/** Elección del relleno de los costados: dos botones con aria-pressed (táctiles, 44 px). */
+function EdgeStylePicker({ value, onChange, disabled = false, label = 'Bordes laterales' }) {
+  return (
+    <div role="group" aria-label={label} className="flex flex-wrap items-center gap-2">
+      <span className="text-sm font-bold">{label}:</span>
+      {EDGE_OPTIONS.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          disabled={disabled}
+          aria-pressed={value === o.value}
+          onClick={() => onChange(o.value)}
+          className={`${small} ${value === o.value ? '!bg-navy !text-card' : ''}`}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** Vista previa con el mismo marco y comportamiento que la portada (imagen entera + costados rellenos). */
+function BannerPreview({ banner, alt, className = '' }) {
+  return (
+    <div
+      data-testid="banner-preview"
+      className={`relative w-full overflow-hidden rounded-brand bg-[var(--color-brand-navy)] ${className}`}
+      style={{ border: 'var(--border-hard)' }}
+    >
+      <BannerImage banner={banner} alt={alt} eager />
+    </div>
+  )
+}
 
 function NewBannerForm({ api, nextOrder, onCreated }) {
   const [form, setForm] = useState(EMPTY)
@@ -59,8 +99,18 @@ function NewBannerForm({ api, nextOrder, onCreated }) {
           }}
         />
       </label>
-      <p className="text-xs text-muted">Formato horizontal 16:9 (recomendado 1280 × 720 px). Va en la portada junto a la consola de preventas; deja el texto lejos de los bordes.</p>
-      {preview && <img src={preview} alt="Vista previa del banner" className="aspect-video w-full rounded-brand bg-card object-cover" style={{ border: 'var(--border-hard)' }} />}
+      <p className="text-xs text-muted">
+        Cualquier proporción (vertical, cuadrada, 16:9 o panorámica) se muestra <strong>entera</strong>, sin recortes, a todo el ancho de la portada.
+        Para llenar el ancho sin bordes laterales se recomienda <span className="font-mono">1920 × 720 px</span>.
+      </p>
+      <EdgeStylePicker value={form.edge_style} onChange={(edge_style) => set({ edge_style })} />
+      {preview && (
+        <BannerPreview
+          banner={{ image_url: preview, edge_style: form.edge_style }}
+          alt="Vista previa del banner"
+          className={WIDE_FRAME}
+        />
+      )}
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block">
           <span className="mb-1 block text-sm font-bold">Título (opcional)</span>
@@ -113,6 +163,11 @@ export default function BannersAdmin() {
     setList(next)
   })
 
+  const setEdge = (b, edge_style) => run(async () => {
+    const updated = await api.updateBanner(b.id, { edge_style })
+    setList((l) => l.map((x) => (x.id === b.id ? updated : x)))
+  })
+
   const toggle = (b) => run(async () => {
     const updated = await api.updateBanner(b.id, { is_active: !b.is_active })
     setList((l) => l.map((x) => (x.id === b.id ? updated : x)))
@@ -153,13 +208,23 @@ export default function BannersAdmin() {
           {list.map((b, i) => (
             <li key={b.id} className="vv-box p-3" data-testid={`banner-row-${i}`}>
               <div className="flex flex-wrap items-start gap-3">
-                <img src={b.image_url} alt="" className={`aspect-video w-40 shrink-0 rounded-[3px] bg-card object-cover ${b.is_active ? '' : 'opacity-50 grayscale'}`} />
+                <div className={`w-full shrink-0 sm:w-72 ${b.is_active ? '' : 'opacity-50 grayscale'}`}>
+                  <BannerPreview banner={b} alt="" className="aspect-[8/3]" />
+                </div>
                 <div className="min-w-0 flex-1">
                   <p className="font-mono text-xs text-muted">#{i + 1} · {b.is_active ? 'Activo' : 'Inactivo'}</p>
                   <p className="font-title font-semibold leading-snug">{b.title || 'Sin título'}</p>
                   {b.subtitle && <p className="text-sm text-muted">{b.subtitle}</p>}
                   {b.link_url && <p className="truncate font-mono text-xs">{b.link_url}</p>}
                 </div>
+              </div>
+              <div className="mt-3">
+                <EdgeStylePicker
+                  value={edgeStyleOf(b)}
+                  disabled={busy}
+                  onChange={(edge) => edge !== edgeStyleOf(b) && setEdge(b, edge)}
+                  label={`Bordes laterales del banner ${i + 1}`}
+                />
               </div>
               <div className="mt-3 flex flex-wrap gap-2">
                 <button type="button" disabled={busy || i === 0} onClick={() => move(i, -1)} aria-label={`Mover banner ${i + 1} antes`} className={small}>↑</button>

@@ -41,6 +41,8 @@ export function activeChips(filters, { lang = 'es', currency = 'PEN', rate } = {
   for (const tag of filters.tags ?? []) {
     chips.push({ key: `tag-${tag}`, label: tagLabel(t, tag), clear: (f) => ({ ...f, tags: toggle(f.tags, tag) }) })
   }
+  if (filters.type) chips.push({ key: 'type', label: t(`type.${filters.type}`), clear: (f) => ({ ...f, type: undefined }) })
+  if (filters.most) chips.push({ key: 'most', label: t('filters.mostRequested'), clear: (f) => ({ ...f, most: undefined }) })
   if (filters.preorder) chips.push({ key: 'pre', label: t('filters.preorders'), clear: (f) => ({ ...f, preorder: undefined }) })
   if (filters.discount) chips.push({ key: 'off', label: t('filters.withDiscount'), clear: (f) => ({ ...f, discount: undefined }) })
   if (filters.min != null) chips.push({ key: 'min', label: t('filters.minChip', { price: price(filters.min) }), clear: (f) => ({ ...f, min: undefined }) })

@@ -2,7 +2,10 @@
 import { CATEGORIES } from './catalogRules.js'
 import { filterProducts } from './search.js'
 
-const cat = (slug, id = slug) => ({ id, label: CATEGORIES[slug], filters: { cat: [slug] } })
+const cat = (slug, id = slug) => ({ id, label: CATEGORIES[slug] ?? slug, filters: { cat: [slug] } })
+
+/** Ítem de navegación de una categoría (de la base o fija). */
+export const categoryNavItem = (slug) => cat(slug)
 
 export const NAV_ITEMS = [
   { id: 'preventas', label: 'Preventas', filters: { preorder: true } },
@@ -10,7 +13,6 @@ export const NAV_ITEMS = [
   cat('pokemon'),
   cat('caballeros-del-zodiaco'),
   cat('digimon'),
-  cat('anime'),
   cat('futbol'),
   cat('variado'),
   { id: 'retro', label: 'Retro', filters: { era: 'retro' } },
@@ -29,8 +31,6 @@ export function visibleNavItems(products) {
 }
 
 /** Menú "Colecciones ▾" del header, en este orden. */
-export const COLLECTIONS = ['dragon-ball', 'pokemon', 'caballeros-del-zodiaco', 'digimon', 'futbol', 'variado', 'anime']
-  .map((slug) => NAV_ITEMS.find((item) => item.id === slug))
 
 export const PREORDERS_ITEM = NAV_ITEMS.find((item) => item.id === 'preventas')
 export const OFFERS_ITEM = NAV_ITEMS.find((item) => item.id === 'ofertas')

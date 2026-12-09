@@ -3,6 +3,7 @@ import { normalizeText } from './text.js'
 import { CATEGORIES } from './catalogRules.js'
 import { LICENSE_TYPES, licenseOf } from './license.js'
 import { unitPrice } from './pricing.js'
+import { DEFAULT_PRODUCT_TYPE, PRODUCT_TYPES } from './taxonomy.js'
 
 const VISIBLE = new Set(['published', 'sold'])
 const compactCode = (s) => normalizeText(s).replace(/[\s-]/g, '')
@@ -27,7 +28,7 @@ export function searchProducts(products, query) {
   return [...exact, ...rest]
 }
 
-/** filters: { q, cat[], orig, era, tags[], preorder, discount, min, max, sold } */
+/** filters: { q, cat[], orig, era, type, tags[], preorder, discount, most, min, max, sold } */
 export function filterProducts(products, filters = {}) {
   const base = filters.q ? searchProducts(products, filters.q) : products
   return base.filter((p) => {
@@ -36,6 +37,8 @@ export function filterProducts(products, filters = {}) {
     if (filters.cat?.length && !filters.cat.includes(p.category)) return false
     if (filters.orig && licenseOf(p) !== filters.orig) return false
     if (filters.era && p.era !== filters.era) return false
+    if (filters.type && (p.product_type || DEFAULT_PRODUCT_TYPE) !== filters.type) return false
+    if (filters.most && !p.is_most_requested) return false
     if (filters.tags?.length && !filters.tags.every((t) => (p.tags ?? []).includes(t))) return false
     if (filters.preorder && !p.is_preorder) return false
     if (filters.discount && !(Number(p.discount_percent) > 0)) return false
@@ -76,9 +79,9 @@ export function sortProducts(products, sort = 'new') {
 // ───────────────────────── URL ─────────────────────────
 
 const LIST_KEYS = ['cat', 'tags']
-const FLAG_KEYS = ['preorder', 'discount', 'sold']
+const FLAG_KEYS = ['preorder', 'discount', 'most', 'sold']
 const NUM_KEYS = ['min', 'max']
-const ENUMS = { orig: LICENSE_TYPES, era: ['retro', 'moderna'], sort: Object.keys(SORTS) }
+const ENUMS = { orig: LICENSE_TYPES, era: ['retro', 'moderna'], type: PRODUCT_TYPES, sort: Object.keys(SORTS) }
 
 export function filtersFromParams(params) {
   const f = {}

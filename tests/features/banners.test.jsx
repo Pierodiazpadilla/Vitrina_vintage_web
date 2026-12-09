@@ -74,6 +74,33 @@ describe('BannerCarousel', () => {
   })
 })
 
+describe('Banner sin recortes', () => {
+  it('imagen entera (object-contain) sobre la misma imagen difuminada y decorativa', () => {
+    renderCarousel([banner('a')])
+    const main = screen.getByRole('img', { name: 'Banner a' })
+    expect(main).toHaveClass('object-contain', 'h-full', 'w-full', 'relative', 'z-10')
+    const backdrop = screen.getByTestId('banner-backdrop')
+    expect(backdrop).toHaveAttribute('aria-hidden', 'true')
+    expect(backdrop).toHaveAttribute('alt', '')
+    expect(backdrop).toHaveClass('object-cover', 'scale-110', 'blur-2xl', 'brightness-75')
+    expect(backdrop.getAttribute('src')).toBe(main.getAttribute('src'))
+    expect(screen.getAllByRole('img')).toHaveLength(1)
+  })
+
+  it('"solid": sin capa difuminada, solo el marco azul marino', () => {
+    renderCarousel([banner('a', { edge_style: 'solid' })])
+    expect(screen.queryByTestId('banner-backdrop')).toBeNull()
+    expect(screen.getByTestId('banner-image')).toHaveAttribute('data-edge', 'solid')
+    expect(screen.getByTestId('banner-image').className).toMatch(/bg-\[var\(--color-brand-navy\)\]/)
+  })
+
+  it('un valor desconocido cae en desenfoque; el título queda por encima de las capas', () => {
+    renderCarousel([banner('a', { edge_style: 'rainbow' })])
+    expect(screen.getByTestId('banner-image')).toHaveAttribute('data-edge', 'blur')
+    expect(screen.getByText('Banner a').parentElement).toHaveClass('z-20')
+  })
+})
+
 describe('Portada con banners', () => {
   const renderHome = (banners) => render(
     <MemoryRouter initialEntries={['/']}>
@@ -93,23 +120,20 @@ describe('Portada con banners', () => {
     expect(screen.queryByRole('region', { name: 'Promociones' })).toBeNull()
   })
 
-  it('bento: el banner va arriba junto a la consola, antes de "Explora la vitrina", y una sola vez', () => {
+  it('los banners van a todo el ancho, arriba de "Nuevos ingresos" y "Explora tu vitrina", una sola vez', () => {
     renderHome([banner('a'), banner('b')])
-    const bento = screen.getByTestId('hero-bento')
-    const promo = within(bento).getByRole('region', { name: 'Promociones' })
-    const consoleBox = within(bento).getByTestId('hero')
-    expect(promo.compareDocumentPosition(consoleBox) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const wrap = screen.getByTestId('home-banners')
+    const promo = within(wrap).getByRole('region', { name: 'Promociones' })
+    expect(wrap.className).toMatch(/w-full px-4 md:px-6 lg:px-8/)
     expect(screen.getAllByRole('region', { name: 'Promociones' })).toHaveLength(1)
-    const explore = screen.getByRole('heading', { name: /explora la vitrina/i })
-    expect(bento.compareDocumentPosition(explore) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    // marco 16:9 en móvil; en escritorio toma el alto de la consola y la imagen lo cubre entero
-    expect(within(promo).getByTestId('banner-frame').className).toMatch(/aspect-video.*lg:aspect-auto/)
-    expect(within(promo).getAllByRole('img')[0].className).toMatch(/h-full w-full.*object-cover/)
-    expect(promo.className).toMatch(/lg:col-span-8/)
-    expect(consoleBox.className).toMatch(/lg:col-span-4/)
-    // sin cuadro blanco de presentación, pero la página conserva su título
-    expect(screen.queryByTestId('hero-intro')).toBeNull()
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/preventas|destacados/i)
+    const intro = screen.getByTestId('home-intro')
+    expect(promo.compareDocumentPosition(intro) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // alto cómodo y fijo por breakpoint; la imagen nunca se recorta
+    expect(within(promo).getByTestId('banner-frame').className).toMatch(/h-\[240px\] sm:h-\[340px\] lg:h-\[440px\] xl:h-\[480px\]/)
+    expect(within(promo).getByRole('img', { name: 'Banner a' }).className).toMatch(/object-contain/)
+    expect(within(promo).getByRole('img', { name: 'Banner a' }).className).not.toMatch(/object-cover/)
+    // la página conserva su título
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/Vitrina Vintage/)
   })
 
   it('el título del banner va superpuesto sobre la imagen, no en una franja aparte', () => {
@@ -118,11 +142,12 @@ describe('Portada con banners', () => {
     expect(within(slide).getByText('Reserva ya').closest('.absolute')).not.toBeNull()
   })
 
-  it('sin banners activos la presentación de preventas ocupa la columna izquierda', () => {
+  it('sin banners activos la portada empieza con "Nuevos ingresos" y "Explora tu vitrina"', () => {
     renderHome([])
-    const intro = within(screen.getByTestId('hero-bento')).getByTestId('hero-intro')
-    expect(intro.className).toMatch(/lg:col-span-8/)
-    expect(within(intro).getByRole('heading', { level: 1 })).toBeInTheDocument()
+    expect(screen.queryByTestId('home-banners')).toBeNull()
+    const intro = screen.getByTestId('home-intro')
+    expect(within(intro).getByRole('region', { name: 'NUEVOS INGRESOS' })).toBeInTheDocument()
+    expect(within(intro).getByRole('heading', { name: 'EXPLORA TU VITRINA' })).toBeInTheDocument()
   })
 })
 
@@ -156,6 +181,30 @@ describe('Admin → Banners', () => {
     await screen.findByRole('heading', { name: 'BANNERS' }, { timeout: 5000 })
     return api
   }
+
+  it('vista previa con el mismo marco de la portada y la ayuda de proporciones', async () => {
+    await setup()
+    const form = screen.getByRole('form', { name: 'Nuevo banner' })
+    expect(form).toHaveTextContent(/se muestra entera/)
+    expect(form).toHaveTextContent('1920 × 720 px')
+    fireEvent.change(screen.getByTestId('banner-file'), { target: { files: [new File(['x'], 'b.jpg', { type: 'image/jpeg' })] } })
+    const preview = within(form).getByTestId('banner-preview')
+    expect(preview.className).toMatch(/lg:h-\[440px\]/)
+    expect(within(preview).getByRole('img', { name: 'Vista previa del banner' })).toHaveClass('object-contain')
+    expect(within(preview).getByTestId('banner-backdrop')).toBeInTheDocument()
+    await userEvent.click(within(form).getByRole('button', { name: 'Borde sólido azul marino' }))
+    expect(within(form).getByRole('button', { name: 'Borde sólido azul marino' })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(preview).queryByTestId('banner-backdrop')).toBeNull()
+  })
+
+  it('cambiar el borde de un banner existente lo guarda', async () => {
+    const api = await setup()
+    const row = within(screen.getByTestId('banner-row-0'))
+    expect(row.getByRole('button', { name: 'Desenfoque del flyer' })).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.click(row.getByRole('button', { name: 'Borde sólido azul marino' }))
+    await waitFor(() => expect(api.updateBanner).toHaveBeenCalledWith('a', { edge_style: 'solid' }))
+    expect(await row.findByRole('button', { name: 'Borde sólido azul marino', pressed: true })).toBeInTheDocument()
+  })
 
   it('aparece en la navegación del panel y lista los banners', async () => {
     await setup()
@@ -205,7 +254,7 @@ describe('Admin → Banners', () => {
     await userEvent.type(within(form).getByLabelText('Enlace (opcional)'), '/?cat=mundiales')
     await userEvent.click(within(form).getByRole('button', { name: 'Subir banner' }))
     await waitFor(() => expect(api.createBanner).toHaveBeenCalledWith(
-      expect.objectContaining({ title: 'Preventa', link_url: '/?cat=mundiales', is_active: true, sort_order: 2 }),
+      expect.objectContaining({ title: 'Preventa', link_url: '/?cat=mundiales', is_active: true, sort_order: 2, edge_style: 'blur' }),
       expect.any(File),
     ))
     expect(await screen.findByTestId('banner-row-2')).toHaveTextContent('Preventa')

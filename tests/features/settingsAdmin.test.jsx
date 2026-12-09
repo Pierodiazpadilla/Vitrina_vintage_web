@@ -60,3 +60,34 @@ describe('Admin → Configuración (tipo de cambio)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('permission denied')
   })
 })
+
+describe('Admin → Configuración (apariencia)', () => {
+  it('alterna la mascota entre navideña y normal', async () => {
+    const api = await setup()
+    const christmas = screen.getByRole('button', { name: 'Versión navideña' })
+    const normal = screen.getByRole('button', { name: 'Versión normal' })
+    expect(christmas).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.click(normal)
+    await waitFor(() => expect(api.updateMascotVariant).toHaveBeenCalledWith('normal'))
+    expect(await screen.findByText('Mascota cambiada a: Versión normal.')).toHaveAttribute('role', 'status')
+    expect(normal).toHaveAttribute('aria-pressed', 'true')
+    // tocar la versión ya activa no vuelve a guardar
+    await userEvent.click(normal)
+    expect(api.updateMascotVariant).toHaveBeenCalledTimes(1)
+  })
+
+  it('sube una imagen de fondo y la puede quitar', async () => {
+    const api = await setup()
+    expect(screen.getByTestId('background-none')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Subir fondo' })).toBeDisabled()
+    const file = new File(['x'], 'fondo.png', { type: 'image/png' })
+    await userEvent.upload(screen.getByLabelText('Elegir imagen de fondo'), file)
+    await userEvent.click(screen.getByRole('button', { name: 'Subir fondo' }))
+    await waitFor(() => expect(api.uploadBackground).toHaveBeenCalledWith(file, undefined))
+    expect(await screen.findByRole('img', { name: 'Vista previa del fondo actual' })).toHaveAttribute('src', 'https://cdn.test/backgrounds/bg.webp')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Quitar fondo' }))
+    await waitFor(() => expect(api.removeBackground).toHaveBeenCalledWith('https://cdn.test/backgrounds/bg.webp'))
+    expect(await screen.findByTestId('background-none')).toBeInTheDocument()
+  })
+})

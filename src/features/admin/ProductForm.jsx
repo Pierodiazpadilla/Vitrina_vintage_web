@@ -1,11 +1,18 @@
 // Formulario de producto compartido por revisión, alta y edición.
-// compact: versión apretada para la revisión rápida (campos más bajos, 3 columnas, bloques plegables).
-import { createContext, useContext, useState } from 'react'
-import { CATEGORIES } from '../../shared/catalogRules.js'
+// Arriba, en 4 filas, lo que se revisa siempre; abajo, barras plegables (cerradas por defecto) con un resumen.
+// compact: versión apretada para la revisión rápida (campos más bajos).
+// Etiquetas, licencia y época sincronizan en segundo plano sus filtros de catalog_filters (grupos estado,
+// licencia y epoca); en "Filtros adicionales" solo se eligen los demás.
+import { createContext, useContext, useEffect, useState } from 'react'
 import { TAG_LABELS } from '../catalog/Badges.jsx'
 import { LICENSE_LABEL_KEYS, LICENSE_TYPES, isOriginalFor, licenseOf } from '../../shared/license.js'
 import { useLocale } from '../../lib/locale.jsx'
 import ComplementarySelector from './ComplementarySelector.jsx'
+import { useTaxonomy } from './taxonomy.jsx'
+import {
+  DEFAULT_PRODUCT_TYPE, PRODUCT_TYPES, PRODUCT_TYPE_KEYS, categoryOptions, groupFilters, isBuiltinFilter,
+  subcategoryOptions, syncBuiltinFilters, taxonName,
+} from '../../shared/taxonomy.js'
 
 const WARNING_LABELS = {
   price_missing: 'No se leyó el precio',
@@ -22,12 +29,14 @@ export const warningLabel = (w) => WARNING_LABELS[w] ?? w
 
 const CompactContext = createContext(false)
 
-/** span: columnas que ocupa en la grilla de 6 (2 = un tercio, 3 = mitad, 6 = toda la fila). */
-function Field({ label, children, span = 3, wide = false, hint }) {
+// Clases completas (Tailwind no ve clases armadas con plantillas).
+const SPAN = { 3: 'sm:col-span-3', 4: 'sm:col-span-4', 6: 'sm:col-span-6', 8: 'sm:col-span-8', 12: 'sm:col-span-12' }
+
+/** span: columnas que ocupa en la grilla de 12 (3 = un cuarto, 4 = un tercio, 6 = mitad, 12 = toda la fila). */
+function Field({ label, children, span = 6, wide = false, hint, className = '' }) {
   const compact = useContext(CompactContext)
-  const cols = { 2: 'sm:col-span-2', 3: 'sm:col-span-3', 6: 'sm:col-span-6' }[wide ? 6 : span]
   return (
-    <label className={`block ${cols}`}>
+    <label className={`block ${SPAN[wide ? 12 : span]} ${className}`}>
       <span className={`block font-bold ${compact ? 'mb-0.5 text-xs' : 'mb-1 text-sm'}`}>{label}</span>
       {children}
       {hint && <span className="mt-1 block text-xs text-muted">{hint}</span>}
@@ -35,15 +44,37 @@ function Field({ label, children, span = 3, wide = false, hint }) {
   )
 }
 
+/** Barra plegable: cerrada muestra el título y un resumen corto; abierta, el contenido. */
+function Accordion({ title, summary, children, testId, defaultOpen = false }) {
+  const compact = useContext(CompactContext)
+  const [open, setOpen] = useState(defaultOpen)
+  return (
+    <details
+      open={open}
+      onToggle={(e) => setOpen(e.currentTarget.open)}
+      className="rounded-brand bg-card"
+      style={{ border: 'var(--border-hard)' }}
+      data-testid={testId}
+    >
+      <summary className={`flex cursor-pointer list-none items-center gap-2 px-3 text-sm font-bold ${compact ? 'min-h-[40px]' : 'min-h-[44px]'}`}>
+        <span aria-hidden="true" className="font-mono">{open ? '▾' : '▸'}</span>
+        <span className="shrink-0">{title}</span>
+        {!open && summary && <span className="min-w-0 flex-1 truncate text-right text-xs font-normal text-muted" data-testid={testId && `${testId}-summary`}>{summary}</span>}
+      </summary>
+      <div className={`space-y-3 px-3 pb-3 ${compact ? 'pt-0.5' : 'pt-1'}`}>{children}</div>
+    </details>
+  )
+}
+
 const EN_FIELDS = ['title_en', 'extras_en', 'condition_en']
 
-/** Traducción al inglés: plegada por defecto para no estorbar el flujo rápido; abierta si ya hay algo escrito. */
+/** Traducción al inglés: plegada por defecto; abierta si ya hay algo escrito. */
 function EnglishFields({ value, set }) {
   const compact = useContext(CompactContext)
   const inputClass = `vv-input ${compact ? 'vv-input-compact' : ''}`
   const [open, setOpen] = useState(() => EN_FIELDS.some((k) => String(value[k] ?? '').trim()))
   const field = (key, label, props = {}) => (
-    <Field label={label} wide={props.wide} hint={props.hint}>
+    <Field label={label} wide hint={props.hint}>
       {props.multiline ? (
         <textarea value={value[key] ?? ''} onChange={(e) => set({ [key]: e.target.value })} rows={2} className={`${inputClass} py-2`} />
       ) : (
@@ -63,19 +94,99 @@ function EnglishFields({ value, set }) {
         Traducción al inglés (opcional)
         <span aria-hidden="true" className="font-mono text-lg">{open ? '−' : '+'}</span>
       </summary>
-      <div className="grid gap-3 px-3 pb-3 sm:grid-cols-6">
-        <p className="text-xs text-muted sm:col-span-6">Si lo dejas vacío, la tienda en inglés muestra el texto en español.</p>
-        {field('title_en', 'Título (EN)', { wide: true, placeholder: value.title ? `p. ej. ${value.title}` : undefined })}
-        {field('condition_en', 'Estado (EN)', { wide: true, placeholder: 'Sealed, Complete sticker set…' })}
-        {field('extras_en', 'Incluye (EN)', { wide: true, multiline: true })}
+      <div className="grid gap-3 px-3 pb-3 sm:grid-cols-12">
+        <p className="text-xs text-muted sm:col-span-12">Si lo dejas vacío, la tienda en inglés muestra el texto en español.</p>
+        {field('title_en', 'Título (EN)', { placeholder: value.title ? `p. ej. ${value.title}` : undefined })}
+        {field('condition_en', 'Estado (EN)', { placeholder: 'Sealed, Complete sticker set…' })}
+        {field('extras_en', 'Incluye (EN)', { multiline: true })}
       </div>
     </details>
   )
 }
 
+/** Chips de selección múltiple (etiquetas o filtros). */
+function Chip({ on, onToggle, children, dim = false }) {
+  const compact = useContext(CompactContext)
+  return (
+    <label
+      className={`flex cursor-pointer items-center rounded-brand font-bold ${compact ? 'min-h-[32px] px-2 text-xs' : 'min-h-[40px] px-2.5 text-sm'} ${on ? 'bg-navy text-card' : 'bg-card'} ${dim ? 'opacity-60' : ''}`}
+      style={{ border: 'var(--border-hard)' }}
+    >
+      <input type="checkbox" checked={on} onChange={onToggle} className="sr-only" />
+      {children}
+    </label>
+  )
+}
+
+/** Filtros adicionales (los creados en el panel), agrupados; sin los que reflejan etiquetas/licencia/época. */
+function FilterPicker({ value = [], onChange, extra }) {
+  const { t } = useLocale()
+  const groups = groupFilters(extra, value)
+  const toggle = (id) => onChange(value.includes(id) ? value.filter((x) => x !== id) : [...value, id])
+  if (groups.length === 0) return <p className="text-xs text-muted">{t('admin.filters.empty')}</p>
+  return (
+    <fieldset data-testid="filter-picker" className="space-y-1.5">
+      <legend className="sr-only">{t('admin.form.extraFilters')}</legend>
+      {groups.map(({ group, filters: list }) => (
+        <div key={group} className="flex flex-wrap items-center gap-1.5">
+          <span className="w-full font-mono text-[11px] uppercase text-muted sm:w-20">{t(`admin.filterGroup.${group}`, null, group)}</span>
+          {list.map((f) => (
+            <Chip key={f.id} on={value.includes(f.id)} onToggle={() => toggle(f.id)} dim={f.is_active === false}>{f.name_es}</Chip>
+          ))}
+        </div>
+      ))}
+    </fieldset>
+  )
+}
+
+/** "Más solicitado": casilla compacta en la fila del título. */
+function MostRequestedToggle({ checked, onChange }) {
+  const compact = useContext(CompactContext)
+  const { t } = useLocale()
+  return (
+    <label
+      className={`flex cursor-pointer items-center gap-2 self-end rounded-brand px-2.5 font-bold sm:col-span-3 ${compact ? 'min-h-[38px] text-xs' : 'min-h-[44px] text-sm'} ${checked ? 'bg-[var(--color-primary-tint)]' : 'bg-card'}`}
+      style={{ border: 'var(--border-hard)' }}
+      title={t('admin.mostRequested.hint')}
+      data-testid="most-requested"
+    >
+      <input
+        type="checkbox"
+        role="switch"
+        aria-checked={!!checked}
+        aria-label={t('admin.mostRequested.label')}
+        checked={!!checked}
+        onChange={(e) => onChange(e.target.checked)}
+        className="h-5 w-5 accent-[var(--color-primary-dark)]"
+      />
+      <span aria-hidden="true">{t('admin.mostRequested.short')}</span>
+    </label>
+  )
+}
+
 export default function ProductForm({ value, onChange, errors = [], compact = false }) {
   const { t } = useLocale()
-  const set = (patch) => onChange({ ...value, ...patch })
+  const taxonomy = useTaxonomy()
+  const filters = taxonomy.filters ?? []
+  // Todo cambio pasa por aquí: etiquetas, licencia y época arrastran sus filtros incorporados.
+  const set = (patch) => {
+    const next = { ...value, ...patch }
+    onChange({ ...next, filter_ids: syncBuiltinFilters(next, filters) })
+  }
+
+  // Al abrir un producto (o al llegar la taxonomía), los filtros incorporados se alinean con sus campos.
+  useEffect(() => {
+    const synced = syncBuiltinFilters(value, filters)
+    if (synced !== (value.filter_ids ?? [])) onChange({ ...value, filter_ids: synced })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value.id, filters])
+
+  const categories = categoryOptions(taxonomy.categories, value.category)
+  const subcategories = subcategoryOptions(taxonomy.categories, taxonomy.subcategories, value.category, value.subcategory_id)
+  const extraFilters = filters.filter((f) => !isBuiltinFilter(f))
+  const filterIds = value.filter_ids ?? []
+  const chosenExtra = extraFilters.filter((f) => filterIds.includes(f.id))
+
   const inputClass = `vv-input ${compact ? 'vv-input-compact' : ''}`
   const input = (key, props = {}) => (
     <input
@@ -89,10 +200,18 @@ export default function ProductForm({ value, onChange, errors = [], compact = fa
   const variants = value.variants ?? []
   const isTemp = String(value.code ?? '').toUpperCase().startsWith('TMP-')
   const license = licenseOf(value) ?? ''
+  const gap = compact ? 'gap-2' : 'gap-3'
+
+  const tagSummary = [String(value.condition ?? '').trim(), ...tags.map((tag) => TAG_LABELS[tag] ?? tag)].filter(Boolean).join(' · ')
+  const moreSummary = [
+    String(value.extras ?? '').trim() && t('admin.form.hasExtras'),
+    (value.complementary_product_ids ?? []).length > 0 && t('admin.form.complementsCount', { n: value.complementary_product_ids.length }),
+    EN_FIELDS.some((k) => String(value[k] ?? '').trim()) && 'EN',
+  ].filter(Boolean).join(' · ')
 
   return (
     <CompactContext.Provider value={compact}>
-    <div className={compact ? 'space-y-2.5' : 'space-y-4'}>
+    <div className={compact ? 'space-y-2' : 'space-y-3'}>
       {(value.ocr_warnings ?? []).length > 0 && (
         <ul className="flex flex-wrap gap-1.5" aria-label="Avisos del OCR" data-testid="warnings">
           {value.ocr_warnings.map((w) => (
@@ -101,25 +220,53 @@ export default function ProductForm({ value, onChange, errors = [], compact = fa
         </ul>
       )}
 
-      <div className={`grid sm:grid-cols-6 ${compact ? 'gap-2.5' : 'gap-3'}`}>
-        <Field label="Código" hint={isTemp ? 'Código temporal: cámbialo si el banner tiene uno' : undefined}>
+      <div className={`grid sm:grid-cols-12 ${gap}`}>
+        {/* Fila 1: código, categoría, subcategoría */}
+        <Field label="Código" span={4} hint={isTemp ? 'Código temporal: cámbialo si el banner tiene uno' : undefined}>
           {input('code', { type: 'text', autoComplete: 'off', className: `font-mono uppercase ${isTemp ? '!bg-[var(--color-accent-tint)]' : ''}`, 'data-temp': isTemp || undefined })}
         </Field>
-        <Field label="Categoría">
-          <select value={value.category ?? ''} onChange={(e) => set({ category: e.target.value })} className={inputClass}>
-            <option value="">Elige…</option>
-            {Object.entries(CATEGORIES).map(([slug, label]) => <option key={slug} value={slug}>{label}</option>)}
+        <Field label={t('admin.category.label')} span={4}>
+          {/* Cambiar de categoría limpia la subcategoría (pertenece a la anterior) */}
+          <select value={value.category ?? ''} onChange={(e) => set({ category: e.target.value, subcategory_id: null })} className={inputClass}>
+            <option value="">{t('admin.category.choose')}</option>
+            {categories.map((c) => (
+              <option key={c.id} value={c.slug}>{taxonName(c)}{c.is_active === false ? ` ${t('admin.category.inactive')}` : ''}</option>
+            ))}
+            {value.category && !categories.some((c) => c.slug === value.category) && <option value={value.category}>{value.category}</option>}
           </select>
         </Field>
-        <Field label="Título" wide>{input('title', { type: 'text' })}</Field>
+        <Field label={t('admin.subcategory.label')} span={4}>
+          <select
+            value={value.subcategory_id ?? ''}
+            onChange={(e) => set({ subcategory_id: e.target.value || null })}
+            disabled={subcategories.length === 0}
+            title={value.category && subcategories.length === 0 ? t('admin.subcategory.empty') : undefined}
+            className={inputClass}
+          >
+            <option value="">{t('admin.subcategory.none')}</option>
+            {subcategories.map((s) => <option key={s.id} value={s.id}>{taxonName(s)}</option>)}
+          </select>
+        </Field>
 
-        <Field label="Precio (S/)" span={2} hint={value.is_preorder ? 'En preventa puede quedar vacío: “Precio a consultar”' : undefined}>
+        {/* Fila 2: título, tipo, más solicitado */}
+        <Field label="Título" span={6}>{input('title', { type: 'text' })}</Field>
+        <Field label={t('admin.productType.label')} span={3}>
+          <select value={value.product_type ?? DEFAULT_PRODUCT_TYPE} onChange={(e) => set({ product_type: e.target.value })} className={inputClass}>
+            {PRODUCT_TYPES.map((type) => <option key={type} value={type}>{t(PRODUCT_TYPE_KEYS[type])}</option>)}
+          </select>
+        </Field>
+        <MostRequestedToggle checked={value.is_most_requested} onChange={(on) => set({ is_most_requested: on })} />
+
+        {/* Fila 3: precio, descuento, stock, año */}
+        <Field label="Precio (S/)" span={3} hint={value.is_preorder ? 'En preventa puede quedar vacío' : undefined}>
           {input('price', { type: 'number', inputMode: 'decimal', min: 0, step: '0.01', className: 'font-mono' })}
         </Field>
-        <Field label="Descuento (%)" span={2}>{input('discount_percent', { type: 'number', min: 0, max: 90, className: 'font-mono' })}</Field>
-        <Field label="Stock" span={2}>{input('stock', { type: 'number', min: 0, className: 'font-mono' })}</Field>
+        <Field label="Descuento (%)" span={3}>{input('discount_percent', { type: 'number', min: 0, max: 90, className: 'font-mono' })}</Field>
+        <Field label="Stock" span={3}>{input('stock', { type: 'number', min: 0, className: 'font-mono' })}</Field>
+        <Field label="Año" span={3}>{input('year', { type: 'number', className: 'font-mono' })}</Field>
 
-        <Field label={t('admin.license.label')} span={2}>
+        {/* Fila 4: licencia, época, editorial */}
+        <Field label={t('admin.license.label')} span={4}>
           <select
             value={license}
             onChange={(e) => {
@@ -132,40 +279,52 @@ export default function ProductForm({ value, onChange, errors = [], compact = fa
             {LICENSE_TYPES.map((type) => <option key={type} value={type}>{t(LICENSE_LABEL_KEYS[type])}</option>)}
           </select>
         </Field>
-        <Field label="Época" span={2}>
+        <Field label="Época" span={4}>
           <select value={value.era ?? ''} onChange={(e) => set({ era: e.target.value || null })} className={inputClass}>
             <option value="">Sin definir</option>
             <option value="retro">Retro</option>
             <option value="moderna">Moderna</option>
           </select>
         </Field>
-        <Field label="Año" span={2}>{input('year', { type: 'number', className: 'font-mono' })}</Field>
+        <Field label="Editorial" span={4}>{input('editorial', { type: 'text' })}</Field>
 
-        <Field label="Editorial">{input('editorial', { type: 'text' })}</Field>
-        <Field label="Estado">{input('condition', { type: 'text', placeholder: 'Sellado, Set completo a pegar…' })}</Field>
+        {/* Preventa: casilla en línea; la fecha aparece solo si aplica */}
+        <label className={`flex items-center gap-3 font-bold sm:col-span-4 ${compact ? 'min-h-[36px] text-sm' : 'min-h-[44px]'}`}>
+          <input type="checkbox" checked={!!value.is_preorder} onChange={(e) => set({ is_preorder: e.target.checked })} className="h-5 w-5 accent-[var(--color-primary-dark)]" />
+          Preventa
+        </label>
+        {value.is_preorder && <Field label="Llega (fecha estimada)" span={8}>{input('preorder_eta', { type: 'text', placeholder: 'Diciembre 2026' })}</Field>}
       </div>
 
-      <fieldset>
-        <legend className={`font-bold ${compact ? 'mb-0.5 text-xs' : 'mb-1 text-sm'}`}>Etiquetas</legend>
-        <div className={`flex flex-wrap ${compact ? 'gap-1.5' : 'gap-2'}`}>
-          {Object.entries(TAG_LABELS).map(([tag, label]) => {
-            const on = tags.includes(tag)
-            return (
-              <label key={tag} className={`flex cursor-pointer items-center rounded-brand font-bold ${compact ? 'min-h-[32px] px-2 text-xs' : 'min-h-[40px] px-2.5 text-sm'} ${on ? 'bg-navy text-card' : 'bg-card'}`} style={{ border: 'var(--border-hard)' }}>
-                <input type="checkbox" checked={on} onChange={() => set({ tags: on ? tags.filter((t) => t !== tag) : [...tags, tag] })} className="sr-only" />
-                {label}
-              </label>
-            )
-          })}
-        </div>
-      </fieldset>
+      <Accordion title={t('admin.form.tagsState')} summary={tagSummary || t('admin.form.none')} testId="tags-accordion">
+        <Field label="Estado" wide>{input('condition', { type: 'text', placeholder: 'Sellado, Set completo a pegar…' })}</Field>
+        <fieldset>
+          <legend className="mb-1 text-xs font-bold">Etiquetas</legend>
+          <div className="flex flex-wrap gap-1.5">
+            {Object.entries(TAG_LABELS).map(([tag, label]) => {
+              const on = tags.includes(tag)
+              return (
+                <Chip key={tag} on={on} onToggle={() => set({ tags: on ? tags.filter((x) => x !== tag) : [...tags, tag] })}>{label}</Chip>
+              )
+            })}
+          </div>
+        </fieldset>
+      </Accordion>
 
-      <Field label="Incluye (extras)" wide>
-        <textarea value={value.extras ?? ''} onChange={(e) => set({ extras: e.target.value })} rows={2} className={`${inputClass} py-2`} />
-      </Field>
+      <Accordion
+        title={t('admin.form.extraFilters')}
+        summary={chosenExtra.length ? t('admin.filters.count', { n: chosenExtra.length }) : t('admin.form.none')}
+        testId="filters-accordion"
+      >
+        <FilterPicker value={filterIds} extra={extraFilters} onChange={(ids) => set({ filter_ids: ids })} />
+      </Accordion>
 
-      <fieldset className={compact ? 'space-y-1.5' : 'space-y-2'}>
-        <legend className={`font-bold ${compact ? 'text-xs' : 'text-sm'}`}>Versiones con precio propio</legend>
+      <Accordion
+        title={t('admin.form.variants')}
+        summary={variants.length ? t('admin.form.variantsCount', { n: variants.length }) : t('admin.form.none')}
+        testId="variants-accordion"
+        defaultOpen={variants.length > 0}
+      >
         {variants.map((v, i) => (
           <div key={i} className="flex gap-2">
             <input aria-label={`Versión ${i + 1}`} value={v.label} onChange={(e) => set({ variants: variants.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)) })} className={`${inputClass} flex-1`} />
@@ -176,24 +335,20 @@ export default function ProductForm({ value, onChange, errors = [], compact = fa
         <button type="button" onClick={() => set({ variants: [...variants, { label: '', price: '' }] })} className="text-sm font-bold text-primary-dark underline">
           + Agregar versión
         </button>
-      </fieldset>
+      </Accordion>
 
-      <div className={`grid sm:grid-cols-6 ${compact ? 'gap-2.5' : 'gap-3'}`}>
-        <label className={`flex items-center gap-3 font-bold sm:col-span-3 ${compact ? 'min-h-[36px] text-sm' : 'min-h-[44px]'}`}>
-          <input type="checkbox" checked={!!value.is_preorder} onChange={(e) => set({ is_preorder: e.target.checked })} className="h-5 w-5 accent-[var(--color-primary-dark)]" />
-          Preventa
-        </label>
-        {value.is_preorder && <Field label="Llega (fecha estimada)">{input('preorder_eta', { type: 'text', placeholder: 'Diciembre 2026' })}</Field>}
-      </div>
-
-      <ComplementarySelector
-        productId={value.id}
-        value={value.complementary_product_ids ?? []}
-        onChange={(ids) => set({ complementary_product_ids: ids })}
-        compact={compact}
-      />
-
-      <EnglishFields value={value} set={set} />
+      <Accordion title={t('admin.form.more')} summary={moreSummary || t('admin.form.none')} testId="more-accordion">
+        <Field label="Incluye (extras)" wide>
+          <textarea value={value.extras ?? ''} onChange={(e) => set({ extras: e.target.value })} rows={2} className={`${inputClass} py-2`} />
+        </Field>
+        <ComplementarySelector
+          productId={value.id}
+          value={value.complementary_product_ids ?? []}
+          onChange={(ids) => set({ complementary_product_ids: ids })}
+          compact={compact}
+        />
+        <EnglishFields value={value} set={set} />
+      </Accordion>
 
       {errors.length > 0 && (
         <div role="alert" className="rounded-brand bg-[var(--color-accent-tint)] p-3 text-sm" style={{ border: 'var(--border-hard)' }}>

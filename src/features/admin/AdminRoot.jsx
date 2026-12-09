@@ -14,6 +14,7 @@ const BannersAdmin = lazy(() => import('./BannersAdmin.jsx'))
 const SettingsAdmin = lazy(() => import('./SettingsAdmin.jsx'))
 const DhlAdmin = lazy(() => import('./DhlAdmin.jsx'))
 const CouponsAdmin = lazy(() => import('./CouponsAdmin.jsx'))
+const TaxonomyAdmin = lazy(() => import('./TaxonomyAdmin.jsx'))
 
 function useNoIndex() {
   useEffect(() => {
@@ -42,6 +43,7 @@ export default function AdminRoot({ session }) {
           <Route path="revision" element={<Suspense fallback={<LoadingFace />}><ReviewQueue /></Suspense>} />
           <Route path="nuevo" element={<Suspense fallback={<LoadingFace />}><NewProduct /></Suspense>} />
           <Route path="productos" element={<Suspense fallback={<LoadingFace />}><ProductsAdmin /></Suspense>} />
+          <Route path="taxonomia" element={<Suspense fallback={<LoadingFace />}><TaxonomyAdmin /></Suspense>} />
           <Route path="banners" element={<Suspense fallback={<LoadingFace />}><BannersAdmin /></Suspense>} />
           <Route path="cupones" element={<Suspense fallback={<LoadingFace />}><CouponsAdmin /></Suspense>} />
           <Route path="envios" element={<Suspense fallback={<LoadingFace />}><DhlAdmin /></Suspense>} />

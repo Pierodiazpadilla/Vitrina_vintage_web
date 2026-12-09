@@ -1,13 +1,14 @@
-// Accesos por categoría como "cartuchos": foto real + nombre + cantidad.
-// Cada tarjeta lleva una foto distinta (ninguna se repite entre categorías).
+// "Explora tu vitrina": solo las categorías de la base (public.categories activas, en su orden), como
+// "cartuchos": foto + nombre + cantidad. Cada tarjeta lleva una foto distinta (ninguna se repite).
+// La foto sale de categories.image_url si el admin la puso; si no, de los productos de esa categoría.
 import { Link } from 'react-router-dom'
-import { NAV_ITEMS } from '../../shared/navigation.js'
 import { filterProducts, sortProducts } from '../../shared/search.js'
+import { categoryNavItem } from '../../shared/navigation.js'
+import { taxonName } from '../../shared/taxonomy.js'
 import ProductImage from './ProductImage.jsx'
 import { navHref } from '../layout/Navbar.jsx'
 import { useLocale } from '../../lib/locale.jsx'
-import { navLabel } from '../../shared/labels.js'
-
+import { useCategoryList } from '../../lib/categories.js'
 const imageKey = (img) => img.full || img.thumb || img.path
 
 /**
@@ -38,37 +39,43 @@ export function assignCovers(candidateLists) {
   return choice
 }
 
-export function categoryTiles(products) {
-  const tiles = NAV_ITEMS.map((item) => {
-    const matches = sortProducts(filterProducts(products, item.filters), 'new')
-    const candidates = matches.flatMap((p) => p.images ?? []).filter((img) => imageKey(img))
-    return { item, count: matches.length, candidates }
-  }).filter((t) => t.count > 0)
+/** Una tarjeta por categoría, con su cantidad de productos visibles y una portada única. */
+export function categoryTiles(products, categories) {
+  const tiles = categories.map((category) => {
+    const matches = sortProducts(filterProducts(products, { cat: [category.slug] }), 'new')
+    const own = category.image_url ? [{ full: category.image_url, thumb: category.image_url, path: category.image_url }] : []
+    const candidates = [...own, ...matches.flatMap((p) => p.images ?? [])].filter((img) => imageKey(img))
+    return { category, count: matches.length, candidates }
+  })
   const covers = assignCovers(tiles.map((t) => t.candidates))
-  return tiles.map((t, i) => ({ item: t.item, count: t.count, cover: covers[i] }))
+  return tiles.map((t, i) => ({ category: t.category, count: t.count, cover: covers[i] }))
 }
 
-export default function CategoryTiles({ products }) {
-  const { t } = useLocale()
-  const tiles = categoryTiles(products)
+export default function CategoryTiles({ products, className = '' }) {
+  const { t, lang } = useLocale()
+  const tiles = categoryTiles(products, useCategoryList())
   if (!tiles.length) return null
   return (
-    <section aria-labelledby="explora" className="mx-auto max-w-6xl px-4 py-8">
+    <section aria-labelledby="explora" className={`min-w-0 ${className}`}>
       <h2 id="explora" className="vv-section-title">{t('tiles.title')}</h2>
-      <hr className="vv-divider mb-5 mt-3" />
-      <ul className="vv-scroll-x -mx-4 flex gap-3 overflow-x-auto px-4 pb-3 sm:mx-0 sm:grid sm:grid-cols-4 sm:overflow-visible sm:px-0 lg:grid-cols-6">
-        {tiles.map(({ item, count, cover }) => (
-          <li key={item.id} className="w-[136px] shrink-0 sm:w-auto" data-testid={`tile-${item.id}`}>
-            <Link to={navHref(item)} className="vv-box vv-press block overflow-hidden">
+      <hr className="vv-divider mb-4 mt-3" />
+      <ul className="vv-scroll-x -mx-4 flex gap-3 overflow-x-auto px-4 pb-3 sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0 xl:grid-cols-4 2xl:grid-cols-6">
+        {tiles.map(({ category, count, cover }) => (
+          <li key={category.slug} className="w-[136px] shrink-0 sm:w-auto" data-testid={`tile-${category.slug}`}>
+            <Link to={navHref(categoryNavItem(category.slug))} className="vv-box vv-press block overflow-hidden">
               {/* ranura del cartucho */}
               <div className="bg-navy px-2 pb-2 pt-1.5">
                 <div aria-hidden="true" className="mb-1.5 flex gap-1">
                   {[0, 1, 2, 3, 4].map((i) => <span key={i} className="h-1 flex-1 bg-card opacity-30" />)}
                 </div>
-                <ProductImage image={cover} alt="" className="aspect-square w-full rounded-[3px] bg-card object-cover" />
+                {cover ? (
+                  <ProductImage image={cover} alt="" className="aspect-square w-full rounded-[3px] bg-card object-cover" />
+                ) : (
+                  <div aria-hidden="true" className="flex aspect-square w-full items-center justify-center rounded-[3px] bg-card font-display text-2xl text-navy">^ ^</div>
+                )}
               </div>
               <div className="px-2 py-2">
-                <p className="font-title text-[15px] font-bold leading-tight">{navLabel(t, item)}</p>
+                <p className="font-title text-[15px] font-bold leading-tight">{taxonName(category, lang)}</p>
                 <p className="font-mono text-xs text-muted">{t('count.products', { n: count })}</p>
               </div>
             </Link>

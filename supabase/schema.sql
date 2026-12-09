@@ -186,6 +186,16 @@ create table if not exists public.banners (
 
 create index if not exists banners_active_order_idx on public.banners (is_active, sort_order);
 
+-- Banners: estilo de los bordes laterales cuando el flyer no cubre todo el ancho (la imagen nunca se recorta).
+--   blur  → la misma imagen difuminada detrás (por defecto)
+--   solid → marco liso azul marino de la marca
+alter table public.banners
+  add column if not exists edge_style text not null default 'blur';
+
+alter table public.banners drop constraint if exists banners_edge_style_check;
+alter table public.banners
+  add constraint banners_edge_style_check check (edge_style in ('blur', 'solid'));
+
 drop trigger if exists banners_set_updated_at on public.banners;
 create trigger banners_set_updated_at
   before update on public.banners
@@ -482,6 +492,166 @@ $$;
 revoke execute on function public.validate_coupon(text, numeric) from public;
 grant execute on function public.validate_coupon(text, numeric) to anon, authenticated;
 
+-- ─────────────────────────── customer consents (Ley N° 29733) ───────────────────────────
+-- Ver supabase/migrations/20261208140000_customer_consents.sql
+-- Fase 4: registro de aceptación de Términos / Políticas / Cookies y de la autorización de publicidad
+-- (Ley N° 29733). Las fechas SIEMPRE las pone el servidor (now()); el cliente no puede escribir estas columnas
+-- (no tienen GRANT de insert/update para authenticated) ni falsificar fechas previas.
+
+-- Versión vigente de los términos (debe coincidir con TERMS_VERSION de src/shared/legal.js).
+create or replace function public.current_terms_version()
+returns text
+language sql
+immutable
+set search_path = ''
+as $$ select '2026-12-v1'::text $$;
+
+grant execute on function public.current_terms_version() to anon, authenticated;
+
+alter table public.customer_profiles
+  add column if not exists accepted_terms_at timestamptz,
+  add column if not exists terms_version text,
+  add column if not exists accepted_cookies_at timestamptz,
+  add column if not exists marketing_consent_at timestamptz;
+
+alter table public.customer_profiles drop constraint if exists customer_profiles_terms_version_check;
+alter table public.customer_profiles
+  add constraint customer_profiles_terms_version_check
+  check (terms_version is null or terms_version ~ '^[0-9]{4}-[0-9]{2}-v[0-9]+$');
+
+-- Fecha y versión van juntas (no hay aceptación sin versión ni versión sin fecha).
+alter table public.customer_profiles drop constraint if exists customer_profiles_terms_pair_check;
+alter table public.customer_profiles
+  add constraint customer_profiles_terms_pair_check
+  check ((accepted_terms_at is null) = (terms_version is null));
+
+-- Publicidad: consentimiento expreso (opt-in). Una fila nueva sin decisión explícita NO acepta publicidad.
+alter table public.customer_profiles alter column accepts_marketing set default false;
+
+-- Perfiles existentes que ya tenían publicidad activa conservan esa decisión con su fecha de registro.
+update public.customer_profiles
+  set marketing_consent_at = created_at
+  where accepts_marketing and marketing_consent_at is null;
+
+-- marketing_consent_at sigue a accepts_marketing: fecha del último "sí" (now()), null si lo retira.
+create or replace function public.customer_profiles_sync_consent()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if tg_op = 'INSERT' then
+    new.marketing_consent_at := case when new.accepts_marketing then now() else null end;
+  elsif new.accepts_marketing is distinct from old.accepts_marketing then
+    new.marketing_consent_at := case when new.accepts_marketing then now() else null end;
+  else
+    new.marketing_consent_at := old.marketing_consent_at;
+  end if;
+  return new;
+end;
+$$;
+
+revoke execute on function public.customer_profiles_sync_consent() from public, anon, authenticated;
+
+drop trigger if exists customer_profiles_sync_consent on public.customer_profiles;
+create trigger customer_profiles_sync_consent
+  before insert or update on public.customer_profiles
+  for each row execute function public.customer_profiles_sync_consent();
+
+-- Registro desde la tienda (correo + contraseña): el formulario exige aceptar los términos y manda
+-- accepted_terms = true en los metadatos; la fecha y la versión las fija el servidor.
+-- Google OAuth trae full_name pero no accepted_terms ni accepts_marketing: el perfil nace sin aceptación
+-- (la web pide el paso de confirmación legal) y sin publicidad.
+create or replace function public.handle_new_customer()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  meta jsonb := coalesce(new.raw_user_meta_data, '{}'::jsonb);
+  name text := left(btrim(coalesce(meta ->> 'full_name', '')), 120);
+  tel text := nullif(left(btrim(coalesce(meta ->> 'phone', '')), 30), '');
+  accepted boolean := coalesce(meta ->> 'accepted_terms', '') = 'true';
+begin
+  if name = '' or new.email is null then
+    return new;
+  end if;
+  insert into public.customer_profiles (
+    user_id, email, full_name, phone, accepts_marketing, accepted_terms_at, accepted_cookies_at, terms_version
+  )
+  values (
+    new.id,
+    lower(new.email),
+    name,
+    tel,
+    coalesce(meta ->> 'accepts_marketing', '') = 'true',
+    case when accepted then now() end,
+    case when accepted then now() end,
+    case when accepted then public.current_terms_version() end
+  )
+  on conflict (user_id) do nothing;
+  return new;
+end;
+$$;
+
+revoke execute on function public.handle_new_customer() from public, anon, authenticated;
+
+-- Paso de confirmación legal (primer ingreso con Google, o cuentas sin aceptación registrada).
+-- Solo el propio usuario (auth.uid()); fecha y versión del servidor. Si ya aceptó la versión vigente,
+-- conserva la fecha original. Si aún no tiene perfil lo crea (nombre obligatorio, correo del JWT).
+create or replace function public.accept_customer_terms(
+  p_accepts_marketing boolean,
+  p_full_name text default null,
+  p_phone text default null
+)
+returns public.customer_profiles
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  uid uuid := auth.uid();
+  mail text := lower(nullif(btrim(coalesce((select auth.jwt()) ->> 'email', '')), ''));
+  version text := public.current_terms_version();
+  name text := left(btrim(regexp_replace(coalesce(p_full_name, ''), '\s+', ' ', 'g')), 120);
+  tel text := nullif(left(btrim(coalesce(p_phone, '')), 30), '');
+  result public.customer_profiles;
+begin
+  if uid is null then
+    raise exception 'Debes iniciar sesión' using errcode = '42501';
+  end if;
+
+  select * into result from public.customer_profiles where user_id = uid for update;
+
+  if not found then
+    if name = '' or mail is null then
+      raise exception 'Falta el nombre o el correo' using errcode = '22023';
+    end if;
+    insert into public.customer_profiles (
+      user_id, email, full_name, phone, accepts_marketing, accepted_terms_at, accepted_cookies_at, terms_version
+    )
+    values (uid, mail, name, tel, coalesce(p_accepts_marketing, false), now(), now(), version)
+    returning * into result;
+    return result;
+  end if;
+
+  update public.customer_profiles
+    set accepted_terms_at = case when terms_version is distinct from version then now() else accepted_terms_at end,
+        accepted_cookies_at = case when terms_version is distinct from version or accepted_cookies_at is null then now() else accepted_cookies_at end,
+        terms_version = version,
+        accepts_marketing = coalesce(p_accepts_marketing, accepts_marketing),
+        full_name = case when name <> '' then name else full_name end
+    where user_id = uid
+    returning * into result;
+  return result;
+end;
+$$;
+
+revoke execute on function public.accept_customer_terms(boolean, text, text) from public, anon;
+grant execute on function public.accept_customer_terms(boolean, text, text) to authenticated;
+
+
 -- ─────────────────────────── dhl_shipping_rates ───────────────────────────
 -- Ver supabase/migrations/20261203120000_dhl_shipping_rates.sql
 -- Tarifario de envíos internacionales DHL (/admin/envios).
@@ -563,6 +733,282 @@ insert into public.dhl_shipping_rates (country_code, country_name_es, country_na
   ('GB', 'Reino Unido', 'United Kingdom', 'Europa', 280),
   ('JP', 'Japón', 'Japan', 'Asia', 300)
 on conflict (country_code) do nothing;
+
+-- Ver supabase/migrations/20261208120000_taxonomy_appearance.sql
+-- Fase 1: taxonomía administrable (categorías, subcategorías, filtros), metadatos de producto y apariencia global.
+-- Idempotente. products.category sigue siendo el slug de texto, ahora con FK a categories.slug
+-- (on update cascade: renombrar un slug arrastra a sus productos; borrar una categoría con productos se rechaza).
+
+-- ─────────────────────────── categories ───────────────────────────
+create table if not exists public.categories (
+  id uuid primary key default gen_random_uuid(),
+  name_es text not null check (char_length(btrim(name_es)) between 1 and 80),
+  name_en text check (name_en is null or char_length(name_en) <= 80),
+  slug text not null unique check (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'),
+  image_url text,
+  sort_order integer not null default 0,
+  is_active boolean not null default true,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists categories_active_order_idx on public.categories (is_active, sort_order);
+
+drop trigger if exists categories_set_updated_at on public.categories;
+create trigger categories_set_updated_at
+  before update on public.categories
+  for each row execute function public.set_updated_at();
+
+-- Categorías actuales: sin "Anime"; "Mundiales y Fútbol" pasa a "Fútbol" (mismo slug: sus productos se conservan).
+insert into public.categories (slug, name_es, name_en, sort_order) values
+  ('dragon-ball', 'Dragon Ball', 'Dragon Ball', 10),
+  ('pokemon', 'Pokémon', 'Pokémon', 20),
+  ('caballeros-del-zodiaco', 'Caballeros del Zodiaco', 'Saint Seiya', 30),
+  ('digimon', 'Digimon', 'Digimon', 40),
+  ('futbol', 'Fútbol', 'Football', 50),
+  ('variado', 'Variados', 'Assorted', 60)
+on conflict (slug) do nothing;
+
+update public.categories set name_es = 'Fútbol', name_en = 'Football'
+where slug = 'futbol' and name_es = 'Mundiales y Fútbol';
+
+-- Productos de "Anime" (o de cualquier slug que ya no exista) pasan a Variados antes de crear la FK.
+update public.products set category = 'variado'
+where category not in (select slug from public.categories);
+delete from public.categories where slug = 'anime';
+
+alter table public.products drop constraint if exists products_category_fkey;
+alter table public.products
+  add constraint products_category_fkey foreign key (category)
+  references public.categories (slug) on update cascade on delete restrict;
+
+-- ─────────────────────────── subcategories ───────────────────────────
+create table if not exists public.subcategories (
+  id uuid primary key default gen_random_uuid(),
+  category_id uuid not null references public.categories (id) on delete cascade,
+  name_es text not null check (char_length(btrim(name_es)) between 1 and 80),
+  name_en text check (name_en is null or char_length(name_en) <= 80),
+  slug text not null check (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'),
+  sort_order integer not null default 0,
+  is_active boolean not null default true,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint subcategories_category_slug_key unique (category_id, slug)
+);
+
+create index if not exists subcategories_category_order_idx on public.subcategories (category_id, sort_order);
+
+drop trigger if exists subcategories_set_updated_at on public.subcategories;
+create trigger subcategories_set_updated_at
+  before update on public.subcategories
+  for each row execute function public.set_updated_at();
+
+insert into public.subcategories (category_id, slug, name_es, name_en, sort_order)
+select c.id, v.slug, v.name_es, v.name_en, v.sort_order
+from public.categories c
+cross join (values ('para-ella', 'Para ella', 'For her', 10), ('musical', 'Musical', 'Music', 20)) as v (slug, name_es, name_en, sort_order)
+where c.slug = 'variado'
+on conflict (category_id, slug) do nothing;
+
+-- ─────────────────────────── catalog_filters ───────────────────────────
+-- filter_group agrupa los filtros en la tienda (estado, licencia, época, tipo…). Texto libre en minúsculas.
+create table if not exists public.catalog_filters (
+  id uuid primary key default gen_random_uuid(),
+  name_es text not null check (char_length(btrim(name_es)) between 1 and 80),
+  name_en text check (name_en is null or char_length(name_en) <= 80),
+  slug text not null check (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'),
+  filter_group text not null default 'general' check (filter_group ~ '^[a-z0-9]+(-[a-z0-9]+)*$'),
+  sort_order integer not null default 0,
+  is_active boolean not null default true,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint catalog_filters_group_slug_key unique (filter_group, slug)
+);
+
+create index if not exists catalog_filters_group_order_idx on public.catalog_filters (filter_group, sort_order);
+
+drop trigger if exists catalog_filters_set_updated_at on public.catalog_filters;
+create trigger catalog_filters_set_updated_at
+  before update on public.catalog_filters
+  for each row execute function public.set_updated_at();
+
+-- Los filtros que ya usa la tienda (etiquetas de estado, licencia y época), ahora editables.
+insert into public.catalog_filters (filter_group, slug, name_es, name_en, sort_order) values
+  ('estado', 'sellado', 'Sellado', 'Sealed', 10),
+  ('estado', 'completo', 'Completo', 'Complete', 20),
+  ('estado', 'set-a-pegar', 'Set a pegar', 'Sticker set to paste', 30),
+  ('estado', 'incompleto', 'Incompleto', 'Incomplete', 40),
+  ('estado', 'tapa-dura', 'Tapa dura', 'Hardcover', 50),
+  ('estado', 'tapa-blanda', 'Tapa blanda', 'Softcover', 60),
+  ('estado', 'vacio', 'Álbum vacío', 'Empty album', 70),
+  ('estado', 'combo', 'Combo', 'Bundle', 80),
+  ('estado', 'sobres', 'Sobres', 'Packs', 90),
+  ('licencia', 'original', 'Original', 'Original', 10),
+  ('licencia', 'replica', 'Réplica', 'Replica', 20),
+  ('licencia', 'licenciado', 'Licenciado', 'Licensed', 30),
+  ('epoca', 'retro', 'Retro', 'Retro', 10),
+  ('epoca', 'moderna', 'Moderna', 'Modern', 20)
+on conflict (filter_group, slug) do nothing;
+
+-- ─────────────────────────── products: nuevas columnas ───────────────────────────
+alter table public.products
+  add column if not exists subcategory_id uuid references public.subcategories (id) on delete set null;
+alter table public.products add column if not exists filter_ids uuid[] not null default '{}';
+alter table public.products
+  add column if not exists product_type text not null default 'album'
+    check (product_type in ('album', 'tazo', 'carta', 'otro'));
+alter table public.products add column if not exists is_most_requested boolean not null default false;
+
+create index if not exists products_subcategory_idx on public.products (subcategory_id);
+create index if not exists products_filter_ids_idx on public.products using gin (filter_ids);
+create index if not exists products_most_requested_idx on public.products (is_most_requested) where is_most_requested;
+
+-- Los productos existentes reciben los filtros equivalentes a sus etiquetas, licencia y época (solo si aún no tienen).
+update public.products p
+set filter_ids = coalesce((
+  select array_agg(f.id order by f.filter_group, f.sort_order)
+  from public.catalog_filters f
+  where (f.filter_group = 'estado' and f.slug = any (p.tags))
+     or (f.filter_group = 'licencia' and f.slug = p.license_type)
+     or (f.filter_group = 'epoca' and f.slug = p.era)
+), '{}')
+where p.filter_ids = '{}';
+
+-- La subcategoría debe pertenecer a la categoría del producto.
+create or replace function public.products_check_subcategory()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  if new.subcategory_id is not null and not exists (
+    select 1 from public.subcategories s join public.categories c on c.id = s.category_id
+    where s.id = new.subcategory_id and c.slug = new.category
+  ) then
+    raise exception 'La subcategoría no pertenece a la categoría %', new.category using errcode = '23514';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists products_check_subcategory on public.products;
+create trigger products_check_subcategory
+  before insert or update of category, subcategory_id on public.products
+  for each row execute function public.products_check_subcategory();
+
+-- Al borrar un filtro se quita de los productos que lo tenían (filter_ids no admite FK).
+create or replace function public.catalog_filters_cleanup()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  update public.products set filter_ids = array_remove(filter_ids, old.id) where old.id = any (filter_ids);
+  return old;
+end;
+$$;
+
+revoke execute on function public.catalog_filters_cleanup() from public, anon, authenticated;
+
+drop trigger if exists catalog_filters_cleanup on public.catalog_filters;
+create trigger catalog_filters_cleanup
+  after delete on public.catalog_filters
+  for each row execute function public.catalog_filters_cleanup();
+
+-- ─────────────────────────── store_settings: apariencia ───────────────────────────
+alter table public.store_settings
+  add column if not exists mascot_variant text not null default 'christmas'
+    check (mascot_variant in ('christmas', 'normal'));
+alter table public.store_settings add column if not exists background_image_url text;
+
+-- ─────────────────────────── RLS de la taxonomía ───────────────────────────
+alter table public.categories enable row level security;
+alter table public.subcategories enable row level security;
+alter table public.catalog_filters enable row level security;
+
+-- Segunda barrera además de la RLS: anon solo lee.
+revoke all on public.categories, public.subcategories, public.catalog_filters from anon, authenticated;
+grant select on public.categories, public.subcategories, public.catalog_filters to anon, authenticated;
+grant insert, update, delete on public.categories, public.subcategories, public.catalog_filters to authenticated;
+
+drop policy if exists "categories_public_read" on public.categories;
+create policy "categories_public_read" on public.categories
+  for select to anon, authenticated
+  using (is_active = true);
+
+drop policy if exists "categories_admin_read" on public.categories;
+create policy "categories_admin_read" on public.categories
+  for select to authenticated
+  using (public.is_admin());
+
+drop policy if exists "categories_admin_insert" on public.categories;
+create policy "categories_admin_insert" on public.categories
+  for insert to authenticated
+  with check (public.is_admin());
+
+drop policy if exists "categories_admin_update" on public.categories;
+create policy "categories_admin_update" on public.categories
+  for update to authenticated
+  using (public.is_admin())
+  with check (public.is_admin());
+
+drop policy if exists "categories_admin_delete" on public.categories;
+create policy "categories_admin_delete" on public.categories
+  for delete to authenticated
+  using (public.is_admin());
+
+drop policy if exists "subcategories_public_read" on public.subcategories;
+create policy "subcategories_public_read" on public.subcategories
+  for select to anon, authenticated
+  using (is_active = true and exists (select 1 from public.categories c where c.id = category_id and c.is_active = true));
+
+drop policy if exists "subcategories_admin_read" on public.subcategories;
+create policy "subcategories_admin_read" on public.subcategories
+  for select to authenticated
+  using (public.is_admin());
+
+drop policy if exists "subcategories_admin_insert" on public.subcategories;
+create policy "subcategories_admin_insert" on public.subcategories
+  for insert to authenticated
+  with check (public.is_admin());
+
+drop policy if exists "subcategories_admin_update" on public.subcategories;
+create policy "subcategories_admin_update" on public.subcategories
+  for update to authenticated
+  using (public.is_admin())
+  with check (public.is_admin());
+
+drop policy if exists "subcategories_admin_delete" on public.subcategories;
+create policy "subcategories_admin_delete" on public.subcategories
+  for delete to authenticated
+  using (public.is_admin());
+
+drop policy if exists "catalog_filters_public_read" on public.catalog_filters;
+create policy "catalog_filters_public_read" on public.catalog_filters
+  for select to anon, authenticated
+  using (is_active = true);
+
+drop policy if exists "catalog_filters_admin_read" on public.catalog_filters;
+create policy "catalog_filters_admin_read" on public.catalog_filters
+  for select to authenticated
+  using (public.is_admin());
+
+drop policy if exists "catalog_filters_admin_insert" on public.catalog_filters;
+create policy "catalog_filters_admin_insert" on public.catalog_filters
+  for insert to authenticated
+  with check (public.is_admin());
+
+drop policy if exists "catalog_filters_admin_update" on public.catalog_filters;
+create policy "catalog_filters_admin_update" on public.catalog_filters
+  for update to authenticated
+  using (public.is_admin())
+  with check (public.is_admin());
+
+drop policy if exists "catalog_filters_admin_delete" on public.catalog_filters;
+create policy "catalog_filters_admin_delete" on public.catalog_filters
+  for delete to authenticated
+  using (public.is_admin());
 
 -- ─────────────────────────── Storage ───────────────────────────
 insert into storage.buckets (id, name, public)

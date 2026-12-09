@@ -205,6 +205,50 @@ body {
     background: var(--color-card);
     color: var(--color-navy);
   }
+  /* Contador inline de COLECCIONAR: − | n | + en una sola pieza con borde duro (44 px de alto) */
+  .vv-stepper {
+    @apply inline-flex min-h-[44px] items-stretch overflow-hidden;
+    border: var(--border-hard);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-hard-sm);
+    background: var(--color-card);
+  }
+  .vv-stepper > button {
+    @apply vv-press flex min-w-[44px] items-center justify-center font-mono text-lg font-bold leading-none;
+    background: var(--color-primary-dark);
+    color: var(--color-card);
+  }
+  .vv-stepper > button:first-child { border-right: var(--border-hard); }
+  .vv-stepper > button:last-child { border-left: var(--border-hard); }
+  .vv-stepper > button:active { background: var(--color-navy); }
+  @media (hover: hover) {
+    .vv-stepper > button:hover { background: var(--color-navy); }
+  }
+  .vv-stepper > button:disabled {
+    background: var(--color-navy-tint);
+    color: var(--color-text-muted);
+    cursor: not-allowed;
+  }
+  .vv-stepper-qty {
+    @apply flex flex-1 items-center justify-center px-2 font-mono text-base font-bold;
+    color: var(--color-navy);
+  }
+
+  /* Lupa y "3 rayitas" sobre la foto de la tarjeta: área táctil de 44 px, botón visible de 34 px retro */
+  .vv-img-action { @apply flex h-11 w-11 items-center justify-center; }
+  .vv-img-action > span {
+    @apply flex h-[34px] w-[34px] items-center justify-center;
+    background: var(--color-card);
+    color: var(--color-navy);
+    border: 2px solid var(--color-brand-navy);
+    border-radius: var(--radius);
+    box-shadow: 2px 2px 0 var(--color-brand-navy);
+    transition: transform 100ms steps(2, end), box-shadow 100ms steps(2, end);
+  }
+  .vv-img-action:active > span { transform: translate(2px, 2px); box-shadow: none; }
+  @media (hover: hover) {
+    .vv-img-action:hover > span { background: var(--color-navy); color: var(--color-card); }
+  }
   .vv-btn:disabled,
   .vv-btn[aria-disabled='true'] {
     background: var(--color-navy-tint);
@@ -414,8 +458,8 @@ body {
 .vv-mascot-img { filter: drop-shadow(5px 6px 0 color-mix(in srgb, var(--color-shadow) 40%, transparent)); }
 .vv-mascot-tilt { transform: rotate(-3deg); transition: transform 120ms ease-out; }
 .vv-mascot-close { opacity: 0; transition: opacity 120ms ease-out; }
-.vv-mascot:hover .vv-mascot-close,
-.vv-mascot:focus-within .vv-mascot-close { opacity: 1; }
+.vv-mascot-body:hover .vv-mascot-close,
+.vv-mascot-body:focus-within .vv-mascot-close { opacity: 1; }
 @media (hover: hover) {
   .vv-mascot-act:hover .vv-mascot-tilt { transform: rotate(0deg); }
 }
@@ -451,10 +495,17 @@ body {
   border-bottom: 2px solid var(--color-brand-navy);
   transform: rotate(45deg);
 }
-.vv-bubble[data-show='true'],
-.vv-mascot-act:focus-visible .vv-bubble { opacity: 1; transform: none; }
+.vv-bubble[data-show='true'] { opacity: 1; transform: none; }
+.vv-mascot-body:has(.vv-mascot-act:focus-visible) .vv-bubble { opacity: 1; transform: none; }
 @media (hover: hover) {
-  .vv-mascot-act:hover .vv-bubble { opacity: 1; transform: none; }
+  .vv-mascot-body:has(.vv-mascot-act:hover) .vv-bubble { opacity: 1; transform: none; }
+}
+/* Pastilla "↑ Subir" bajo la mascota */
+.vv-up-pill {
+  background: var(--color-brand-navy);
+  color: var(--color-brand-white);
+  border: 2px solid var(--color-brand-white);
+  box-shadow: 2px 2px 0 var(--color-brand-navy);
 }
 
 /* Botón flotante de celular: círculo turquesa con la mascota saliendo por arriba */
@@ -465,6 +516,23 @@ body {
   transition: transform 100ms steps(2, end), box-shadow 100ms steps(2, end);
 }
 .vv-fab:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--color-brand-navy); }
+/* Visor de imagen ampliada: fondo azul marino fijo (no se invierte en oscuro), la foto manda */
+.vv-viewer { background: color-mix(in srgb, var(--color-brand-navy) 96%, transparent); }
+
+/* Imagen de fondo global (/admin/configuracion): velo del color de superficie para mantener la legibilidad */
+.vv-site-bg { --vv-bg-veil: color-mix(in srgb, var(--color-surface) 72%, transparent); }
+
+/* Redes del footer: solo el ícono, turquesa del header con trazo azul marino; al pasar, se invierte */
+.vv-social {
+  background: var(--color-header);
+  color: var(--color-brand-navy);
+  border: 2px solid var(--color-brand-navy);
+  box-shadow: 2px 2px 0 var(--color-brand-navy);
+}
+.vv-social:hover, .vv-social:focus-visible { background: var(--color-brand-navy); color: var(--color-brand-white); }
+
+/* WhatsApp: el cian de acción de la marca con ícono blanco (contraste AA sobre --color-primary-dark) */
+.vv-fab-wa { background: var(--color-primary-dark); color: var(--color-brand-white); }
 .vv-fab-badge {
   background: var(--color-brand-navy);
   color: var(--color-brand-white);

@@ -53,56 +53,110 @@ describe('Home', () => {
     expect(within(dialog).getByRole('button', { name: /Ver 2 resultados/ })).toBeInTheDocument()
   })
 
-  it('la sección de confianza menciona los 5 días de reclamo', () => {
-    renderApp('/')
-    const trust = screen.getByRole('region', { name: 'COMPRA SEGURA' })
-    expect(within(trust).getAllByText(/5 días/).length).toBeGreaterThan(0)
+  it('pagina el catálogo de a 16 y cambiar un filtro vuelve a la página 1', async () => {
+    const many = Array.from({ length: 20 }, (_, i) => ({
+      ...PRODUCTS[0], id: `id-X${i}`, code: `X${String(i).padStart(3, '0')}`, published_at: `2026-11-${String(10 + (i % 18)).padStart(2, '0')}T10:00:00Z`,
+    }))
+    renderApp('/', { products: many })
+    expect(cardCodes()).toHaveLength(16)
+    const pager = within(grid()).getByRole('navigation', { name: 'Páginas del catálogo' })
+    expect(within(pager).getByRole('button', { name: 'Página 1' })).toHaveAttribute('aria-current', 'page')
+    await userEvent.click(within(pager).getByRole('button', { name: 'Página siguiente' }))
+    expect(cardCodes()).toHaveLength(4)
+    expect(screen.getByTestId('location').textContent).toMatch(/page=2/)
+    expect(within(pager).getByText('Página 2 de 2')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /^Filtros/ }))
+    await userEvent.click(within(screen.getByRole('complementary', { name: 'Filtros' })).getByRole('radio', { name: 'Originales' }))
+    expect(screen.getByTestId('location').textContent).not.toMatch(/page=/)
   })
 })
 
-describe('Hero', () => {
-  it('usa featured_rank ordenado', () => {
-    expect(heroProducts(PRODUCTS).map((p) => p.code)).toEqual(['PV0001', 'PV0002', 'PV0003'])
+describe('Consola "Nuevos ingresos"', () => {
+  it('muestra los últimos publicados con stock, sin preventas', () => {
+    expect(heroProducts(PRODUCTS).map((p) => p.code)).toEqual(['NA0001', 'SS0040', 'VR1149', 'DB1082', 'VR1111', 'PK1511', 'DG0018', 'TMP-3f9a1c2b'])
   })
 
-  it('sin destacados, muestra las preventas publicadas más recientes', () => {
-    const noFeatured = PRODUCTS.map((p) => ({ ...p, featured_rank: null }))
-    expect(heroProducts(noFeatured).map((p) => p.code)).toEqual(['PV0002', 'PV0003', 'PV0001'])
-  })
-
-  it('sin destacados ni preventas no se renderiza', () => {
-    const plain = PRODUCTS.map((p) => ({ ...p, featured_rank: null, is_preorder: false }))
-    renderApp('/', { products: plain })
+  it('sin productos nuevos no se renderiza', () => {
+    renderApp('/', { products: PRODUCTS.filter((p) => p.is_preorder) })
     expect(screen.queryByTestId('hero')).toBeNull()
   })
 
-  it('la cruceta cambia de producto', async () => {
+  it('título "NUEVOS INGRESOS" y la cruceta cambia de producto', async () => {
     renderApp('/')
     const hero = screen.getByTestId('hero')
-    expect(within(hero).getByText('01/03')).toBeInTheDocument()
+    expect(within(hero).getByRole('heading', { name: 'NUEVOS INGRESOS' })).toBeInTheDocument()
+    expect(within(hero).getByText('01/08')).toBeInTheDocument()
     await userEvent.click(within(hero).getByRole('button', { name: 'Producto siguiente' }))
-    expect(within(hero).getByText('02/03')).toBeInTheDocument()
-    // la consola ya no lleva WhatsApp: agregar al carrito (o precio por confirmar) y "Ver detalles"
+    expect(within(hero).getByText('02/08')).toBeInTheDocument()
     expect(hero.querySelector('a[href*="wa.me"]')).toBeNull()
     expect(within(hero).getByRole('link', { name: 'Ver detalles' })).toBeInTheDocument()
   })
 
-  it('consola: pantalla cuadrada y botón según el precio de la preventa', async () => {
+  it('consola: pantalla cuadrada y COLECCIONAR con contador', async () => {
     renderApp('/')
     const hero = screen.getByTestId('hero')
     expect(hero.querySelector('.aspect-square img')).toHaveClass('h-full', 'w-full', 'object-contain')
-    const buttons = within(hero).getAllByRole('button').filter((b) => /carrito|Próximamente/i.test(b.textContent))
-    expect(buttons).toHaveLength(1)
-    const [main] = buttons
-    if (/Próximamente/.test(main.textContent)) expect(main).toBeDisabled()
-    else expect(main).toBeEnabled()
+    await userEvent.click(within(hero).getByRole('button', { name: 'COLECCIONAR' }))
+    expect(within(hero).getByRole('group', { name: /en tu lista/ })).toHaveTextContent('1')
+    expect(screen.getByTestId('cart-count')).toHaveTextContent('1')
+  })
+})
+
+describe('Estantes de la portada', () => {
+  const shelfIds = () => screen.queryAllByTestId(/^shelf-(?!card)/).map((el) => el.dataset.testid.slice(6))
+
+  it('orden: catálogo → más solicitados → álbumes → tazos → cartas → otros → licenciadas; los vacíos no se ven', () => {
+    const products = PRODUCTS.map((p) => {
+      if (p.code === 'DB1082') return { ...p, is_most_requested: true }
+      if (p.code === 'VR1111') return { ...p, product_type: 'tazo' }
+      if (p.code === 'PK1511') return { ...p, license_type: 'licenciado' }
+      if (p.code === 'DG0018') return { ...p, product_type: 'otro' }
+      return p
+    })
+    renderApp('/', { products })
+    expect(shelfIds()).toEqual(['most-requested', 'albums', 'tazos', 'others', 'licensed'])
+    const catalog = grid()
+    const first = screen.getByTestId('shelf-most-requested')
+    expect(catalog.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(within(first).getByRole('heading', { name: 'LOS MÁS SOLICITADOS' })).toBeInTheDocument()
+    expect(within(first).getAllByTestId(/^shelf-card-/).map((el) => el.dataset.testid)).toEqual(['shelf-card-DB1082'])
+    expect(within(screen.getByTestId('shelf-tazos')).getAllByTestId(/^shelf-card-/)).toHaveLength(1)
+    // sin product_type cuenta como álbum; los vendidos no entran
+    const albums = within(screen.getByTestId('shelf-albums')).getAllByTestId(/^shelf-card-/).map((el) => el.dataset.testid)
+    expect(albums).toContain('shelf-card-NA0001')
+    expect(albums).not.toContain('shelf-card-CZ0010')
+  })
+
+  it('sin "más solicitados" ni licenciados esos bloques se ocultan', () => {
+    renderApp('/')
+    expect(shelfIds()).toEqual(['albums'])
+  })
+
+  it('"Ver todos" lleva al catálogo filtrado por tipo', async () => {
+    const products = PRODUCTS.map((p) => ({ ...p, product_type: 'carta' }))
+    const { unmount } = renderApp('/', { products })
+    const cards = screen.getByTestId('shelf-cards')
+    const all = within(cards).getByRole('link', { name: /Ver todos \(\d+\)/ })
+    unmount()
+    expect(all.getAttribute('href')).toMatch(/type=carta/)
+  })
+})
+
+describe('Filtro por tipo y "más solicitados" en la URL', () => {
+  it('?type=tazo y ?most=1 filtran el catálogo y muestran su chip', () => {
+    const products = PRODUCTS.map((p) => (p.code === 'VR1111' ? { ...p, product_type: 'tazo', is_most_requested: true } : p))
+    renderApp('/?type=tazo&most=1', { products })
+    expect(cardCodes()).toEqual(['VR1111'])
+    expect(screen.getByRole('button', { name: 'Quitar filtro Tazos' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Quitar filtro Los más solicitados' })).toBeInTheDocument()
   })
 })
 
 describe('Explora la vitrina', () => {
   it('cada categoría tiene una foto distinta', async () => {
     const { categoryTiles } = await import('../../src/features/catalog/CategoryTiles.jsx')
-    const tiles = categoryTiles(PRODUCTS)
+    const { defaultCategories } = await import('../../src/lib/categories.js')
+    const tiles = categoryTiles(PRODUCTS, defaultCategories())
     const keys = tiles.map((t) => t.cover?.full)
     expect(keys.every(Boolean)).toBe(true)
     expect(new Set(keys).size).toBe(keys.length)
@@ -120,8 +174,23 @@ describe('Explora la vitrina', () => {
 
   it('las imágenes renderizadas no se repiten', () => {
     renderApp('/')
-    const region = screen.getByRole('region', { name: 'EXPLORA LA VITRINA' })
+    const region = screen.getByRole('region', { name: 'EXPLORA TU VITRINA' })
     const srcs = [...region.querySelectorAll('img')].map((img) => img.getAttribute('src'))
     expect(new Set(srcs).size).toBe(srcs.length)
+  })
+
+  it('muestra solo las categorías de la base (sin filtros ni subcategorías), con la imagen propia si la tiene', () => {
+    renderApp('/', {
+      categories: [
+        { id: 'c1', slug: 'futbol', name_es: 'Fútbol', sort_order: 1 },
+        { id: 'c2', slug: 'tazos', name_es: 'Tazos', sort_order: 2, image_url: 'https://x.test/tazos.webp' },
+      ],
+    })
+    const region = screen.getByRole('region', { name: 'EXPLORA TU VITRINA' })
+    expect(within(region).getAllByRole('link').map((a) => a.textContent)).toEqual([
+      expect.stringMatching(/^Fútbol/), expect.stringMatching(/^Tazos/),
+    ])
+    expect(within(screen.getByTestId('tile-tazos')).getByText('0 productos')).toBeInTheDocument()
+    expect(screen.getByTestId('tile-tazos').querySelector('img').getAttribute('src')).toBe('https://x.test/tazos.webp')
   })
 })
