@@ -1,9 +1,13 @@
-// /cuenta: iniciar sesión / crear cuenta y, ya dentro, datos del comprador + cupones para miembros.
+// /cuenta: iniciar sesión / crear cuenta (correo o Google) y, ya dentro, datos del comprador + cupones para miembros.
+// Fase 4: crear la cuenta exige aceptar Políticas, Términos y cookies esenciales; la publicidad es opcional y aparte.
+// Si la sesión no tiene aceptación registrada (primer ingreso con Google), se pide ese paso antes de operar.
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useCustomer } from '../../lib/customer.jsx'
 import { useLocale } from '../../lib/locale.jsx'
-import { PASSWORD_MIN, NAME_MAX, PHONE_MAX, signUpErrors } from '../../shared/customers.js'
+import { PASSWORD_MIN, NAME_MAX, PHONE_MAX, consentErrors, signUpErrors } from '../../shared/customers.js'
+import { needsTermsAcceptance } from '../../shared/legal.js'
+import { MarketingCheckbox, TermsCheckbox } from './LegalConsent.jsx'
 import { couponDescription, couponValueLabel } from '../../shared/coupons.js'
 import LoadingFace from '../catalog/LoadingFace.jsx'
 import { copyText } from '../../lib/clipboard.js'
@@ -75,14 +79,14 @@ function SignInForm({ initialEmail = '', notice }) {
 function SignUpForm({ onNeedsConfirmation }) {
   const { t } = useLocale()
   const { signUp } = useCustomer()
-  const [form, setForm] = useState({ fullName: '', email: '', password: '', phone: '', acceptsMarketing: true })
+  const [form, setForm] = useState({ fullName: '', email: '', password: '', phone: '', acceptsMarketing: false, acceptsTerms: false })
   const [errors, setErrors] = useState([])
   const [busy, setBusy] = useState(false)
   const set = (patch) => setForm((f) => ({ ...f, ...patch }))
 
   async function onSubmit(e) {
     e.preventDefault()
-    const found = signUpErrors(form)
+    const found = [...signUpErrors(form), ...consentErrors(form)]
     setErrors(found)
     if (found.length) return
     setBusy(true)
@@ -107,15 +111,8 @@ function SignUpForm({ onNeedsConfirmation }) {
         onChange={(e) => set({ password: e.target.value })}
       />
       <Field label={t('account.phone')} type="tel" autoComplete="tel" inputMode="tel" maxLength={PHONE_MAX} value={form.phone} onChange={(e) => set({ phone: e.target.value })} />
-      <label className="flex cursor-pointer items-start gap-3 text-[15px]">
-        <input
-          type="checkbox"
-          checked={form.acceptsMarketing}
-          onChange={(e) => set({ acceptsMarketing: e.target.checked })}
-          className="mt-0.5 h-6 w-6 shrink-0 accent-[var(--color-primary-dark)]"
-        />
-        <span>{t('account.marketing')}</span>
-      </label>
+      <TermsCheckbox checked={form.acceptsTerms} onChange={(acceptsTerms) => set({ acceptsTerms })} invalid={errors.includes('account.err.terms')} />
+      <MarketingCheckbox checked={form.acceptsMarketing} onChange={(acceptsMarketing) => set({ acceptsMarketing })} />
       {errors.length > 0 && (
         <Alert>
           {errors.length === 1 ? t(errors[0]) : (
@@ -127,6 +124,96 @@ function SignUpForm({ onNeedsConfirmation }) {
         {busy ? t('account.busy') : t('account.signUpCta')}
       </button>
     </form>
+  )
+}
+
+/** "Continuar con Google": solo si Google está habilitado en Supabase Auth. */
+function GoogleButton() {
+  const { t } = useLocale()
+  const { googleEnabled, signInWithGoogle } = useCustomer()
+  const [enabled, setEnabled] = useState(false)
+  const [state, setState] = useState({ busy: false, error: null })
+
+  useEffect(() => {
+    let alive = true
+    googleEnabled().then((on) => alive && setEnabled(on), () => {})
+    return () => {
+      alive = false
+    }
+  }, [googleEnabled])
+
+  if (!enabled) return null
+  async function onClick() {
+    setState({ busy: true, error: null })
+    const key = await signInWithGoogle()
+    if (key) setState({ busy: false, error: t(key) })
+  }
+  return (
+    <div className="mb-5 space-y-3">
+      <button type="button" onClick={onClick} disabled={state.busy} className="vv-btn vv-btn-ghost w-full text-base" data-testid="google-signin">
+        <span aria-hidden="true" className="font-display text-sm">G</span>
+        {state.busy ? t('account.busy') : t('account.google')}
+      </button>
+      <p className="text-xs text-muted">{t('account.googleNote')}</p>
+      {state.error && <Alert>{state.error}</Alert>}
+      <p className="flex items-center gap-3 font-mono text-xs uppercase text-muted" aria-hidden="true">
+        <span className="h-0.5 flex-1 bg-[var(--color-navy)]" />{t('account.or')}<span className="h-0.5 flex-1 bg-[var(--color-navy)]" />
+      </p>
+    </div>
+  )
+}
+
+/**
+ * Paso de confirmación legal: primer ingreso con Google (o cuenta sin aceptación registrada).
+ * Hasta aceptar, /cuenta no muestra perfil ni cupones. Si aún no hay perfil, pide el nombre.
+ */
+export function ConsentGate() {
+  const { t } = useLocale()
+  const { user, profile, acceptTerms, signOut } = useCustomer()
+  const meta = user?.user_metadata ?? {}
+  const [form, setForm] = useState(() => ({
+    fullName: profile?.full_name ?? meta.full_name ?? meta.name ?? '',
+    acceptsTerms: false,
+    acceptsMarketing: profile?.accepts_marketing === true,
+  }))
+  const [state, setState] = useState({ busy: false, errors: [] })
+  const set = (patch) => setForm((f) => ({ ...f, ...patch }))
+
+  async function onSubmit(e) {
+    e.preventDefault()
+    const errors = [...consentErrors(form)]
+    if (!profile && !String(form.fullName).trim()) errors.push('account.err.name')
+    if (errors.length) return setState({ busy: false, errors })
+    setState({ busy: true, errors: [] })
+    try {
+      await acceptTerms({ acceptsMarketing: form.acceptsMarketing, fullName: profile ? null : form.fullName })
+    } catch {
+      setState({ busy: false, errors: ['account.err.generic'] })
+    }
+  }
+
+  return (
+    <section className="vv-box p-4 sm:p-6" aria-labelledby="consent-title" data-testid="consent-gate">
+      <h2 id="consent-title" className="font-display text-lg">{t('consent.title')}</h2>
+      <p className="mt-2 text-[15px] text-muted">{t('consent.intro')}</p>
+      {user?.email && <p className="mt-2 break-all font-mono text-sm">{user.email}</p>}
+      <form onSubmit={onSubmit} className="mt-4 space-y-4" noValidate>
+        {!profile && (
+          <Field label={t('account.fullName')} type="text" autoComplete="name" maxLength={NAME_MAX} required value={form.fullName} onChange={(e) => set({ fullName: e.target.value })} />
+        )}
+        <TermsCheckbox checked={form.acceptsTerms} onChange={(acceptsTerms) => set({ acceptsTerms })} invalid={state.errors.includes('account.err.terms')} />
+        <MarketingCheckbox checked={form.acceptsMarketing} onChange={(acceptsMarketing) => set({ acceptsMarketing })} />
+        {state.errors.length > 0 && (
+          <Alert><span className="block space-y-1">{state.errors.map((k) => <span key={k} className="block">{t(k)}</span>)}</span></Alert>
+        )}
+        <div className="flex flex-wrap gap-3">
+          <button type="submit" disabled={state.busy} className="vv-btn vv-btn-primary flex-1 text-base">
+            {state.busy ? t('account.busy') : t('consent.cta')}
+          </button>
+          <button type="button" onClick={() => signOut()} className="vv-btn vv-btn-ghost">{t('account.signOut')}</button>
+        </div>
+      </form>
+    </section>
   )
 }
 
@@ -148,6 +235,7 @@ function AuthTabs() {
   return (
     <div className="vv-box p-4 sm:p-6">
       <p className="mb-4 text-[15px] text-muted">{t('account.intro')}</p>
+      <GoogleButton />
       <div role="tablist" aria-label={t('account.tabs')} className="mb-5 grid grid-cols-2 gap-2" onKeyDown={onKeyDown}>
         {tabs.map((k) => (
           <button
@@ -184,7 +272,7 @@ function ProfileCard() {
   const [form, setForm] = useState(() => ({
     fullName: profile?.full_name ?? '',
     phone: profile?.phone ?? '',
-    acceptsMarketing: profile?.accepts_marketing ?? true,
+    acceptsMarketing: profile?.accepts_marketing === true,
   }))
   const [state, setState] = useState({ busy: false, error: null, saved: false })
 
@@ -240,6 +328,14 @@ function ProfileCard() {
           />
           <span>{t('account.marketing')}</span>
         </label>
+        {profile.accepted_terms_at && (
+          <p className="text-xs text-muted" data-testid="consent-record">
+            {t('account.consentRecord', { version: profile.terms_version, date: formatDate(profile.accepted_terms_at, lang) })}
+            {profile.accepts_marketing && profile.marketing_consent_at && (
+              <> {t('account.marketingSince', { date: formatDate(profile.marketing_consent_at, lang) })}</>
+            )}
+          </p>
+        )}
         {state.error && <Alert>{state.error}</Alert>}
         {state.saved && <Alert tone="info">{t('account.saved')}</Alert>}
         <button type="submit" disabled={state.busy} className="vv-btn vv-btn-navy w-full sm:w-auto">
@@ -330,7 +426,8 @@ function MemberCoupons() {
 
 export default function AccountPage() {
   const { t } = useLocale()
-  const { status, profile, signOut } = useCustomer()
+  const { status, profile, profileReady, signOut } = useCustomer()
+  const gate = status === 'signed-in' && profileReady !== false && needsTermsAcceptance(profile)
 
   useEffect(() => {
     const prev = document.title
@@ -344,7 +441,7 @@ export default function AccountPage() {
     <div className="mx-auto max-w-2xl space-y-6 px-4 py-6 sm:py-10">
       <div>
         <h1 className="vv-section-title font-display text-2xl">{t('account.title')}</h1>
-        {status === 'signed-in' && profile?.full_name && (
+        {status === 'signed-in' && !needsTermsAcceptance(profile) && profile?.full_name && (
           <p className="mt-2 font-title text-xl font-bold">{t('account.welcome', { name: profile.full_name.split(' ')[0] })}</p>
         )}
       </div>
@@ -352,7 +449,9 @@ export default function AccountPage() {
       {status === 'loading' && <LoadingFace label={t('account.loading')} />}
       {status === 'unconfigured' && <p className="vv-box p-4">{t('account.unconfigured')}</p>}
       {status === 'anon' && <AuthTabs />}
-      {status === 'signed-in' && (
+      {status === 'signed-in' && profileReady === false && <LoadingFace label={t('account.loading')} />}
+      {gate && <ConsentGate />}
+      {status === 'signed-in' && profileReady !== false && !gate && (
         <>
           <MemberCoupons />
           <ProfileCard />

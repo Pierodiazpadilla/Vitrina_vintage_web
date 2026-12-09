@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
@@ -18,7 +19,10 @@ const COUPONS = [
 const signedIn = (over = {}) => ({
   status: 'signed-in',
   user: { id: 'u1', email: 'ana@example.com' },
-  profile: { user_id: 'u1', email: 'ana@example.com', full_name: 'Ana Ruiz', phone: '999 111 222', accepts_marketing: true, created_at: '2026-11-20T15:00:00Z' },
+  profile: {
+    user_id: 'u1', email: 'ana@example.com', full_name: 'Ana Ruiz', phone: '999 111 222', accepts_marketing: true, created_at: '2026-11-20T15:00:00Z',
+    accepted_terms_at: '2026-12-08T15:00:00Z', accepted_cookies_at: '2026-12-08T15:00:00Z', terms_version: '2026-12-v1', marketing_consent_at: '2026-12-08T15:00:00Z',
+  },
   ...over,
 })
 
@@ -30,6 +34,10 @@ function fakeCustomer(session = {}) {
     signIn: vi.fn(async () => null),
     signUp: vi.fn(async () => ({ error: null, needsConfirmation: true })),
     signOut: vi.fn(async () => {}),
+    acceptTerms: vi.fn(async ({ acceptsMarketing, fullName }) => ({
+      ...(session.profile ?? { user_id: 'u1', email: session.user?.email, full_name: fullName, created_at: '2026-12-08T15:00:00Z' }),
+      accepts_marketing: acceptsMarketing, accepted_terms_at: '2026-12-08T16:00:00Z', terms_version: '2026-12-v1',
+    })),
     updateProfile: vi.fn(async (form) => ({ ...session.profile, full_name: form.fullName })),
     listMemberCoupons: vi.fn(async () => COUPONS.filter((c) => c.show_to_members)),
     validateCoupon: vi.fn(async (code, sub) => evaluateCoupon(COUPONS.find((c) => c.code === code), { subtotalPen: sub, loggedIn })),
@@ -68,19 +76,26 @@ describe('Header: Ingresar / Mi cuenta', () => {
 })
 
 describe('/cuenta', () => {
-  it('pestañas de iniciar sesión y crear cuenta; el registro manda los datos con novedades marcado por defecto', async () => {
+  it('pestañas de iniciar sesión y crear cuenta; términos obligatorios y publicidad opcional, ambos sin marcar', async () => {
     const customer = fakeCustomer()
     renderStore('/cuenta', customer)
     expect(await screen.findByRole('tab', { name: 'Iniciar sesión', selected: true })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('tab', { name: 'Crear cuenta' }))
-    const marketing = screen.getByRole('checkbox', { name: /cupones y novedades/ })
-    expect(marketing).toBeChecked()
+    const terms = screen.getByRole('checkbox', { name: /Acepto las Políticas/ })
+    const marketing = screen.getByRole('checkbox', { name: /publicidad, novedades y cupones/ })
+    expect(terms).not.toBeChecked()
+    expect(terms).toBeRequired()
+    expect(marketing).not.toBeChecked()
     await userEvent.type(screen.getByLabelText('Nombre completo'), 'Ana Ruiz')
     await userEvent.type(screen.getByLabelText('Correo'), 'ana@example.com')
     await userEvent.type(screen.getByLabelText('Contraseña'), 'secreta123')
     await userEvent.type(screen.getByLabelText('Teléfono (opcional)'), '999111222')
+    await userEvent.click(terms)
+    await userEvent.click(marketing)
     await userEvent.click(screen.getByRole('button', { name: 'Crear mi cuenta' }))
-    expect(customer.signUp).toHaveBeenCalledWith({ fullName: 'Ana Ruiz', email: 'ana@example.com', password: 'secreta123', phone: '999111222', acceptsMarketing: true })
+    expect(customer.signUp).toHaveBeenCalledWith({
+      fullName: 'Ana Ruiz', email: 'ana@example.com', password: 'secreta123', phone: '999111222', acceptsMarketing: true, acceptsTerms: true,
+    })
     // con confirmación de correo pendiente vuelve a "Iniciar sesión" con el aviso y el correo puesto
     expect(await screen.findByText(/Te enviamos un correo/)).toBeInTheDocument()
     expect(screen.getByLabelText('Correo')).toHaveValue('ana@example.com')
@@ -207,5 +222,134 @@ describe('Cupón en Mi lista', () => {
     await waitFor(() => expect(release).toBeTypeOf('function'))
     release()
     expect(await within(dialog).findByText('Ese cupón ya venció.')).toBeInTheDocument()
+  })
+})
+
+describe('Consentimiento legal en el registro', () => {
+  async function fillSignUp() {
+    await userEvent.click(await screen.findByRole('tab', { name: 'Crear cuenta' }))
+    await userEvent.type(screen.getByLabelText('Nombre completo'), 'Ana Ruiz')
+    await userEvent.type(screen.getByLabelText('Correo'), 'ana@example.com')
+    await userEvent.type(screen.getByLabelText('Contraseña'), 'secreta123')
+  }
+
+  it('sin aceptar las políticas no se crea la cuenta', async () => {
+    const customer = fakeCustomer()
+    renderStore('/cuenta', customer)
+    await fillSignUp()
+    await userEvent.click(screen.getByRole('button', { name: 'Crear mi cuenta' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('debes aceptar las Políticas, Términos y Condiciones')
+    expect(screen.getByTestId('accept-terms')).toHaveAttribute('aria-invalid', 'true')
+    expect(customer.signUp).not.toHaveBeenCalled()
+    // solo con publicidad tampoco alcanza: son consentimientos separados
+    await userEvent.click(screen.getByTestId('accept-marketing'))
+    await userEvent.click(screen.getByRole('button', { name: 'Crear mi cuenta' }))
+    expect(customer.signUp).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByTestId('accept-terms'))
+    await userEvent.click(screen.getByRole('button', { name: 'Crear mi cuenta' }))
+    expect(customer.signUp).toHaveBeenCalledWith(expect.objectContaining({ acceptsTerms: true, acceptsMarketing: true }))
+  })
+
+  it('leer los términos abre un modal y al volver el formulario conserva lo escrito', async () => {
+    renderStore('/cuenta', fakeCustomer())
+    await fillSignUp()
+    await userEvent.click(screen.getByRole('button', { name: 'Leer términos y políticas' }))
+    const dialog = screen.getByRole('dialog', { name: 'TÉRMINOS Y POLÍTICAS' })
+    expect(dialog).toHaveTextContent('2026-12-v1')
+    expect(dialog).toHaveTextContent('Ley N° 29733')
+    expect(dialog).toHaveTextContent('acceso, rectificación, cancelación y oposición')
+    expect(within(dialog).getByRole('link', { name: 'Ver la guía completa' })).toHaveAttribute('target', '_blank')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Volver al formulario' }))
+    expect(screen.queryByTestId('legal-dialog')).toBeNull()
+    expect(screen.getByLabelText('Nombre completo')).toHaveValue('Ana Ruiz')
+    expect(screen.getByLabelText('Correo')).toHaveValue('ana@example.com')
+    expect(screen.getByRole('link', { name: 'Abrir la guía en otra pestaña' })).toHaveAttribute('href', '/politicas#legal')
+  })
+
+  it('el botón de Google solo aparece si Google está habilitado en Supabase', async () => {
+    const off = fakeCustomer()
+    const { unmount } = renderStore('/cuenta', off)
+    await screen.findByRole('tab', { name: 'Iniciar sesión' })
+    expect(screen.queryByTestId('google-signin')).toBeNull()
+    unmount()
+    const on = { ...fakeCustomer(), googleEnabled: async () => true, signInWithGoogle: vi.fn(async () => null) }
+    renderStore('/cuenta', on)
+    const google = await screen.findByRole('button', { name: 'Continuar con Google' })
+    await userEvent.click(google)
+    expect(on.signInWithGoogle).toHaveBeenCalled()
+  })
+})
+
+describe('Paso de confirmación legal (primer ingreso con Google)', () => {
+  const googleUser = { id: 'g1', email: 'gabo@gmail.com', user_metadata: { full_name: 'Gabo Google', avatar_url: 'x' } }
+  const googleProfile = { user_id: 'g1', email: 'gabo@gmail.com', full_name: 'Gabo Google', phone: null, accepts_marketing: false, created_at: '2026-12-08T15:00:00Z', accepted_terms_at: null, terms_version: null }
+
+  function Wrapper({ initial }) {
+    // estado real: acceptTerms actualiza el perfil y la página deja pasar
+    const [profile, setProfile] = useState(initial.profile)
+    const customer = {
+      ...fakeCustomer(initial),
+      profile,
+      acceptTerms: vi.fn(async ({ acceptsMarketing, fullName }) => {
+        const next = { ...(profile ?? { user_id: 'g1', email: 'gabo@gmail.com', created_at: '2026-12-08T15:00:00Z', phone: null }), full_name: profile?.full_name ?? fullName, accepts_marketing: acceptsMarketing, accepted_terms_at: '2026-12-08T16:00:00Z', terms_version: '2026-12-v1' }
+        Wrapper.calls.push({ acceptsMarketing, fullName })
+        setProfile(next)
+        return next
+      }),
+    }
+    return (
+      <MemoryRouter initialEntries={['/cuenta']}>
+        <App catalog={{ products: PRODUCTS, loading: false, error: null }} customer={customer} />
+      </MemoryRouter>
+    )
+  }
+  Wrapper.calls = []
+  beforeEach(() => { Wrapper.calls = [] })
+
+  it('sin aceptación registrada bloquea /cuenta hasta confirmar; la publicidad es opcional', async () => {
+    render(<Wrapper initial={{ status: 'signed-in', user: googleUser, profile: googleProfile }} />)
+    const gate = await screen.findByTestId('consent-gate')
+    expect(within(gate).getByRole('heading', { name: 'UN ÚLTIMO PASO' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: /CUPONES/i })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Tus datos de comprador' })).toBeNull()
+    // ya tiene perfil: no pide el nombre
+    expect(within(gate).queryByLabelText('Nombre completo')).toBeNull()
+    expect(within(gate).getByTestId('accept-marketing')).not.toBeChecked()
+    await userEvent.click(within(gate).getByRole('button', { name: 'Confirmar y continuar' }))
+    expect(within(gate).getByRole('alert')).toHaveTextContent('debes aceptar las Políticas')
+    expect(Wrapper.calls).toEqual([])
+    await userEvent.click(within(gate).getByTestId('accept-terms'))
+    await userEvent.click(within(gate).getByRole('button', { name: 'Confirmar y continuar' }))
+    expect(Wrapper.calls).toEqual([{ acceptsMarketing: false, fullName: null }])
+    expect(await screen.findByRole('heading', { name: 'Tus datos de comprador' })).toBeInTheDocument()
+    expect(screen.queryByTestId('consent-gate')).toBeNull()
+    expect(screen.getByTestId('consent-record')).toHaveTextContent('versión 2026-12-v1')
+  })
+
+  it('sin perfil todavía: pide el nombre (prellenado desde Google) y crea el perfil al aceptar', async () => {
+    render(<Wrapper initial={{ status: 'signed-in', user: googleUser, profile: null }} />)
+    const gate = await screen.findByTestId('consent-gate')
+    const name = within(gate).getByLabelText('Nombre completo')
+    expect(name).toHaveValue('Gabo Google')
+    await userEvent.clear(name)
+    await userEvent.click(within(gate).getByTestId('accept-terms'))
+    await userEvent.click(within(gate).getByRole('button', { name: 'Confirmar y continuar' }))
+    expect(within(gate).getByRole('alert')).toHaveTextContent('Escribe tu nombre completo.')
+    await userEvent.type(name, 'Gabriel G.')
+    await userEvent.click(within(gate).getByTestId('accept-marketing'))
+    await userEvent.click(within(gate).getByRole('button', { name: 'Confirmar y continuar' }))
+    expect(Wrapper.calls).toEqual([{ acceptsMarketing: true, fullName: 'Gabriel G.' }])
+    expect(await screen.findByText('¡Hola, Gabriel!')).toBeInTheDocument()
+  })
+
+  it('mientras carga el perfil no muestra el paso legal', () => {
+    render(<Wrapper initial={{ status: 'signed-in', user: googleUser, profile: null, profileReady: false }} />)
+    expect(screen.queryByTestId('consent-gate')).toBeNull()
+  })
+
+  it('quien ya aceptó entra directo', async () => {
+    renderStore('/cuenta', fakeCustomer(signedIn()))
+    expect(await screen.findByRole('heading', { name: 'Tus datos de comprador' })).toBeInTheDocument()
+    expect(screen.queryByTestId('consent-gate')).toBeNull()
   })
 })

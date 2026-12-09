@@ -144,6 +144,19 @@ if (!bgUpdate.error && bgUpdate.data?.length) failures.push('anon pudo cambiar l
 const bgUpload = await supabase.storage.from('catalog').upload('backgrounds/rls-test.webp', new Blob(['rls']), { upsert: true })
 if (!bgUpload.error) failures.push('anon pudo subir una imagen de fondo')
 
+// ─────────────── Fase 4: consentimientos (Ley N° 29733) ───────────────
+const TERMS_VERSION = '2026-12-v1' // = src/shared/legal.js
+const serverVersion = await supabase.rpc('current_terms_version')
+if (serverVersion.error) failures.push(`current_terms_version() devolvió error: ${serverVersion.error.message}`)
+else if (serverVersion.data !== TERMS_VERSION) failures.push(`la versión de términos del servidor (${serverVersion.data}) no coincide con la web (${TERMS_VERSION})`)
+
+const anonAccept = await supabase.rpc('accept_customer_terms', { p_accepts_marketing: true, p_full_name: 'rls', p_phone: null })
+if (!anonAccept.error) failures.push('anon pudo ejecutar accept_customer_terms')
+
+const anonConsentWrite = await supabase.from('customer_profiles')
+  .insert({ user_id: '00000000-0000-0000-0000-000000000000', email: 'rls@example.com', full_name: 'rls', accepted_terms_at: '2020-01-01T00:00:00Z', terms_version: TERMS_VERSION })
+if (!anonConsentWrite.error) failures.push('anon pudo insertar un perfil con fecha de aceptación')
+
 // Opcional: con una cuenta de cliente de prueba (NO admin) se revisan las políticas de authenticated.
 //   VERIFY_CUSTOMER_EMAIL=... VERIFY_CUSTOMER_PASSWORD=... node scripts/verify-rls.mjs
 const customerEmail = process.env.VERIFY_CUSTOMER_EMAIL
@@ -163,6 +176,22 @@ if (customerEmail && customerPassword) {
 
     const emailChange = await client.from('customer_profiles').update({ email: 'otro@example.com' }).eq('user_id', uid).select('user_id')
     if (!emailChange.error && emailChange.data?.length) failures.push('un cliente pudo cambiar el correo de su perfil')
+
+    // Consentimientos: el cliente no puede escribir fechas ni versión; solo la RPC, con la hora del servidor.
+    for (const [col, value] of [['accepted_terms_at', '2020-01-01T00:00:00Z'], ['terms_version', '2020-01-v1'], ['accepted_cookies_at', '2020-01-01T00:00:00Z'], ['marketing_consent_at', '2020-01-01T00:00:00Z']]) {
+      const forged = await client.from('customer_profiles').update({ [col]: value }).eq('user_id', uid).select('user_id')
+      if (!forged.error && forged.data?.length) failures.push(`un cliente pudo escribir ${col} directamente`)
+    }
+    const accepted = await client.rpc('accept_customer_terms', { p_accepts_marketing: false, p_full_name: null, p_phone: null })
+    if (accepted.error) failures.push(`accept_customer_terms falló para el cliente: ${accepted.error.message}`)
+    else {
+      const row = Array.isArray(accepted.data) ? accepted.data[0] : accepted.data
+      if (row?.terms_version !== TERMS_VERSION) failures.push('accept_customer_terms no registró la versión vigente')
+      if (!row?.accepted_terms_at) failures.push('accept_customer_terms no registró la fecha de aceptación')
+      if (row?.accepts_marketing !== false || row?.marketing_consent_at) failures.push('retirar la publicidad no limpió marketing_consent_at')
+      // la fecha es del servidor: o es de ahora, o es la aceptación previa (nunca 2020 ni otra inventada)
+      if (row?.accepted_terms_at && Date.parse(row.accepted_terms_at) < Date.parse('2026-12-01')) failures.push('la fecha de aceptación es anterior a la vigencia de los términos')
+    }
 
     const del = await client.from('customer_profiles').delete().eq('user_id', uid).select('user_id')
     if (!del.error && del.data?.length) failures.push('un cliente pudo borrar su perfil')
