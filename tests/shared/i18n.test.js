@@ -155,15 +155,16 @@ describe('WhatsApp en inglés y en dólares', () => {
 
   it('las claves nuevas de cabecera y acciones tienen paridad exacta ES/EN', () => {
     const phase1 = ['nav.main', 'nav.collections', 'nav.contactAria', 'nav.openMenu', 'nav.closeMenu',
-      'card.addToCart', 'card.addShort', 'card.inCart', 'card.pricePending', 'card.comingSoon', 'card.soldOut', 'card.details']
+      'card.collect', 'card.pricePending', 'card.comingSoon', 'card.soldOut', 'card.details', 'card.zoomShort', 'viewer.open', 'viewer.close', 'mascot.write']
     for (const k of phase1) {
       expect(typeof MESSAGES.es[k]).toBe('string')
       expect(typeof MESSAGES.en[k]).toBe('string')
     }
-    expect(translate('en', 'card.addToCart')).toBe('Add to cart')
+    expect(translate('en', 'card.collect')).toBe('COLLECT')
+    expect(translate('es', 'card.collect')).toBe('COLECCIONAR')
     // lo que se quitó (WhatsApp por producto y botón flotante) no queda en ningún idioma
     // Fase 2: el header ya no tiene Inicio, Contactar, Políticas ni el texto "Mi lista"
-    for (const gone of ['wa.float', 'action.pedir.label', 'hero.cta.pedir', 'card.add', 'card.inList', 'nav.homeLink', 'nav.contact', 'nav.policies', 'nav.myList']) {
+    for (const gone of ['wa.float', 'action.pedir.label', 'hero.cta.pedir', 'card.add', 'card.inList', 'card.addToCart', 'card.addShort', 'card.inCart', 'nav.homeLink', 'nav.contact', 'nav.policies', 'nav.myList']) {
       expect(MESSAGES.es[gone]).toBeUndefined()
       expect(MESSAGES.en[gone]).toBeUndefined()
     }

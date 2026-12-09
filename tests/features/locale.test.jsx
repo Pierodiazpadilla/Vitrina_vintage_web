@@ -47,7 +47,7 @@ describe('Selectores del header', () => {
     expect(within(nav).getByRole('link', { name: 'Pre-orders' })).toBeInTheDocument()
     expect(within(nav).getByRole('button', { name: 'Collections' })).toBeInTheDocument()
     expect(screen.getAllByRole('searchbox', { name: 'Search the catalog' })[0]).toHaveAttribute('placeholder', 'What collection are you looking for?')
-    expect(within(screen.getByTestId('card-VR1111')).getByRole('button', { name: 'Add to cart' })).toBeInTheDocument()
+    expect(within(screen.getByTestId('card-VR1111')).getByRole('button', { name: 'COLLECT' })).toBeInTheDocument()
     expect(screen.getAllByRole('searchbox', { name: 'Search the catalog' }).length).toBeGreaterThan(0)
     expect(screen.getByRole('heading', { name: 'NEW ARRIVALS' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'EXPLORE YOUR SHOWCASE' })).toBeInTheDocument()
@@ -91,7 +91,7 @@ describe('Productos en inglés', () => {
     renderStore()
     expect(within(screen.getByTestId('card-DB1082')).getByRole('link', { name: 'Dragon Ball Z 3 albums' })).toBeInTheDocument()
     expect(within(screen.getByTestId('card-VR1111')).getByRole('link', { name: 'Álbum STRANGER THINGS' })).toBeInTheDocument()
-    expect(within(screen.getByTestId('card-DB1082')).getByText('Sealed')).toBeInTheDocument()
+    expect(within(screen.getByTestId('card-DB1082')).getByRole('link', { name: 'See details of Dragon Ball Z 3 albums' })).toBeInTheDocument()
   })
 
   it('detalle: título, estado, datos y botones traducidos', async () => {
@@ -103,7 +103,7 @@ describe('Productos en inglés', () => {
     const facts = screen.getByText('Condition').closest('dl')
     expect(within(facts).getByText('Sealed')).toBeInTheDocument()
     expect(within(facts).getByText('Category')).toBeInTheDocument()
-    expect(within(screen.getByTestId('buy-bar')).getByRole('button', { name: 'Add to cart' })).toBeInTheDocument()
+    expect(within(screen.getByTestId('buy-bar')).getByRole('button', { name: 'COLLECT' })).toBeInTheDocument()
   })
 
   it('preventa sin precio: "Price on request" sin convertir', () => {

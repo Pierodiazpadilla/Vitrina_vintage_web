@@ -24,11 +24,16 @@ function api(over = {}) {
   })
 }
 
+// La pantalla se carga con lazy(): se precarga para que la primera prueba no dependa de la carga de la máquina.
+beforeAll(async () => {
+  await import('../../src/features/admin/CouponsAdmin.jsx')
+})
+
 describe('/admin/cupones', () => {
   it('aparece en el menú del panel', async () => {
     renderAdmin('/admin/cupones', { api: api() })
-    expect(await screen.findByRole('link', { name: 'Cupones y Clientes' })).toHaveAttribute('href', '/admin/cupones')
-    expect(await screen.findByRole('heading', { name: 'CUPONES Y CLIENTES' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Cupones y Clientes' }, { timeout: 5000 })).toHaveAttribute('href', '/admin/cupones')
+    expect(await screen.findByRole('heading', { name: 'CUPONES Y CLIENTES' }, { timeout: 5000 })).toBeInTheDocument()
   })
 
   it('crea un cupón con las opciones de registro y visibilidad', async () => {

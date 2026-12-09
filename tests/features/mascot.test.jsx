@@ -1,7 +1,6 @@
 import { act, fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderApp } from './helpers.jsx'
-import { MASCOT_HIDDEN_KEY } from '../../src/features/layout/FloatingMascot.jsx'
 
 beforeEach(() => {
   localStorage.clear()
@@ -17,32 +16,55 @@ function scrollTo(y) {
 }
 
 describe('Mascota flotante', () => {
-  it('en PC se puede ocultar durante la sesión', async () => {
-    renderApp('/')
-    expect(screen.getByTestId('mascot-desktop')).toBeInTheDocument()
+  it('la × la oculta solo en esta visita: nada en localStorage ni sessionStorage, y al recargar vuelve', async () => {
+    const { unmount } = renderApp('/')
     await userEvent.click(screen.getByRole('button', { name: 'Ocultar mascota' }))
     expect(screen.queryByTestId('mascot-desktop')).not.toBeInTheDocument()
-    expect(sessionStorage.getItem(MASCOT_HIDDEN_KEY)).toBe('1')
-  })
-
-  it('oculta en la sesión, no vuelve a aparecer al recargar', () => {
-    sessionStorage.setItem(MASCOT_HIDDEN_KEY, '1')
+    expect(sessionStorage.length).toBe(0)
+    expect(Object.keys(localStorage).filter((k) => /mascot/i.test(k))).toEqual([])
+    unmount() // "F5"
     renderApp('/')
-    expect(screen.queryByTestId('mascot-desktop')).not.toBeInTheDocument()
+    expect(screen.getByTestId('mascot-desktop')).toBeInTheDocument()
   })
 
-  it('en PC: arriba saluda y abre WhatsApp; al bajar 300 px el globito invita a subir', async () => {
-    const spy = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+  it('el envoltorio no bloquea clics (filtros / tarjetas); solo la mascota y sus controles los reciben', () => {
     renderApp('/')
     const desktop = screen.getByTestId('mascot-desktop')
-    const hello = within(desktop).getByRole('link', { name: /Hola coleccionista/ })
-    expect(hello.getAttribute('href')).toMatch(/^https:\/\/wa\.me\//)
-    expect(hello).toHaveTextContent('¡Hola coleccionista!')
+    expect(desktop).toHaveClass('pointer-events-none')
+    expect(screen.getByTestId('mascot-whatsapp')).toHaveClass('pointer-events-auto')
+    expect(within(desktop).getByRole('button', { name: 'Ocultar mascota' })).toHaveClass('pointer-events-auto')
+    expect(screen.getByTestId('mascot-bubble').parentElement).toHaveClass('pointer-events-none')
+  })
+
+  it('clic en la mascota abre WhatsApp en pestaña nueva; el globito invita a escribir', () => {
+    renderApp('/')
+    const desktop = screen.getByTestId('mascot-desktop')
+    const wa = within(desktop).getByRole('link', { name: /Hola coleccionista/ })
+    expect(wa).toBe(screen.getByTestId('mascot-whatsapp'))
+    expect(wa.getAttribute('href')).toMatch(/^https:\/\/wa\.me\//)
+    expect(wa).toHaveAttribute('target', '_blank')
+    expect(wa.querySelector('img')).not.toBeNull()
+    const bubble = screen.getByTestId('mascot-bubble')
+    expect(bubble).toHaveTextContent('¡Hola coleccionista!')
+    expect(bubble).toHaveTextContent('¡Escríbenos!')
+    expect(bubble.querySelector('svg')).not.toBeNull()
+  })
+
+  it('al bajar 300 px aparece "↑ Subir": sube sin abrir WhatsApp; la × tampoco abre WhatsApp', async () => {
+    const spy = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    const opened = vi.fn()
+    renderApp('/')
+    const desktop = screen.getByTestId('mascot-desktop')
+    desktop.addEventListener('click', (e) => e.target.closest('a') && opened())
+    expect(within(desktop).queryByRole('button', { name: 'Volver arriba' })).toBeNull()
     scrollTo(300)
     const up = within(desktop).getByRole('button', { name: 'Volver arriba' })
-    expect(up).toHaveTextContent('¡Subir ↑!')
+    expect(up).toHaveTextContent('↑ Subir')
+    expect(up.closest('a')).toBeNull()
     await userEvent.click(up)
     expect(spy).toHaveBeenCalledWith(expect.objectContaining({ top: 0 }))
+    await userEvent.click(within(desktop).getByRole('button', { name: 'Ocultar mascota' }))
+    expect(opened).not.toHaveBeenCalled()
     spy.mockRestore()
   })
 

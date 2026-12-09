@@ -58,7 +58,7 @@ describe('Layout y navbar', () => {
     renderApp('/')
     expect(screen.getByTestId('cart-count')).toHaveTextContent('0')
     const card = screen.getByTestId('card-VR1111')
-    await userEvent.click(within(card).getByRole('button', { name: 'Agregar al carrito' }))
+    await userEvent.click(within(card).getByRole('button', { name: 'COLECCIONAR' }))
     expect(screen.getByTestId('cart-count')).toHaveTextContent('1')
   })
 

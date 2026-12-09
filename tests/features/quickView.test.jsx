@@ -22,7 +22,7 @@ describe('Vista rápida', () => {
     expect(within(d).getByRole('heading', { name: 'Álbum Tapa dura, COPA MUNDIAL 2026' })).toBeInTheDocument()
     expect(within(d).getByText('S/ 162.50')).toBeInTheDocument()
     expect(within(d).getByTestId('zoom-layer')).toBeInTheDocument()
-    expect(within(d).getByRole('button', { name: 'Agregar al carrito' })).toBeInTheDocument()
+    expect(within(d).getByRole('button', { name: 'COLECCIONAR' })).toBeInTheDocument()
     expect(d.querySelector('a[href*="wa.me"]')).toBeNull()
     expect(document.body.style.overflow).toBe('hidden')
   })
@@ -53,7 +53,7 @@ describe('Vista rápida', () => {
     await userEvent.click(within(card('TMP-3f9a1c2b')).getByRole('link', { name: 'Elegir versión' }))
     const d = await screen.findByRole('dialog')
     await userEvent.click(within(d).getByRole('radio', { name: /Tapa dura/ }))
-    await userEvent.click(within(d).getByRole('button', { name: 'Agregar al carrito' }))
+    await userEvent.click(within(d).getByRole('button', { name: 'COLECCIONAR' }))
     expect(JSON.parse(localStorage.getItem(CART_KEY))).toEqual([{ code: 'TMP-3f9a1c2b', variant: 'Tapa dura', qty: 1 }])
     await userEvent.click(within(d).getByRole('button', { name: /Ver mi lista/ }))
     expect(await screen.findByRole('dialog', { name: /MI LISTA/ }, { timeout: 5000 })).toBeInTheDocument()
@@ -112,9 +112,9 @@ describe('Carrusel en la tarjeta', () => {
     expect(src('VR1149')).toBe(byCode('VR1149').images[1].thumb)
   })
 
-  it('"Ver detalles" de la tarjeta abre la vista rápida', async () => {
+  it('las 3 rayitas sobre la foto abren la vista rápida', async () => {
     renderApp('/')
-    await userEvent.click(within(card('VR1111')).getByRole('link', { name: 'Ver detalles' }))
+    await userEvent.click(within(card('VR1111')).getByRole('link', { name: /^Ver detalles de/ }))
     const d = await screen.findByRole('dialog')
     expect(d).toHaveAttribute('aria-labelledby', 'quickview-title')
     expect(document.getElementById('quickview-title')).toHaveTextContent(byCode('VR1111').title)

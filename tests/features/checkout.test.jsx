@@ -19,6 +19,12 @@ const deliveryNames = (dialog) =>
 const paymentNames = (dialog) =>
   within(within(dialog).getByRole('group', { name: 'Pago' })).getAllByRole('radio').map((r) => r.closest('label').querySelector('.font-bold').textContent)
 
+// El panel se carga con lazy(): se precarga el módulo para que la primera prueba no pague su transformación
+// bajo carga (era la causa del fallo intermitente de "al abrir revalida y muestra los avisos").
+beforeAll(async () => {
+  await import('../../src/features/cart/CartPanel.jsx')
+})
+
 beforeEach(() => localStorage.clear())
 
 describe('Lista de pedido y checkout', () => {
@@ -34,7 +40,7 @@ describe('Lista de pedido y checkout', () => {
     expect(status).toHaveTextContent(/VR1111: solo quedan 2/)
     expect(within(dialog).queryByTestId('line-DB1082')).toBeNull()
     expect(within(within(dialog).getByTestId('line-VR1111')).getByText('2')).toBeInTheDocument()
-  })
+  }, 15000)
 
   it('lista vacía invita a ver el catálogo', async () => {
     renderApp('/')

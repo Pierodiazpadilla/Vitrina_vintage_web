@@ -139,7 +139,7 @@ export default function Hero({ products, className = '' }) {
       <div className="mt-3 flex items-center gap-3.5">
         <DPad onPrev={() => go(-1)} onNext={() => go(1)} disabled={count < 2} />
         <div className="flex min-w-0 flex-1 flex-col items-stretch gap-3 pb-1.5">
-          <CartButton product={current} compact tight variantClass="vv-btn-navy" className="vv-key3d w-full px-2 py-2 text-sm lg:min-h-[38px]" />
+          <CartButton product={current} compact variantClass="vv-btn-navy" className="vv-key3d w-full px-2 py-2 text-sm uppercase tracking-wide lg:min-h-[38px]" stepperClass="w-full" />
           <DetailsLink product={current} className="vv-key3d vv-key3d-light w-full px-2 py-2 text-sm lg:min-h-[38px]" />
         </div>
       </div>

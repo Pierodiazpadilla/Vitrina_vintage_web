@@ -92,11 +92,13 @@ describe('Consola "Nuevos ingresos"', () => {
     expect(within(hero).getByRole('link', { name: 'Ver detalles' })).toBeInTheDocument()
   })
 
-  it('consola: pantalla cuadrada y agregar al carrito', () => {
+  it('consola: pantalla cuadrada y COLECCIONAR con contador', async () => {
     renderApp('/')
     const hero = screen.getByTestId('hero')
     expect(hero.querySelector('.aspect-square img')).toHaveClass('h-full', 'w-full', 'object-contain')
-    expect(within(hero).getByRole('button', { name: /carrito/i })).toBeEnabled()
+    await userEvent.click(within(hero).getByRole('button', { name: 'COLECCIONAR' }))
+    expect(within(hero).getByRole('group', { name: /en tu lista/ })).toHaveTextContent('1')
+    expect(screen.getByTestId('cart-count')).toHaveTextContent('1')
   })
 })
 

@@ -131,3 +131,31 @@ export function IconTikTok(props) {
     </svg>
   )
 }
+
+/** Lupa con "+": abre la imagen ampliada. */
+export function IconZoomIn(props) {
+  return (
+    <svg {...base} {...props} stroke="currentColor" strokeWidth="2.5" strokeLinecap="square">
+      <circle cx="10.5" cy="10.5" r="6.5" />
+      <path d="M15.5 15.5 21 21M10.5 7.5v6M7.5 10.5h6" />
+    </svg>
+  )
+}
+
+export function IconZoomOut(props) {
+  return (
+    <svg {...base} {...props} stroke="currentColor" strokeWidth="2.5" strokeLinecap="square">
+      <circle cx="10.5" cy="10.5" r="6.5" />
+      <path d="M15.5 15.5 21 21M7.5 10.5h6" />
+    </svg>
+  )
+}
+
+/** Volver al tamaño original (marco con esquinas). */
+export function IconFit(props) {
+  return (
+    <svg {...base} {...props} stroke="currentColor" strokeWidth="2.5" strokeLinecap="square">
+      <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />
+    </svg>
+  )
+}
