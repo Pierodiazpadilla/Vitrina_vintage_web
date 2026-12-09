@@ -119,7 +119,8 @@ export default {
   'filters.seeResults': ({ n }) => `Ver ${plural(n, 'resultado', 'resultados')}`,
   'filters.button': 'Filtros',
   'filters.sort': 'Ordenar',
-  'filters.showSold': 'Mostrar vendidos',
+  'filters.showSold': 'Incluir vendidos / agotados',
+  'filters.subcategoriesOf': ({ name }) => `Subcategorías de ${name}`,
   'filters.remove': ({ label }) => `Quitar filtro ${label}`,
   'filters.clear': 'Limpiar',
 
@@ -320,6 +321,7 @@ export default {
   'account.termsRead': 'Leer términos y políticas',
   'account.termsNewTab': 'Abrir la guía en otra pestaña',
   'account.google': 'Continuar con Google',
+  'account.googleUnavailable': '¡Muy pronto! El acceso con Google se habilitará en breve. Mientras tanto, ingresa o crea tu cuenta con tu correo.',
   'account.googleNote': 'La primera vez te pediremos aceptar nuestras políticas antes de usar tu cuenta.',
   'account.or': 'o con tu correo',
   'account.consentRecord': ({ version, date }) => `Aceptaste los términos (versión ${version}) el ${date}.`,

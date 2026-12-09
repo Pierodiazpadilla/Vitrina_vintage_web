@@ -5,6 +5,8 @@ import { categoryLabel, tagLabel } from '../../shared/labels.js'
 import { translator } from '../../shared/i18n/index.js'
 import { fromDisplayAmount, toDisplayAmount, toUsd } from '../../shared/currency.js'
 import { useLocale } from '../../lib/locale.jsx'
+import { useCategoryList } from '../../lib/categories.js'
+import { taxonName } from '../../shared/taxonomy.js'
 import { LICENSE_TYPES } from '../../shared/license.js'
 import { IconClose, IconFilter } from '../layout/icons.jsx'
 
@@ -24,13 +26,17 @@ const toggle = (list = [], value) => (list.includes(value) ? list.filter((v) => 
  * Chips de filtros activos (cada uno se quita con un toque).
  * @param {{ lang?, currency?, rate? }} [locale]  idioma y moneda de las etiquetas (por defecto español y soles)
  */
-export function activeChips(filters, { lang = 'es', currency = 'PEN', rate } = {}) {
+export function activeChips(filters, { lang = 'es', currency = 'PEN', rate } = {}, categories = []) {
   const t = translator(lang)
   const price = (pen) => filterPrice(pen, { currency, rate })
   const chips = []
   if (filters.q) chips.push({ key: 'q', label: `“${filters.q}”`, clear: (f) => ({ ...f, q: undefined }) })
   for (const c of filters.cat ?? []) {
     chips.push({ key: `cat-${c}`, label: categoryLabel(t, c), clear: (f) => ({ ...f, cat: toggle(f.cat, c) }) })
+  }
+  for (const s of filters.sub ?? []) {
+    const sub = categories.flatMap((c) => c.subcategories ?? []).find((x) => x.slug === s)
+    chips.push({ key: `sub-${s}`, label: sub ? taxonName(sub, lang) : s, clear: (f) => ({ ...f, sub: toggle(f.sub, s) }) })
   }
   if (filters.orig) {
     chips.push({ key: 'orig', label: t(LICENSE_FILTER_KEYS[filters.orig]), clear: (f) => ({ ...f, orig: undefined }) })
@@ -50,9 +56,9 @@ export function activeChips(filters, { lang = 'es', currency = 'PEN', rate } = {
   return chips
 }
 
-function Check({ checked, onChange, children, count }) {
+function Check({ checked, onChange, children, count, className = '' }) {
   return (
-    <label className="flex min-h-[44px] cursor-pointer items-center gap-3 text-[15px]">
+    <label className={`flex min-h-[44px] cursor-pointer items-center gap-3 text-[15px] ${className}`}>
       <input type="checkbox" checked={checked} onChange={onChange} className="h-5 w-5 accent-[var(--color-primary-dark)]" />
       <span className="flex-1">{children}</span>
       {count != null && <span className="font-mono text-xs text-muted">{count}</span>}
@@ -113,17 +119,37 @@ export function FilterFields({ filters, onChange, products }) {
   const cats = Object.keys(CATEGORIES).filter((c) => count({ cat: [c] }) > 0)
   const tags = STATE_TAGS.filter((t) => count({ tags: [t] }) > 0)
   const name = useId()
-  const { t, currency } = useLocale()
+  const { t, currency, lang } = useLocale()
   const set = (patch) => onChange({ ...filters, ...patch })
+  const subsOf = Object.fromEntries(useCategoryList().map((c) => [c.slug, c.subcategories ?? []]))
+  // La categoría entera y sus subcategorías se excluyen: marcar una subcategoría desmarca la categoría y viceversa.
+  const toggleCat = (c) => {
+    const own = subsOf[c]?.map((s) => s.slug) ?? []
+    set({ cat: toggle(filters.cat, c), sub: (filters.sub ?? []).filter((s) => !own.includes(s)) })
+  }
+  const toggleSub = (c, s) => set({ sub: toggle(filters.sub, s), cat: (filters.cat ?? []).filter((x) => x !== c) })
 
   return (
     <div>
       {cats.length > 0 && (
         <Group title={t('filters.category')}>
           {cats.map((c) => (
-            <Check key={c} checked={(filters.cat ?? []).includes(c)} onChange={() => set({ cat: toggle(filters.cat, c) })} count={count({ cat: [c] })}>
-              {categoryLabel(t, c)}
-            </Check>
+            <div key={c}>
+              <Check checked={(filters.cat ?? []).includes(c)} onChange={() => toggleCat(c)} count={count({ cat: [c] })}>
+                {categoryLabel(t, c)}
+              </Check>
+              {subsOf[c]?.length > 0 && (
+                <ul className="mb-1 ml-2.5 pl-4" style={{ borderLeft: 'var(--border-hard)' }} aria-label={t('filters.subcategoriesOf', { name: categoryLabel(t, c) })} data-testid={`subcats-${c}`}>
+                  {subsOf[c].map((s) => (
+                    <li key={s.slug}>
+                      <Check className="text-[14px]" checked={(filters.sub ?? []).includes(s.slug)} onChange={() => toggleSub(c, s.slug)} count={count({ sub: [s.slug] })}>
+                        {taxonName(s, lang)}
+                      </Check>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           ))}
         </Group>
       )}
@@ -204,7 +230,7 @@ export function FilterSheet({ open, onClose, resultCount, ...fieldProps }) {
 /** Barra superior del catálogo: contador, filtros (móvil), orden y vendidos. */
 export function FilterToolbar({ filters, onChange, resultCount, onOpenSheet }) {
   const { t, options } = useLocale()
-  const chips = activeChips(filters, options)
+  const chips = activeChips(filters, options, useCategoryList())
   const sortId = useId()
   return (
     <div className="space-y-3">

@@ -15,10 +15,10 @@ describe('Home', () => {
     expect(cardCodes()).toEqual(['DB1082'])
   })
 
-  it('"Mostrar vendidos" agrega los vendidos', async () => {
+  it('"Incluir vendidos / agotados" agrega los vendidos', async () => {
     renderApp('/')
     expect(cardCodes()).not.toContain('CZ0010')
-    await userEvent.click(within(grid()).getByRole('checkbox', { name: 'Mostrar vendidos' }))
+    await userEvent.click(within(grid()).getByRole('checkbox', { name: 'Incluir vendidos / agotados' }))
     expect(cardCodes()).toContain('CZ0010')
     expect(cardCodes().at(-1)).toBe('CZ0010')
     expect(screen.getByTestId('location').textContent).toMatch(/sold=1/)
@@ -213,5 +213,37 @@ describe('Explora la vitrina', () => {
     ])
     expect(within(screen.getByTestId('tile-tazos')).getByText('0 productos')).toBeInTheDocument()
     expect(screen.getByTestId('tile-tazos').querySelector('img').getAttribute('src')).toBe('https://x.test/tazos.webp')
+  })
+})
+
+describe('Filtros: subcategorías de Variados', () => {
+  const variados = PRODUCTS.filter((p) => p.category === 'variado' && p.status === 'published')
+  const withSubs = PRODUCTS.map((p) =>
+    p.code === variados[0].code ? { ...p, subcategory_id: 'musicales' } : p.code === variados[1].code ? { ...p, subcategory_id: 'infantiles' } : p)
+
+  it('muestra Musicales, TV y Películas e Infantiles anidadas bajo Variados, con su conteo', () => {
+    renderApp('/', { products: withSubs })
+    const aside = screen.getByRole('complementary', { name: /filtros/i })
+    const subs = within(aside).getByTestId('subcats-variado')
+    const labels = within(subs).getAllByRole('checkbox').map((c) => c.closest('label').textContent)
+    expect(labels).toEqual(['Musicales1', 'TV y Películas0', 'Infantiles1'])
+  })
+
+  it('marcar una subcategoría filtra el catálogo y la pone en la URL; desmarca la categoría entera', async () => {
+    renderApp('/?cat=variado', { products: withSubs })
+    const aside = screen.getByRole('complementary', { name: /filtros/i })
+    await userEvent.click(within(within(aside).getByTestId('subcats-variado')).getByRole('checkbox', { name: /Musicales/ }))
+    expect(screen.getByTestId('location').textContent).toMatch(/sub=musicales/)
+    expect(screen.getByTestId('location').textContent).not.toMatch(/cat=variado/)
+    const results = screen.getByTestId('catalog-results')
+    expect(within(results).getByTestId(`card-${variados[0].code}`)).toBeInTheDocument()
+    expect(within(results).queryByTestId(`card-${variados[1].code}`)).toBeNull()
+    expect(screen.getByRole('button', { name: /Quitar filtro Musicales|Musicales/ })).toBeInTheDocument()
+  })
+
+  it('"Incluir vendidos / agotados" reemplaza a "Mostrar vendidos"', () => {
+    renderApp('/')
+    expect(screen.getByRole('checkbox', { name: 'Incluir vendidos / agotados' })).toBeInTheDocument()
+    expect(screen.queryByRole('checkbox', { name: 'Mostrar vendidos' })).toBeNull()
   })
 })

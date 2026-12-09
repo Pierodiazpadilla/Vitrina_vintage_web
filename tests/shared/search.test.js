@@ -132,3 +132,30 @@ describe('navigation', () => {
     expect(visibleNavItems(onlySold)).toEqual([])
   })
 })
+
+describe('subcategorías (Variados → Musicales, TV y Películas, Infantiles)', () => {
+  const base = { status: 'published', price: 10, tags: [] }
+  const list = [
+    { ...base, code: 'M1', category: 'variado', subcategory: 'musicales' },
+    { ...base, code: 'T1', category: 'variado', subcategory: 'tv-y-peliculas' },
+    { ...base, code: 'I1', category: 'variado', subcategory: 'infantiles' },
+    { ...base, code: 'V1', category: 'variado', subcategory: null },
+    { ...base, code: 'F1', category: 'futbol', subcategory: null },
+  ]
+
+  it('filtra por una o varias subcategorías', () => {
+    expect(codes(filterProducts(list, { sub: ['musicales'] }))).toEqual(['M1'])
+    expect(codes(filterProducts(list, { sub: ['tv-y-peliculas', 'infantiles'] }))).toEqual(['T1', 'I1'])
+  })
+
+  it('la categoría entera incluye todas sus subcategorías; categoría y subcategoría se suman', () => {
+    expect(codes(filterProducts(list, { cat: ['variado'] }))).toEqual(['M1', 'T1', 'I1', 'V1'])
+    expect(codes(filterProducts(list, { cat: ['futbol'], sub: ['musicales'] }))).toEqual(['M1', 'F1'])
+  })
+
+  it('va y vuelve en la URL como sub=…', () => {
+    const params = filtersToParams({ sub: ['musicales', 'infantiles'] })
+    expect(params.toString()).toBe('sub=musicales%2Cinfantiles')
+    expect(filtersFromParams(params)).toEqual({ sub: ['musicales', 'infantiles'] })
+  })
+})

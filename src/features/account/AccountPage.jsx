@@ -11,6 +11,7 @@ import { MarketingCheckbox, TermsCheckbox } from './LegalConsent.jsx'
 import { couponDescription, couponValueLabel } from '../../shared/coupons.js'
 import LoadingFace from '../catalog/LoadingFace.jsx'
 import { copyText } from '../../lib/clipboard.js'
+import { IconGoogle } from '../layout/icons.jsx'
 
 const dateLocale = (lang) => (lang === 'en' ? 'en-US' : 'es-PE')
 
@@ -127,34 +128,39 @@ function SignUpForm({ onNeedsConfirmation }) {
   )
 }
 
-/** "Continuar con Google": solo si Google está habilitado en Supabase Auth. */
+/**
+ * "Continuar con Google": siempre visible (en Iniciar sesión y en Crear cuenta). Antes de salir hacia Google
+ * se confirma que el proveedor esté activo en Supabase Auth; si no, se avisa aquí en vez de llevar al cliente a
+ * una página de error. El primer ingreso con Google pasa luego por la aceptación de políticas (ConsentGate).
+ */
 function GoogleButton() {
   const { t } = useLocale()
   const { googleEnabled, signInWithGoogle } = useCustomer()
-  const [enabled, setEnabled] = useState(false)
-  const [state, setState] = useState({ busy: false, error: null })
+  const [state, setState] = useState({ busy: false, error: null, soon: false })
 
-  useEffect(() => {
-    let alive = true
-    googleEnabled().then((on) => alive && setEnabled(on), () => {})
-    return () => {
-      alive = false
-    }
-  }, [googleEnabled])
-
-  if (!enabled) return null
   async function onClick() {
-    setState({ busy: true, error: null })
+    setState({ busy: true, error: null, soon: false })
+    // Proveedor desactivado en Supabase (external.google === false): aviso amable, sin salir del sitio
+    const on = await googleEnabled().catch(() => false)
+    if (!on) return setState({ busy: false, error: null, soon: true })
     const key = await signInWithGoogle()
-    if (key) setState({ busy: false, error: t(key) })
+    if (key) setState({ busy: false, error: t(key), soon: false })
   }
   return (
     <div className="mb-5 space-y-3">
       <button type="button" onClick={onClick} disabled={state.busy} className="vv-btn vv-btn-ghost w-full text-base" data-testid="google-signin">
-        <span aria-hidden="true" className="font-display text-sm">G</span>
+        <IconGoogle width="20" height="20" className="shrink-0" />
         {state.busy ? t('account.busy') : t('account.google')}
       </button>
       <p className="text-xs text-muted">{t('account.googleNote')}</p>
+      {state.soon && (
+        <Alert tone="info">
+          <span className="flex items-center gap-2" data-testid="google-soon">
+            <span aria-hidden="true" className="font-display">^ ^</span>
+            <span>{t('account.googleUnavailable')}</span>
+          </span>
+        </Alert>
+      )}
       {state.error && <Alert>{state.error}</Alert>}
       <p className="flex items-center gap-3 font-mono text-xs uppercase text-muted" aria-hidden="true">
         <span className="h-0.5 flex-1 bg-[var(--color-navy)]" />{t('account.or')}<span className="h-0.5 flex-1 bg-[var(--color-navy)]" />

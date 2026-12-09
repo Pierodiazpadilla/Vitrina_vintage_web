@@ -68,3 +68,22 @@ describe('categorías públicas', () => {
     expect(defaultCategories().find((c) => c.slug === 'futbol').name_es).toBe('Fútbol')
   })
 })
+
+describe('subcategorías públicas', () => {
+  it('normaliza las subcategorías activas en orden y deja las de Variados por defecto', async () => {
+    const { normalizeCategories, subcategoryIndex, withSubcategorySlugs } = await import('../../src/lib/categories.js')
+    const [variado] = normalizeCategories([{
+      id: 'c6', slug: 'variado', name_es: 'Variados', sort_order: 60,
+      subcategories: [
+        { id: 's3', slug: 'infantiles', name_es: 'Infantiles', sort_order: 30 },
+        { id: 's1', slug: 'musicales', name_es: 'Musicales', sort_order: 10 },
+        { id: 's0', slug: 'para-ella', name_es: 'Para ella', sort_order: 5, is_active: false },
+      ],
+    }])
+    expect(variado.subcategories.map((s) => s.slug)).toEqual(['musicales', 'infantiles'])
+    const [p] = withSubcategorySlugs([{ code: 'X', subcategory_id: 's1' }], subcategoryIndex([variado]))
+    expect(p.subcategory).toBe('musicales')
+    expect(defaultCategories().find((c) => c.slug === 'variado').subcategories.map((s) => s.name_es))
+      .toEqual(['Musicales', 'TV y Películas', 'Infantiles'])
+  })
+})

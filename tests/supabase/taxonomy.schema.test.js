@@ -61,3 +61,15 @@ describe('Fase 1: taxonomía y apariencia', () => {
     expect(verify).toContain('mascot_variant')
   })
 })
+
+describe('Variados: Musicales, TV y Películas e Infantiles', () => {
+  const variados = flatten(readFileSync('supabase/migrations/20261209120000_variados_subcategories.sql', 'utf8')).trim()
+  it('schema.sql incluye la migración y deja solo esas tres activas', () => {
+    expect(flat).toContain(variados)
+    for (const s of ["('musicales', 'musicales', 'music', 10)", "('tv-y-peliculas', 'tv y películas', 'tv & movies', 20)", "('infantiles', 'infantiles', 'kids', 30)"]) {
+      expect(variados).toContain(s)
+    }
+    expect(variados).toContain("set is_active = false")
+    expect(variados).not.toMatch(/delete from public\.subcategories/)
+  })
+})

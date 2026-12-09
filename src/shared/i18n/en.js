@@ -128,7 +128,8 @@ export default {
   'filters.seeResults': ({ n }) => `See ${plural(n, 'result', 'results')}`,
   'filters.button': 'Filters',
   'filters.sort': 'Sort',
-  'filters.showSold': 'Show sold items',
+  'filters.showSold': 'Include sold / out of stock',
+  'filters.subcategoriesOf': ({ name }) => `Subcategories of ${name}`,
   'filters.remove': ({ label }) => `Remove filter ${label}`,
   'filters.clear': 'Clear',
 
@@ -389,6 +390,7 @@ export default {
   'account.termsRead': 'Read terms and policies',
   'account.termsNewTab': 'Open the guide in another tab',
   'account.google': 'Continue with Google',
+  'account.googleUnavailable': 'Coming soon! Google sign-in will be enabled shortly. Meanwhile, sign in or create your account with your email.',
   'account.googleNote': 'The first time, we will ask you to accept our policies before using your account.',
   'account.or': 'or with your email',
   'account.consentRecord': ({ version, date }) => `You accepted the terms (version ${version}) on ${date}.`,
