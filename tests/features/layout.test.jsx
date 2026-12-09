@@ -63,7 +63,7 @@ describe('Layout y navbar', () => {
     expect(within(nav).getByRole('link', { name: 'Políticas' })).toHaveAttribute('href', '/politicas')
   })
 
-  it('"Colecciones" despliega las 7 colecciones y se cierra al elegir una', async () => {
+  it('"Colecciones" despliega las 6 colecciones y se cierra al elegir una', async () => {
     renderApp('/')
     const nav = screen.getByRole('navigation', { name: 'Menú principal' })
     const toggle = within(nav).getByRole('button', { name: 'Colecciones' })
@@ -72,7 +72,7 @@ describe('Layout y navbar', () => {
     expect(toggle).toHaveAttribute('aria-expanded', 'true')
     const menu = nav.querySelector('#nav-collections')
     expect(within(menu).getAllByRole('link').map((a) => a.textContent)).toEqual([
-      'Dragon Ball', 'Pokémon', 'Caballeros del Zodiaco', 'Digimon', 'Mundiales y Fútbol', 'Variados', 'Anime',
+      'Dragon Ball', 'Pokémon', 'Caballeros del Zodiaco', 'Digimon', 'Fútbol', 'Variados',
     ])
     await userEvent.click(within(menu).getByRole('link', { name: 'Digimon' }))
     expect(screen.getByTestId('location').textContent).toMatch(/cat=digimon/)
@@ -84,7 +84,7 @@ describe('Layout y navbar', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Abrir menú' }))
     const menu = document.getElementById('mobile-menu')
     expect(within(menu).getByRole('link', { name: 'Inicio' })).toHaveAttribute('href', '/')
-    expect(within(menu).getByRole('link', { name: 'Anime' })).toBeInTheDocument()
+    expect(within(menu).getByRole('link', { name: 'Fútbol' })).toBeInTheDocument()
     expect(within(menu).getByRole('link', { name: 'Contactar por WhatsApp' })).toBeInTheDocument()
     await userEvent.click(within(menu).getByRole('link', { name: 'Ofertas' }))
     expect(document.getElementById('mobile-menu')).toBeNull()

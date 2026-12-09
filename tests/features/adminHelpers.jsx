@@ -46,6 +46,29 @@ export function draftRow(overrides = {}) {
   }
 }
 
+/** Taxonomía de la base (como queda tras la migración de la Fase 1). */
+export const TAXONOMY = {
+  categories: [
+    { id: 'c-db', slug: 'dragon-ball', name_es: 'Dragon Ball', name_en: 'Dragon Ball', sort_order: 10, is_active: true },
+    { id: 'c-pk', slug: 'pokemon', name_es: 'Pokémon', name_en: 'Pokémon', sort_order: 20, is_active: true },
+    { id: 'c-cz', slug: 'caballeros-del-zodiaco', name_es: 'Caballeros del Zodiaco', name_en: 'Saint Seiya', sort_order: 30, is_active: true },
+    { id: 'c-dg', slug: 'digimon', name_es: 'Digimon', name_en: 'Digimon', sort_order: 40, is_active: true },
+    { id: 'c-ft', slug: 'futbol', name_es: 'Fútbol', name_en: 'Football', sort_order: 50, is_active: true },
+    { id: 'c-va', slug: 'variado', name_es: 'Variados', name_en: 'Assorted', sort_order: 60, is_active: true },
+  ],
+  subcategories: [
+    { id: 's-ella', category_id: 'c-va', slug: 'para-ella', name_es: 'Para ella', name_en: 'For her', sort_order: 10, is_active: true },
+    { id: 's-mus', category_id: 'c-va', slug: 'musical', name_es: 'Musical', name_en: 'Music', sort_order: 20, is_active: true },
+  ],
+  filters: [
+    { id: 'f-sellado', filter_group: 'estado', slug: 'sellado', name_es: 'Sellado', name_en: 'Sealed', sort_order: 10, is_active: true },
+    { id: 'f-completo', filter_group: 'estado', slug: 'completo', name_es: 'Completo', name_en: 'Complete', sort_order: 20, is_active: true },
+    { id: 'f-retro', filter_group: 'epoca', slug: 'retro', name_es: 'Retro', name_en: 'Retro', sort_order: 10, is_active: true },
+    { id: 'f-original', filter_group: 'licencia', slug: 'original', name_es: 'Original', name_en: 'Original', sort_order: 10, is_active: true },
+    { id: 'f-holo', filter_group: 'tipo', slug: 'holografico', name_es: 'Holográfico', name_en: 'Holographic', sort_order: 10, is_active: true },
+  ],
+}
+
 export function fakeApi(overrides = {}) {
   return {
     listDrafts: vi.fn(async () => []),
@@ -70,6 +93,14 @@ export function fakeApi(overrides = {}) {
     reorderBanners: vi.fn(async () => undefined),
     getSettings: vi.fn(async () => ({ id: 1, usd_exchange_rate: '3.7500', updated_at: '2026-11-28T12:00:00Z' })),
     updateExchangeRate: vi.fn(async (rate) => ({ id: 1, usd_exchange_rate: Number(rate), updated_at: '2026-11-28T13:00:00Z' })),
+    updateMascotVariant: vi.fn(async (v) => ({ id: 1, mascot_variant: v })),
+    uploadBackground: vi.fn(async () => ({ id: 1, background_image_url: 'https://cdn.test/backgrounds/bg.webp' })),
+    removeBackground: vi.fn(async () => ({ id: 1, background_image_url: null })),
+    listTaxonomy: vi.fn(async () => structuredClone(TAXONOMY)),
+    createTaxon: vi.fn(async (kind, form) => ({ id: `new-${kind}`, ...form })),
+    updateTaxon: vi.fn(async (kind, id, form) => ({ id, ...form })),
+    setTaxonFields: vi.fn(async (kind, id, patch) => ({ id, ...patch })),
+    deleteTaxon: vi.fn(async () => undefined),
     ...overrides,
   }
 }

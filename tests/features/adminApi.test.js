@@ -320,3 +320,78 @@ describe('adminApi — traducciones y tipo de cambio', () => {
     })
   })
 })
+
+describe('adminApi — taxonomía, metadatos de producto y apariencia', () => {
+  const bgDeps = { toWebpVariants: async () => ({ full: new Blob(['f']), thumb: new Blob(['t']), w: 1, h: 1 }), randomId: () => 'bg1' }
+
+  it('toPatch limpia subcategoría, filtros, tipo y "más solicitados"', () => {
+    expect(toPatch({ subcategory_id: '', filter_ids: ['a', 'a', null, 'b'], product_type: 'tazo', is_most_requested: 1 }))
+      .toEqual({ subcategory_id: null, filter_ids: ['a', 'b'], product_type: 'tazo', is_most_requested: true })
+    expect(toPatch({ product_type: 'pirata' }).product_type).toBe('album')
+  })
+
+  it('listTaxonomy trae las tres tablas ordenadas', async () => {
+    const { client, calls, op } = fakeClient({ data: [], error: null })
+    expect(await createAdminApi(client).listTaxonomy()).toEqual({ categories: [], subcategories: [], filters: [] })
+    expect(calls.map((c) => c.table)).toEqual(['categories', 'subcategories', 'catalog_filters'])
+    expect(op(calls[0], 'order')).toEqual(['order', 'sort_order', { ascending: true }])
+  })
+
+  it('createTaxon valida (claves de i18n) antes de tocar la base y genera el slug del nombre', async () => {
+    const { client, calls, op } = fakeClient({ data: { id: 's1' }, error: null })
+    const api = createAdminApi(client)
+    const err = await api.createTaxon('subcategory', { name_es: '' }).catch((e) => e)
+    expect(err).toBeInstanceOf(ValidationError)
+    expect(err.errors).toEqual(['admin.taxonomy.errors.nameRequired', 'admin.taxonomy.errors.parentRequired'])
+    expect(calls).toHaveLength(0)
+    await api.createTaxon('subcategory', { name_es: 'Para Ella', category_id: 'c1', sort_order: '5' })
+    expect(calls[0].table).toBe('subcategories')
+    expect(op(calls[0], 'insert')[1]).toEqual({
+      name_es: 'Para Ella', name_en: null, slug: 'para-ella', sort_order: 5, is_active: true, category_id: 'c1',
+    })
+  })
+
+  it('deleteTaxon de una categoría con productos explica qué hacer', async () => {
+    const { client } = fakeClient({ data: null, error: { code: '23503', message: 'fk' } })
+    await expect(createAdminApi(client).deleteTaxon('category', 'c1')).rejects.toThrow('tiene productos')
+    const dup = fakeClient({ data: null, error: { code: '23505', message: 'dup' } })
+    await expect(createAdminApi(dup.client).createTaxon('filter', { name_es: 'Sellado', filter_group: 'estado' })).rejects.toThrow('slug')
+  })
+
+  it('setTaxonFields solo envía activo/orden', async () => {
+    const { client, calls, op } = fakeClient({ data: {}, error: null })
+    await createAdminApi(client).setTaxonFields('filter', 'f1', { is_active: 0, name_es: 'x' })
+    expect(calls[0].table).toBe('catalog_filters')
+    expect(op(calls[0], 'update')).toEqual(['update', { is_active: false }])
+  })
+
+  it('updateMascotVariant valida la versión', async () => {
+    const { client, calls, op } = fakeClient({ data: { id: 1, mascot_variant: 'normal' }, error: null })
+    const api = createAdminApi(client)
+    await expect(api.updateMascotVariant('pirata')).rejects.toThrow()
+    expect(calls).toHaveLength(0)
+    await api.updateMascotVariant('normal')
+    expect(op(calls[0], 'update')).toEqual(['update', { mascot_variant: 'normal' }])
+  })
+
+  it('uploadBackground sube webp a catalog/backgrounds/, guarda la URL y borra el fondo anterior', async () => {
+    const { client, calls, storageCalls, op } = fakeClient({ data: { id: 1 }, error: null })
+    await createAdminApi(client, bgDeps).uploadBackground(new Blob(['x']), 'https://x.supabase.co/storage/v1/object/public/catalog/backgrounds/old.webp')
+    expect(storageCalls[0]).toEqual(['upload', 'catalog', 'backgrounds/bg1.webp', { contentType: 'image/webp', upsert: false }])
+    expect(op(calls[0], 'update')).toEqual(['update', { background_image_url: 'https://cdn.test/backgrounds/bg1.webp' }])
+    expect(storageCalls[1]).toEqual(['remove', 'catalog', ['backgrounds/old.webp']])
+  })
+
+  it('uploadBackground: si falla la fila, borra la imagen subida', async () => {
+    const { client, storageCalls } = fakeClient({ data: null, error: { message: 'rls' } })
+    await expect(createAdminApi(client, bgDeps).uploadBackground(new Blob(['x']))).rejects.toThrow('rls')
+    expect(storageCalls.at(-1)).toEqual(['remove', 'catalog', ['backgrounds/bg1.webp']])
+  })
+
+  it('removeBackground deja el fondo por defecto y no borra imágenes fuera de backgrounds/', async () => {
+    const { client, calls, storageCalls, op } = fakeClient({ data: { id: 1 }, error: null })
+    await createAdminApi(client).removeBackground('https://x.supabase.co/storage/v1/object/public/catalog/banners/b.webp')
+    expect(op(calls[0], 'update')).toEqual(['update', { background_image_url: null }])
+    expect(storageCalls).toEqual([])
+  })
+})

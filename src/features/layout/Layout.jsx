@@ -6,6 +6,7 @@ import Footer from './Footer.jsx'
 import FloatingMascot from './FloatingMascot.jsx'
 import LoadingFace from '../catalog/LoadingFace.jsx'
 import { useLocale } from '../../lib/locale.jsx'
+import { useSettings } from '../../lib/storeSettings.js'
 
 const CartPanel = lazy(() => import('../cart/CartPanel.jsx'))
 
@@ -13,6 +14,7 @@ export default function Layout() {
   const { pathname, hash } = useLocation()
   const { panelOpen } = useCart()
   const { t } = useLocale()
+  const { background_image_url: background } = useSettings()
 
   // Con #ancla, a esa sección; al cambiar de página sin ancla, arriba.
   // Cambiar solo los filtros (?…) no mueve la página.
@@ -35,6 +37,15 @@ export default function Layout() {
       <a href="#contenido" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:bg-card focus:p-2">
         {t('layout.skip')}
       </a>
+      {/* Imagen de fondo global elegida en /admin/configuracion (fija detrás de todo el contenido) */}
+      {background && (
+        <div
+          aria-hidden="true"
+          data-testid="site-background"
+          className="pointer-events-none fixed inset-0 -z-10 bg-cover bg-center"
+          style={{ backgroundImage: `url(${JSON.stringify(background)})` }}
+        />
+      )}
       <Navbar />
       {/* isolate: el patrón de puntos (z -1) queda detrás del Hero y las tarjetas, pero sobre el fondo */}
       <main id="contenido" className="relative isolate">

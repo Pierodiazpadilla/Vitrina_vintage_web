@@ -59,4 +59,17 @@ describe('Mascota flotante', () => {
     expect(screen.queryByTestId('mascot-top')).not.toBeInTheDocument()
     spy.mockRestore()
   })
+
+  it('usa la versión elegida en /admin (store_settings.mascot_variant)', () => {
+    const { unmount } = renderApp('/')
+    expect(screen.getByTestId('mascot-desktop').querySelector('img').getAttribute('src')).toMatch(/navidad/)
+    unmount()
+    renderApp('/', { settings: { usd_exchange_rate: 3.75, mascot_variant: 'normal' } })
+    expect(screen.getByTestId('mascot-desktop').querySelector('img').getAttribute('src')).toMatch(/normal/)
+  })
+
+  it('muestra la imagen de fondo global si está configurada', () => {
+    renderApp('/', { settings: { usd_exchange_rate: 3.75, background_image_url: 'https://x.test/bg.webp' } })
+    expect(screen.getByTestId('site-background').style.backgroundImage).toContain('https://x.test/bg.webp')
+  })
 })

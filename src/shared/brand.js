@@ -4,8 +4,12 @@ export const BRAND = {
   tagline: 'Coleccionistas como tú',
   logo: '/images/logo.png',
   logoDark: '/images/logo-dark.png',
-  // Mascota de temporada (flotante en la tienda). Para volver a la normal: '/images/MASCOTA%20normal.webp'
+  // Mascota flotante: la versión se elige en /admin/configuracion (store_settings.mascot_variant).
   mascot: '/images/MASCOTA%20navidad.webp',
+  mascots: {
+    christmas: '/images/MASCOTA%20navidad.webp',
+    normal: '/images/MASCOTA%20normal.webp',
+  },
   claimDays: 5,
 }
 

@@ -8,10 +8,10 @@ export function LocationProbe() {
   return <output data-testid="location">{`${loc.pathname}${loc.search}${loc.hash}`}</output>
 }
 
-export function renderApp(path = '/', { products = PRODUCTS, loading = false, error = null } = {}) {
+export function renderApp(path = '/', { products = PRODUCTS, loading = false, error = null, settings } = {}) {
   return render(
     <MemoryRouter initialEntries={[path]}>
-      <App catalog={{ products, loading, error }} />
+      <App catalog={{ products, loading, error }} settings={settings} />
       <LocationProbe />
     </MemoryRouter>,
   )

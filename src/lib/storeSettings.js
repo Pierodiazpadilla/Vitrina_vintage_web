@@ -1,23 +1,34 @@
-// Configuración pública de la tienda (store_settings, fila única): hoy, el tipo de cambio fijo PEN → USD.
+// Configuración pública de la tienda (store_settings, fila única): tipo de cambio fijo PEN → USD y apariencia
+// (versión de la mascota e imagen de fondo global).
 // Una consulta con caché en localStorage (stale-while-revalidate), como el catálogo y los banners.
 import { createContext, createElement, useContext, useEffect, useState } from 'react'
 import { safeStorage } from './storage.js'
 import { DEFAULT_USD_RATE, isValidRate } from '../shared/currency.js'
+import { DEFAULT_MASCOT_VARIANT, MASCOT_VARIANTS } from '../shared/taxonomy.js'
 
-export const SETTINGS_CACHE_KEY = 'vv:settings:v1'
-export const DEFAULT_SETTINGS = Object.freeze({ usd_exchange_rate: DEFAULT_USD_RATE })
+export const SETTINGS_CACHE_KEY = 'vv:settings:v2'
+export const DEFAULT_SETTINGS = Object.freeze({
+  usd_exchange_rate: DEFAULT_USD_RATE,
+  mascot_variant: DEFAULT_MASCOT_VARIANT,
+  background_image_url: null,
+})
 
 /** Normaliza una fila (numeric llega como texto); un valor inválido cae al default. */
 export function normalizeSettings(row) {
   const rate = Number(row?.usd_exchange_rate)
-  return { usd_exchange_rate: isValidRate(rate) ? rate : DEFAULT_USD_RATE }
+  const bg = typeof row?.background_image_url === 'string' ? row.background_image_url.trim() : ''
+  return {
+    usd_exchange_rate: isValidRate(rate) ? rate : DEFAULT_USD_RATE,
+    mascot_variant: MASCOT_VARIANTS.includes(row?.mascot_variant) ? row.mascot_variant : DEFAULT_MASCOT_VARIANT,
+    background_image_url: /^(https?:\/\/|\/)/.test(bg) ? bg : null,
+  }
 }
 
 /** @param {object|null} [client]  sin argumento carga supabase-js en un chunk aparte; null = sin configurar. */
 export async function fetchStoreSettings(client) {
   if (client === undefined) client = (await import('./supabase.js')).supabase
   if (!client) return { ...DEFAULT_SETTINGS }
-  const { data, error } = await client.from('store_settings').select('usd_exchange_rate').eq('id', 1).maybeSingle()
+  const { data, error } = await client.from('store_settings').select('usd_exchange_rate, mascot_variant, background_image_url').eq('id', 1).maybeSingle()
   if (error) throw new Error(error.message)
   return normalizeSettings(data)
 }

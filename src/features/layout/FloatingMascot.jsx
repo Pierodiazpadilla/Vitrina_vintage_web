@@ -10,6 +10,7 @@ import { useLocation } from 'react-router-dom'
 import { BRAND } from '../../shared/brand.js'
 import { generalMessage, waLink } from '../../shared/whatsapp.js'
 import { useLocale } from '../../lib/locale.jsx'
+import { useSettings } from '../../lib/storeSettings.js'
 import { IconClose } from './icons.jsx'
 
 export const MASCOT_HIDDEN_KEY = 'vv:mascot:hidden'
@@ -46,6 +47,12 @@ function useFlash(value) {
     return () => clearTimeout(id)
   }, [value])
   return flash
+}
+
+/** Imagen de la mascota según store_settings.mascot_variant (navideña por defecto). */
+function useMascotSrc() {
+  const { mascot_variant: variant } = useSettings()
+  return BRAND.mascots[variant] ?? BRAND.mascot
 }
 
 function readHidden() {
@@ -103,6 +110,7 @@ function useScrollSpring(ref, enabled) {
 
 function DesktopMascot() {
   const { t, lang } = useLocale()
+  const mascotSrc = useMascotSrc()
   const [hidden, setHidden] = useState(readHidden)
   const springRef = useRef(null)
   const down = useScrolledPast(DESKTOP_SCROLL_THRESHOLD - 1)
@@ -127,7 +135,7 @@ function DesktopMascot() {
       <span className="vv-mascot-tilt block w-full">
         <span className="vv-float block">
           <img
-            src={BRAND.mascot}
+            src={mascotSrc}
             alt=""
             width="426"
             height="426"
@@ -177,6 +185,7 @@ function DesktopMascot() {
 
 function MiniMascot() {
   const { t } = useLocale()
+  const mascotSrc = useMascotSrc()
   const { pathname } = useLocation()
   const shown = useScrolledPast(MINI_SCROLL_THRESHOLD)
   if (!shown) return null
@@ -194,7 +203,7 @@ function MiniMascot() {
     >
       {/* Más grande que el círculo y alineada abajo: el gorro y la carita sobresalen por arriba */}
       <img
-        src={BRAND.mascot}
+        src={mascotSrc}
         alt=""
         width="84"
         height="84"

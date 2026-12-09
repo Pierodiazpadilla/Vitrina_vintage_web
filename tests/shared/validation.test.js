@@ -25,7 +25,9 @@ describe('validateForPublish', () => {
   it('requires title, category and code', () => {
     expect(validateForPublish({ ...ok, title: '  ' })).toContain('Falta el título')
     expect(validateForPublish({ ...ok, category: null })).toContain('Falta la categoría')
-    expect(validateForPublish({ ...ok, category: 'inventada' })).toContain('Falta la categoría')
+    expect(validateForPublish({ ...ok, category: 'No Es Slug' })).toContain('Falta la categoría')
+    // categorías nuevas creadas en /admin (la FK de la base valida que existan)
+    expect(validateForPublish({ ...ok, category: 'nueva-categoria' })).not.toContain('Falta la categoría')
     expect(validateForPublish({ ...ok, code: '' })).toContain('Falta el código')
   })
   it('requires each variant to have a label and a positive price', () => {

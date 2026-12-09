@@ -101,6 +101,49 @@ async function checkDhlWrites(client, who) {
 }
 await checkDhlWrites(supabase, 'anon')
 
+// ─────────────── Fase 1: taxonomía (categories, subcategories, catalog_filters) y apariencia ───────────────
+const TAXONOMY_TABLES = ['categories', 'subcategories', 'catalog_filters']
+const taxonomyRows = {
+  categories: { name_es: 'rls', slug: 'rls-test' },
+  subcategories: { category_id: '00000000-0000-0000-0000-000000000000', name_es: 'rls', slug: 'rls-test' },
+  catalog_filters: { name_es: 'rls', slug: 'rls-test', filter_group: 'rls' },
+}
+/** Lectura pública solo de activos; insertar, editar y borrar exclusivo de is_admin(). */
+async function checkTaxonomy(client, who) {
+  for (const table of TAXONOMY_TABLES) {
+    const hidden = await client.from(table).select('id').eq('is_active', false)
+    if (!blocked(hidden)) failures.push(`${who} ve ${hidden.data.length} registros inactivos de ${table}`)
+    const insert = await client.from(table).insert(taxonomyRows[table])
+    if (!insert.error) failures.push(`${who} pudo insertar en ${table}`)
+    const sample = await client.from(table).select('id, sort_order').limit(1).maybeSingle()
+    if (sample.data) {
+      // mismo valor: si la RLS fallara, el registro real no cambia
+      const update = await client.from(table).update({ sort_order: sample.data.sort_order }).eq('id', sample.data.id).select('id')
+      if (!update.error && update.data?.length) failures.push(`${who} pudo editar ${table}`)
+    }
+    const del = await client.from(table).delete().eq('slug', 'rls-test').select('id')
+    if (!del.error && del.data?.length) failures.push(`${who} pudo borrar en ${table}`)
+  }
+}
+
+const publicCategories = await supabase.from('categories').select('slug').eq('is_active', true)
+if (publicCategories.error) failures.push(`select de categories devolvió error: ${publicCategories.error.message}`)
+else if (!publicCategories.data.length) failures.push('anon no ve ninguna categoría activa')
+else if (publicCategories.data.some((c) => c.slug === 'anime')) failures.push('la categoría "anime" sigue existiendo')
+await checkTaxonomy(supabase, 'anon')
+
+const appearance = await supabase.from('store_settings').select('mascot_variant, background_image_url').eq('id', 1).maybeSingle()
+if (appearance.error) failures.push(`select de la apariencia devolvió error: ${appearance.error.message}`)
+else if (!['christmas', 'normal'].includes(appearance.data?.mascot_variant)) failures.push('store_settings.mascot_variant no es válido')
+
+const mascotUpdate = await supabase.from('store_settings').update({ mascot_variant: 'normal' }).eq('id', 1).select('id')
+if (!mascotUpdate.error && mascotUpdate.data?.length) failures.push('anon pudo cambiar la mascota')
+const bgUpdate = await supabase.from('store_settings').update({ background_image_url: 'https://x.test/rls.webp' }).eq('id', 1).select('id')
+if (!bgUpdate.error && bgUpdate.data?.length) failures.push('anon pudo cambiar la imagen de fondo')
+
+const bgUpload = await supabase.storage.from('catalog').upload('backgrounds/rls-test.webp', new Blob(['rls']), { upsert: true })
+if (!bgUpload.error) failures.push('anon pudo subir una imagen de fondo')
+
 // Opcional: con una cuenta de cliente de prueba (NO admin) se revisan las políticas de authenticated.
 //   VERIFY_CUSTOMER_EMAIL=... VERIFY_CUSTOMER_PASSWORD=... node scripts/verify-rls.mjs
 const customerEmail = process.env.VERIFY_CUSTOMER_EMAIL
@@ -141,6 +184,7 @@ if (customerEmail && customerPassword) {
     const custDhl = await client.from('dhl_shipping_rates').select('id').eq('is_active', false)
     if (!blocked(custDhl)) failures.push('un cliente ve destinos DHL inactivos')
     await checkDhlWrites(client, 'un cliente')
+    await checkTaxonomy(client, 'un cliente')
     await client.auth.signOut()
   }
 } else {

@@ -1,11 +1,14 @@
 import { NavLink, Outlet } from 'react-router-dom'
 import { useAdminSession } from './auth.js'
 import BrandLogo from '../layout/BrandLogo.jsx'
+import { TaxonomyProvider } from './taxonomy.jsx'
+import { useLocale } from '../../lib/locale.jsx'
 
 const LINKS = [
   { to: '/admin/revision', label: 'Revisión rápida' },
   { to: '/admin/nuevo', label: 'Nuevo producto' },
   { to: '/admin/productos', label: 'Productos' },
+  { to: '/admin/taxonomia', labelKey: 'admin.nav.taxonomy' },
   { to: '/admin/banners', label: 'Banners' },
   { to: '/admin/cupones', label: 'Cupones y Clientes' },
   { to: '/admin/envios', label: 'Envíos DHL' },
@@ -14,7 +17,9 @@ const LINKS = [
 
 export default function AdminLayout() {
   const { user, signOut } = useAdminSession()
+  const { t } = useLocale()
   return (
+    <TaxonomyProvider>
     <div className="min-h-screen bg-surface">
       <header className="sticky top-0 z-30 bg-surface" style={{ borderBottom: 'var(--divider)' }}>
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-3 px-4 py-2">
@@ -27,7 +32,7 @@ export default function AdminLayout() {
                 className={({ isActive }) => `inline-flex min-h-[44px] shrink-0 items-center rounded-brand px-3 text-sm font-bold ${isActive ? 'bg-navy text-card' : 'bg-card'}`}
                 style={{ border: 'var(--border-hard)' }}
               >
-                {l.label}
+                {l.labelKey ? t(l.labelKey) : l.label}
               </NavLink>
             ))}
           </nav>
@@ -40,5 +45,6 @@ export default function AdminLayout() {
       </header>
       <Outlet />
     </div>
+    </TaxonomyProvider>
   )
 }

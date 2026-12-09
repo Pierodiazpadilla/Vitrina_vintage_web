@@ -1,7 +1,6 @@
 // Revisión rápida de borradores: foto + formulario prellenado, "Aprobar y siguiente" y atajos (spec §10.1).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { CATEGORIES } from '../../shared/catalogRules.js'
 import { validateForPublish } from '../../shared/validation.js'
 import { folderOf, useAdminApi } from './adminApi.js'
 import ProductForm from './ProductForm.jsx'
@@ -13,6 +12,8 @@ import { useLocale } from '../../lib/locale.jsx'
 import { useReviewShortcuts } from './useReviewShortcuts.js'
 import LoadingFace from '../catalog/LoadingFace.jsx'
 import { IconArrow } from '../layout/icons.jsx'
+import { useTaxonomy } from './taxonomy.jsx'
+import { categoryOptions, taxonName } from '../../shared/taxonomy.js'
 
 const toForm = (row) => ({
   ...row,
@@ -22,6 +23,9 @@ const toForm = (row) => ({
   tags: row.tags ?? [],
   images: row.images ?? [],
   complementary_product_ids: row.complementary_product_ids ?? [],
+  filter_ids: row.filter_ids ?? [],
+  product_type: row.product_type ?? 'album',
+  is_most_requested: !!row.is_most_requested,
 })
 
 /** "Falta el precio", "Falta la categoría" → "el precio, la categoría" */
@@ -30,6 +34,7 @@ const shortMissing = (errors) => errors.map((e) => e.replace(/^Falta /, '').repl
 export default function ReviewQueue() {
   const api = useAdminApi()
   const { t } = useLocale()
+  const taxonomy = useTaxonomy()
   const [drafts, setDrafts] = useState(null)
   const [loadError, setLoadError] = useState(null)
   const [filters, setFilters] = useState({ category: '', folder: '', warn: 'all' })
@@ -228,7 +233,7 @@ export default function ReviewQueue() {
         <span className="mb-1 block font-bold">Categoría</span>
         <select aria-label="Categoría" value={filters.category} onChange={(e) => { setFilters({ ...filters, category: e.target.value }); setIndex(0) }} className="vv-input w-auto text-sm">
           <option value="">Todas</option>
-          {Object.entries(CATEGORIES).map(([slug, label]) => <option key={slug} value={slug}>{label}</option>)}
+          {categoryOptions(taxonomy.categories).map((c) => <option key={c.id} value={c.slug}>{taxonName(c)}</option>)}
         </select>
       </label>
       <label className="text-sm">

@@ -1,7 +1,7 @@
 import { complementaryFor, recommendationsFor } from '../../src/shared/related.js'
 
 const row = (code, extra = {}) => ({
-  id: `id-${code}`, code, category: 'anime', status: 'published', stock: 1, published_at: '2026-11-01T00:00:00Z', ...extra,
+  id: `id-${code}`, code, category: 'variado', status: 'published', stock: 1, published_at: '2026-11-01T00:00:00Z', ...extra,
 })
 
 describe('complementaryFor', () => {

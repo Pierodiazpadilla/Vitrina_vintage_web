@@ -9,9 +9,8 @@ describe('CATEGORIES', () => {
       pokemon: 'Pokémon',
       'caballeros-del-zodiaco': 'Caballeros del Zodiaco',
       digimon: 'Digimon',
-      futbol: 'Mundiales y Fútbol',
+      futbol: 'Fútbol',
       variado: 'Variados',
-      anime: 'Anime',
     })
   })
 })

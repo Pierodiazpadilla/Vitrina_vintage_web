@@ -10,7 +10,6 @@ export const NAV_ITEMS = [
   cat('pokemon'),
   cat('caballeros-del-zodiaco'),
   cat('digimon'),
-  cat('anime'),
   cat('futbol'),
   cat('variado'),
   { id: 'retro', label: 'Retro', filters: { era: 'retro' } },
@@ -29,7 +28,7 @@ export function visibleNavItems(products) {
 }
 
 /** Menú "Colecciones ▾" del header, en este orden. */
-export const COLLECTIONS = ['dragon-ball', 'pokemon', 'caballeros-del-zodiaco', 'digimon', 'futbol', 'variado', 'anime']
+export const COLLECTIONS = ['dragon-ball', 'pokemon', 'caballeros-del-zodiaco', 'digimon', 'futbol', 'variado']
   .map((slug) => NAV_ITEMS.find((item) => item.id === slug))
 
 export const PREORDERS_ITEM = NAV_ITEMS.find((item) => item.id === 'preventas')
