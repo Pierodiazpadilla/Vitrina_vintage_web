@@ -33,14 +33,10 @@ export async function fetchStoreSettings(client) {
   return normalizeSettings(data)
 }
 
-const fixturesByEnv = import.meta.env.VITE_USE_FIXTURES === 'true'
-
-export function useStoreSettings({ client, useFixtures = fixturesByEnv } = {}) {
-  const [settings, setSettings] = useState(() =>
-    (useFixtures ? { ...DEFAULT_SETTINGS } : normalizeSettings(safeStorage.get(SETTINGS_CACHE_KEY, DEFAULT_SETTINGS))))
+export function useStoreSettings({ client } = {}) {
+  const [settings, setSettings] = useState(() => normalizeSettings(safeStorage.get(SETTINGS_CACHE_KEY, DEFAULT_SETTINGS)))
 
   useEffect(() => {
-    if (useFixtures) return undefined
     let cancelled = false
     fetchStoreSettings(client).then(
       (next) => {
@@ -53,7 +49,7 @@ export function useStoreSettings({ client, useFixtures = fixturesByEnv } = {}) {
     return () => {
       cancelled = true
     }
-  }, [client, useFixtures])
+  }, [client])
 
   return settings
 }

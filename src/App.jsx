@@ -39,7 +39,7 @@ function WithCart({ children }) {
 }
 
 /**
- * `catalog` / `banners` / `settings` / `categories` / `customer` / `dhlRates` / `wishlist` inyectan datos en pruebas; en la app se cargan de Supabase o de los fixtures.
+ * `catalog` / `banners` / `settings` / `categories` / `customer` / `dhlRates` / `wishlist` inyectan datos en pruebas; en la app se cargan de Supabase.
  * Con catálogo inyectado y sin el resto, no hay banners, el tipo de cambio es el default y no hay sesión de cliente
  * (las pruebas nunca tocan la red).
  */

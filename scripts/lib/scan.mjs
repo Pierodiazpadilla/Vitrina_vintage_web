@@ -1,4 +1,4 @@
-// Escaneo de raw-catalog/: MD5 por archivo y agrupación estricta por subcarpeta + nombre base (spec §7 pasos 1–3).
+// Escaneo de raw-catalog/: MD5 por archivo y agrupación estricta por subcarpeta + nombre base.
 import { createHash } from 'node:crypto'
 import { createReadStream } from 'node:fs'
 import { readdir } from 'node:fs/promises'

@@ -1,4 +1,4 @@
-// Búsqueda, filtros y orden del catálogo en memoria (spec §8).
+// Búsqueda, filtros y orden del catálogo en memoria.
 import { normalizeText } from './text.js'
 import { CATEGORIES } from './catalogRules.js'
 import { LICENSE_TYPES, licenseOf } from './license.js'

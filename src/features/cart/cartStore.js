@@ -1,4 +1,4 @@
-// Lista de pedido (spec §9): líneas { code, variant, qty } persistidas en localStorage,
+// Lista de pedido: líneas { code, variant, qty } persistidas en localStorage,
 // topadas al stock y revalidadas contra el catálogo actual antes de armar el mensaje.
 import { createContext, createElement, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { safeStorage } from '../../lib/storage.js'

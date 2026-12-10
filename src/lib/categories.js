@@ -69,17 +69,13 @@ export async function fetchCategories(client) {
   return list.length ? list : defaultCategories()
 }
 
-const fixturesByEnv = import.meta.env.VITE_USE_FIXTURES === 'true'
-
-export function useCategories({ client, useFixtures = fixturesByEnv } = {}) {
+export function useCategories({ client } = {}) {
   const [categories, setCategories] = useState(() => {
-    if (useFixtures) return defaultCategories()
     const cached = normalizeCategories(safeStorage.get(CATEGORIES_CACHE_KEY, []))
     return cached.length ? cached : defaultCategories()
   })
 
   useEffect(() => {
-    if (useFixtures) return undefined
     let cancelled = false
     fetchCategories(client).then(
       (list) => {
@@ -92,7 +88,7 @@ export function useCategories({ client, useFixtures = fixturesByEnv } = {}) {
     return () => {
       cancelled = true
     }
-  }, [client, useFixtures])
+  }, [client])
 
   return categories
 }

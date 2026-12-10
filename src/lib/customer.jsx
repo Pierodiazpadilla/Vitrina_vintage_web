@@ -157,7 +157,7 @@ export function createCustomerApi(client) {
 
 const unconfigured = async () => { throw new Error('Supabase no está configurado') }
 
-/** Sesión fija sin red (pruebas y modo fixtures). */
+/** Sesión fija sin red (pruebas). */
 export function staticCustomer(overrides = {}) {
   return {
     status: 'anon',

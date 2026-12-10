@@ -22,15 +22,13 @@ export function DhlRatesProvider({ value, children }) {
   return createElement(InjectedRates.Provider, { value: value ?? null }, children)
 }
 
-const fixturesByEnv = import.meta.env.VITE_USE_FIXTURES === 'true'
-
 /**
  * @returns {{ rates: object[], loading: boolean }}
  * Sin tarifas (red caída o tabla vacía) el checkout sigue funcionando con el envío "a cotizar".
  */
 export function useDhlRates() {
   const injected = useContext(InjectedRates)
-  const skip = injected != null || fixturesByEnv
+  const skip = injected != null
   const [state, setState] = useState(() => ({ rates: skip ? [] : normalizeRates(safeStorage.get(DHL_CACHE_KEY, [])), loading: !skip }))
 
   useEffect(() => {

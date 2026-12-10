@@ -19,14 +19,11 @@ export async function fetchActiveBanners(client) {
   return activeBanners(data ?? [])
 }
 
-const fixturesByEnv = import.meta.env.VITE_USE_FIXTURES === 'true'
-
 /** @returns {object[]} banners activos (vacío mientras carga o si falla: la portada no se rompe por un banner). */
-export function useBanners({ client, useFixtures = fixturesByEnv } = {}) {
-  const [banners, setBanners] = useState(() => (useFixtures ? [] : activeBanners(safeStorage.get(BANNERS_CACHE_KEY, []))))
+export function useBanners({ client } = {}) {
+  const [banners, setBanners] = useState(() => activeBanners(safeStorage.get(BANNERS_CACHE_KEY, [])))
 
   useEffect(() => {
-    if (useFixtures) return undefined
     let cancelled = false
     fetchActiveBanners(client).then(
       (list) => {
@@ -39,7 +36,7 @@ export function useBanners({ client, useFixtures = fixturesByEnv } = {}) {
     return () => {
       cancelled = true
     }
-  }, [client, useFixtures])
+  }, [client])
 
   return banners
 }

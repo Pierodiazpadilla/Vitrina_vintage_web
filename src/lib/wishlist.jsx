@@ -55,7 +55,7 @@ const WishlistContext = createContext(null)
 
 /**
  * @param {{ api?: object|null }} props  undefined = Supabase real (carga perezosa); null = sin servidor
- *   (pruebas / modo fixtures: también con sesión se guarda como invitado); objeto = API falsa (pruebas).
+ *   (pruebas: también con sesión se guarda como invitado); objeto = API falsa (pruebas).
  */
 export function WishlistProvider({ api: injected, children }) {
   const { status, user } = useCustomer()

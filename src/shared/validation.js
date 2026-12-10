@@ -1,4 +1,4 @@
-// Reglas para poder publicar un producto (spec §10). Devuelve mensajes en español; [] = publicable.
+// Reglas para poder publicar un producto. Devuelve mensajes en español; [] = publicable.
 import { isSlug } from './taxonomy.js'
 import { licenseOf } from './license.js'
 

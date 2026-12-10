@@ -1,4 +1,4 @@
-// Decisión insertar / actualizar sin pisar ediciones del admin (spec §7 pasos 7 y 9). Puro: sin red.
+// Decisión insertar / actualizar sin pisar ediciones del admin. Puro: sin red.
 //
 // Cambio respecto al plan original: el catálogo real REUTILIZA códigos entre productos distintos
 // (p. ej. DB0126 = postales a 15 soles y también la colección Yokos a 1200; DT0090 = original y réplica).

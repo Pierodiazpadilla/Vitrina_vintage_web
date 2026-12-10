@@ -369,12 +369,6 @@ export default {
   'wa.preorderAck': 'Includes a pre-order: I understand it is reserved with full payment.',
   'wa.accept': ({ days }) => `I accept the purchase, shipping and pre-order policies (claims period: ${days} days).`,
   'wa.more': ({ n }) => `- … and ${n} more products`,
-  'wa.reserve': ({ brand }) => `Hi ${brand}, I'd like to reserve this pre-order:`,
-  'wa.reserveNote': 'I understand the pre-order is reserved with full payment.',
-  'wa.ask': ({ brand }) => `Hi ${brand}, I'd like to ask about the price and arrival date of this pre-order:`,
-  'wa.notify': ({ brand }) => `Hi ${brand}, please let me know if another one like this arrives:`,
-  'wa.order': ({ brand }) => `Hi ${brand}, I'd like to order this product:`,
-  'wa.stillAvailable': 'Is it still available?',
 
   // Customer account (Phase 4)
   'nav.signIn': 'Sign in',

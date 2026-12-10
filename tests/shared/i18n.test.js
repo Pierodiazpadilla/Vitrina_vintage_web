@@ -4,7 +4,7 @@ import { CATEGORIES } from '../../src/shared/catalogRules.js'
 import { COUNTRIES, DELIVERY_OPTIONS, PAYMENT_METHODS, LOCATIONS } from '../../src/shared/checkoutRules.js'
 import { TAG_LABELS } from '../../src/shared/labels.js'
 import { NAV_ITEMS } from '../../src/shared/navigation.js'
-import { buildOrderMessage, buildProductMessage, generalMessage, GENERAL_MESSAGE } from '../../src/shared/whatsapp.js'
+import { buildOrderMessage, generalMessage, GENERAL_MESSAGE } from '../../src/shared/whatsapp.js'
 import { buyState } from '../../src/features/catalog/productActions.js'
 import { activeChips } from '../../src/features/catalog/Filters.jsx'
 import { revalidateLines } from '../../src/features/cart/cartStore.js'
@@ -136,14 +136,6 @@ describe('WhatsApp en inglés y en dólares', () => {
     const msg = buildOrderMessage(order())
     expect(msg).toContain('- [DB1082] Dragon Ball Z 3 álbum (x1) — S/ 250.00')
     expect(msg).toContain('*Total:* S/ 270.00 + $10 USD')
-  })
-
-  it('producto sin traducción usa el título en español; precio a consultar no se convierte', () => {
-    const msg = buildProductMessage(byCode('VR1111'), { kind: 'pedir', ...EN_USD })
-    expect(msg).toBe("Hi *Vitrina Vintage*, I'd like to order this product:\n\n- [VR1111] Álbum STRANGER THINGS — $ 13.33 USD\n\nIs it still available?")
-    const ask = buildProductMessage(byCode('PV0001'), { kind: 'consultar', ...EN_USD })
-    expect(ask).not.toMatch(/\$|S\//)
-    expect(ask).toContain('price and arrival date')
   })
 
   it('buyState: agregar, elegir versión, precio por confirmar o agotado', () => {

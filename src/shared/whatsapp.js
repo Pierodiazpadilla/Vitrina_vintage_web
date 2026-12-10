@@ -1,4 +1,4 @@
-// Mensajes y enlaces de WhatsApp (spec §9). Solo texto: sin enlaces ni emojis, con negritas de WhatsApp.
+// Mensajes y enlaces de WhatsApp. Solo texto: sin enlaces ni emojis, con negritas de WhatsApp.
 // `locale` = { lang: 'es'|'en', currency: 'PEN'|'USD', rate } (por defecto español y soles).
 import { unitPrice, lineTotal, subtotal, surchargeFor, isPriceOnRequest, maxQty, round2 } from './pricing.js'
 import { deliveryById, paymentById } from './checkoutRules.js'
@@ -171,26 +171,4 @@ export function buildOrderMessage(order, locale) {
     used += line.length + 1
   }
   return assemble([...kept, c.t('wa.more', { n: compact.length - kept.length })])
-}
-
-/**
- * Mensaje de un solo producto (botones de tarjeta, hero y detalle). Sin enlaces ni emojis.
- * kind: 'pedir' | 'reservar' | 'consultar' | 'avisar'
- */
-export function buildProductMessage(product, { variant = null, kind = 'pedir', ...locale } = {}) {
-  const c = context(locale)
-  const item = describe(c, product, variant)
-  const price = unitPrice(product, variant)
-  const priced = price != null ? `- ${item}${discountTag(product)} — ${c.money(price)}` : `- ${item}`
-  const brand = { brand: BRAND }
-  switch (kind) {
-    case 'reservar':
-      return [c.t('wa.reserve', brand), '', priced, '', c.t('wa.reserveNote')].join(NL)
-    case 'consultar':
-      return [c.t('wa.ask', brand), '', `- ${item}`].join(NL)
-    case 'avisar':
-      return [c.t('wa.notify', brand), '', `- ${item}`].join(NL)
-    default:
-      return [c.t('wa.order', brand), '', priced, '', c.t('wa.stillAvailable')].join(NL)
-  }
 }

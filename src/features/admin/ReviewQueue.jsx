@@ -1,4 +1,4 @@
-// Revisión rápida de borradores: foto + formulario prellenado, "Aprobar y siguiente" y atajos (spec §10.1).
+// Revisión rápida de borradores: foto + formulario prellenado, "Aprobar y siguiente" y atajos.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { validateForPublish } from '../../shared/validation.js'

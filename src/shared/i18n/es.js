@@ -300,12 +300,6 @@ export default {
   'wa.preorderAck': 'Incluye preventa: entiendo que se separa con el pago total.',
   'wa.accept': ({ days }) => `Acepto las políticas de compra, envíos y preventas (plazo de reclamos: ${days} días).`,
   'wa.more': ({ n }) => `- … y ${n} productos más`,
-  'wa.reserve': ({ brand }) => `Hola ${brand}, quiero reservar esta preventa:`,
-  'wa.reserveNote': 'Entiendo que la preventa se separa con el pago total.',
-  'wa.ask': ({ brand }) => `Hola ${brand}, quisiera consultar el precio y fecha de llegada de esta preventa:`,
-  'wa.notify': ({ brand }) => `Hola ${brand}, avísenme si llega otro igual a este producto:`,
-  'wa.order': ({ brand }) => `Hola ${brand}, quiero pedir este producto:`,
-  'wa.stillAvailable': '¿Sigue disponible?',
 
   // Cuenta de cliente (Fase 4)
   'nav.signIn': 'Ingresar',

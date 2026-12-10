@@ -24,31 +24,23 @@ export async function fetchPublicProducts(client) {
   return data ?? []
 }
 
-async function loadFixtures() {
-  const mod = await import('../../tests/fixtures/products.js')
-  return mod.PRODUCTS
-}
-
-const fixturesByEnv = import.meta.env.VITE_USE_FIXTURES === 'true'
-
 /**
- * @param {{ client?: object, useFixtures?: boolean }} [options]  (inyectables para pruebas)
+ * @param {{ client?: object }} [options]  (inyectable para pruebas)
  * @returns {{ products: object[], loading: boolean, error: Error | null }}
  */
-export function useProducts({ client, useFixtures = fixturesByEnv } = {}) {
+export function useProducts({ client } = {}) {
   const [state, setState] = useState(() => {
-    const cached = useFixtures ? [] : safeStorage.get(CACHE_KEY, [])
+    const cached = safeStorage.get(CACHE_KEY, [])
     // un caché viejo o corrupto puede ser JSON válido que no es una lista
     return { products: Array.isArray(cached) ? cached : [], loading: true, error: null }
   })
 
   useEffect(() => {
     let cancelled = false
-    const load = useFixtures ? loadFixtures() : fetchPublicProducts(client)
-    load.then(
+    fetchPublicProducts(client).then(
       (products) => {
         if (cancelled) return
-        if (!useFixtures) safeStorage.set(CACHE_KEY, products)
+        safeStorage.set(CACHE_KEY, products)
         setState({ products, loading: false, error: null })
       },
       (error) => {
@@ -59,7 +51,7 @@ export function useProducts({ client, useFixtures = fixturesByEnv } = {}) {
     return () => {
       cancelled = true
     }
-  }, [client, useFixtures])
+  }, [client])
 
   return state
 }
