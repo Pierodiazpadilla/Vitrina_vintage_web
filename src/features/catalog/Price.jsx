@@ -11,11 +11,11 @@ export default function Price({ product, variant = null, size = 'md' }) {
   }
   if (p.final == null) return null
   return (
-    <p className="flex flex-wrap items-baseline gap-x-2 font-mono leading-none text-navy">
+    <p className="flex flex-wrap items-baseline gap-x-2 font-mono leading-none text-navy" data-testid="price">
       {p.from && <span className="text-xs font-medium text-muted">{t('product.from')}</span>}
-      <span className={`${big} font-bold tracking-tight`}>{money(p.final)}</span>
+      <span className={`notranslate ${big} font-bold tracking-tight`} translate="no">{money(p.final)}</span>
       {p.list != null && (
-        <s className="text-sm text-muted" aria-label={t('product.before', { price: money(p.list) })}>{money(p.list)}</s>
+        <s className="notranslate text-sm text-muted" translate="no" aria-label={t('product.before', { price: money(p.list) })}>{money(p.list)}</s>
       )}
     </p>
   )

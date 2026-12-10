@@ -399,7 +399,7 @@ function CouponTicket({ coupon, index }) {
         {coupon.expires_at && <span>{t('members.expires', { date: formatDate(coupon.expires_at, lang) })}</span>}
       </p>
       <div className="mt-3 flex items-stretch gap-2">
-        <code className="flex min-h-[44px] flex-1 items-center justify-center rounded-brand border-2 border-dashed border-[var(--color-navy)] bg-[var(--color-primary-tint)] px-3 font-mono text-lg font-bold tracking-wider">
+        <code translate="no" className="notranslate flex min-h-[44px] flex-1 items-center justify-center rounded-brand border-2 border-dashed border-[var(--color-navy)] bg-[var(--color-primary-tint)] px-3 font-mono text-lg font-bold tracking-wider">
           {coupon.code}
         </code>
         <button type="button" onClick={onCopy} className="vv-btn vv-btn-primary shrink-0 px-3" aria-label={t('members.copyLabel', { code: coupon.code })}>

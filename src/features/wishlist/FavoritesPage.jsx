@@ -70,7 +70,7 @@ function FavoriteRow({ product, selected, onSelect, variant, onVariant }) {
           <ProductImage image={product.images?.[0]} alt="" sizes="96px" className={`aspect-square w-full object-contain ${state === 'sold' ? 'grayscale' : ''}`} />
         </Link>
         <div className="min-w-0 space-y-1.5">
-          <p className="font-mono text-xs text-muted">{t('detail.code', { code: product.code })}</p>
+          <p className="font-mono text-xs text-muted">{t('detail.codeLabel')} <span className="notranslate" translate="no" data-testid="product-code">{product.code}</span></p>
           <h2 className="line-clamp-2 break-words font-title text-[15px] font-semibold leading-snug sm:text-base">
             <Link to={href} {...quickView(product.code)} className="hover:underline">{title}</Link>
           </h2>

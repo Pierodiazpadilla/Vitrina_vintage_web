@@ -74,6 +74,45 @@ describe('Mascota flotante', () => {
     spy.mockRestore()
   })
 
+  it('WhatsApp va acoplado a la mascota (48 px) y abre el chat sin "↑ Subir" ni cerrar la mascota', async () => {
+    const spy = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    renderApp('/')
+    scrollTo(300)
+    const desktop = screen.getByTestId('mascot-desktop')
+    const badge = within(desktop).getByTestId('mascot-wa-badge')
+    expect(badge).toHaveAccessibleName('Contactar por WhatsApp')
+    expect(badge.getAttribute('href')).toMatch(/^https:\/\/wa\.me\//)
+    expect(badge).toHaveAttribute('target', '_blank')
+    expect(badge).toHaveClass('h-12', 'w-12', 'rounded-full', 'vv-wa-badge')
+    expect(badge.querySelector('svg')).not.toBeNull()
+    // esquina inferior derecha; la × (más chica) arriba a la derecha
+    expect(badge).toHaveClass('bottom-1', '-right-2')
+    expect(within(desktop).getByRole('button', { name: 'Ocultar mascota' })).toHaveClass('h-8', 'w-8', 'top-2')
+    await userEvent.click(badge)
+    expect(spy).not.toHaveBeenCalled()
+    expect(screen.getByTestId('mascot-desktop')).toBeInTheDocument()
+    // "↑ Subir" centrado justo debajo, sin otro botón debajo; el WhatsApp suelto no se muestra en PC
+    const up = within(desktop).getByTestId('mascot-up')
+    expect(up).toHaveClass('left-1/2', '-translate-x-1/2', 'top-[calc(100%+0.5rem)]')
+    expect(screen.getByTestId('whatsapp-fab')).toHaveClass('lg:hidden')
+    spy.mockRestore()
+  })
+
+  it('al cerrar la mascota en PC queda el WhatsApp suelto en la esquina y "↑ Subir" sobre él', async () => {
+    const spy = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    renderApp('/')
+    await userEvent.click(within(screen.getByTestId('mascot-desktop')).getByRole('button', { name: 'Ocultar mascota' }))
+    expect(screen.queryByTestId('mascot-desktop')).toBeNull()
+    const fab = screen.getByTestId('whatsapp-fab')
+    expect(fab).not.toHaveClass('lg:hidden')
+    expect(fab).toHaveClass('vv-wa-badge', 'right-4', 'bottom-5')
+    expect(screen.queryByTestId('mascot-up-alone')).toBeNull()
+    scrollTo(300)
+    await userEvent.click(screen.getByTestId('mascot-up-alone'))
+    expect(spy).toHaveBeenCalledWith(expect.objectContaining({ top: 0 }))
+    spy.mockRestore()
+  })
+
   it('en celular el botón aparece tras bajar 280 px y vuelve arriba al tocarlo', async () => {
     const spy = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
     renderApp('/')

@@ -10,7 +10,7 @@ describe('Detalle de producto', () => {
   it('/p/db1082 muestra DB1082 (código sin distinguir mayúsculas)', () => {
     renderApp('/p/db1082')
     expect(screen.getByRole('heading', { level: 1, name: 'Dragon Ball Z 3 álbum' })).toBeInTheDocument()
-    expect(screen.getByText('Código DB1082')).toBeInTheDocument()
+    expect(screen.getByTestId('product-code').parentElement).toHaveTextContent('Código DB1082')
     expect(document.title).toMatch(/DB1082/)
   })
 

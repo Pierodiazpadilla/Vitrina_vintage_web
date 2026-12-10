@@ -1,12 +1,15 @@
-// Mascota flotante + WhatsApp, juntos abajo a la derecha (el header ya no tiene "Contactar").
-// · WhatsApp: botón circular siempre visible (celular y PC), en cian con el ícono.
-// · PC (≥1024 px): la mascota flota sobre el botón de WhatsApp y se desfasa con un resorte al hacer scroll.
-//   Clic en la mascota → WhatsApp de la tienda (pestaña nueva). El globito retro (hover, foco o un momento al
-//   cruzar los 300 px) saluda e invita a escribir. Tras bajar 300 px aparece la pastilla "↑ Subir".
-//   La × la oculta solo en esta visita (estado de React): al recargar (F5) vuelve a aparecer.
+// Mascota flotante + WhatsApp, abajo a la derecha (el header ya no tiene "Contactar").
+// · PC (≥1024 px): la mascota flota abajo a la derecha y se desfasa con un resorte al hacer scroll.
+//   WhatsApp va acoplado como insignia circular (48 px, turquesa) en su esquina inferior derecha; la × arriba.
+//   Clic en la mascota o en la insignia → WhatsApp de la tienda (pestaña nueva). El globito retro (hover, foco o un
+//   momento al cruzar los 300 px) saluda e invita a escribir. Tras bajar 300 px aparece "↑ Subir", centrado justo
+//   debajo de la mascota y sin nada más debajo.
+//   La × la oculta solo en esta visita (estado de React): al recargar (F5) vuelve a aparecer. Oculta la mascota,
+//   queda el botón circular de WhatsApp en la esquina (y "↑ Subir" sobre él tras bajar), para no perder el contacto.
 //   El contenedor no recibe clics (pointer-events-none): nunca bloquea filtros ni tarjetas, solo la mascota,
 //   la × y la pastilla son clicables.
-// · Celular: tras bajar 280 px aparece sobre WhatsApp un botón con la mascota y una pastilla ↑ que vuelve arriba.
+// · Celular y tablet (<1024 px): WhatsApp circular abajo a la derecha y, tras bajar 280 px, encima un botón con la
+//   mascota y una pastilla ↑ que vuelve arriba.
 // La imagen sigue store_settings.mascot_variant (navideña o normal).
 import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
@@ -94,10 +97,9 @@ function useScrollSpring(ref, enabled) {
   }, [ref, enabled])
 }
 
-function DesktopMascot() {
+function DesktopMascot({ hidden, onHide }) {
   const { t, lang } = useLocale()
   const mascotSrc = useMascotSrc()
-  const [hidden, setHidden] = useState(false) // solo esta visita: sin localStorage ni sessionStorage
   const springRef = useRef(null)
   const down = useScrolledPast(DESKTOP_SCROLL_THRESHOLD - 1)
   const flash = useFlash(down)
@@ -107,7 +109,7 @@ function DesktopMascot() {
   const hide = (e) => {
     e.stopPropagation()
     e.preventDefault()
-    setHidden(true)
+    onHide()
   }
   const goUp = (e) => {
     e.stopPropagation()
@@ -116,10 +118,11 @@ function DesktopMascot() {
   }
 
   return (
-    // Sobre el botón de WhatsApp, con margen al borde derecho para que el globito no se corte. El envoltorio deja pasar los clics.
+    // Abajo a la derecha, con margen al borde para que el globito no se corte y sitio debajo para "↑ Subir".
+    // El envoltorio deja pasar los clics.
     <div
       data-testid="mascot-desktop"
-      className="vv-mascot pointer-events-none fixed bottom-[88px] right-6 z-20 hidden w-28 lg:flex xl:w-32 2xl:w-36"
+      className="vv-mascot pointer-events-none fixed bottom-14 right-6 z-20 hidden w-28 lg:flex xl:w-32 2xl:w-36"
     >
       <div ref={springRef} className="vv-mascot-body relative w-full">
         {/* Globito: decorativo y sin clics (el nombre accesible está en el enlace) */}
@@ -160,12 +163,26 @@ function DesktopMascot() {
             </span>
           </span>
         </a>
+        {/* WhatsApp acoplado: insignia circular en la esquina inferior derecha del personaje (no tapa la cara) */}
+        <a
+          href={waLink(generalMessage(lang))}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={(e) => e.stopPropagation()}
+          aria-label={t('nav.contactAria')}
+          title={t('nav.contactAria')}
+          data-testid="mascot-wa-badge"
+          className="vv-fab vv-wa-badge pointer-events-auto absolute -right-2 bottom-1 z-10 flex h-12 w-12 items-center justify-center rounded-full"
+        >
+          <IconWhatsApp width="26" height="26" />
+        </a>
         {down && (
           <button
             type="button"
             onClick={goUp}
             aria-label={t('mascot.backToTop')}
-            className="vv-pop vv-up-pill pointer-events-auto absolute -bottom-1 left-1/2 flex min-h-[32px] -translate-x-1/2 items-center gap-1 whitespace-nowrap rounded-brand px-2.5 font-mono text-xs font-bold"
+            data-testid="mascot-up"
+            className="vv-pop vv-up-pill pointer-events-auto absolute left-1/2 top-[calc(100%+0.5rem)] flex min-h-[32px] -translate-x-1/2 items-center gap-1 whitespace-nowrap rounded-brand px-2.5 font-mono text-xs font-bold"
           >
             {t('mascot.up')}
           </button>
@@ -223,8 +240,11 @@ function MiniMascot() {
   )
 }
 
-/** WhatsApp siempre a mano (CTA de contacto): abajo a la derecha, bajo la mascota. */
-function WhatsAppButton() {
+/**
+ * WhatsApp siempre a mano (CTA de contacto), abajo a la derecha. En PC solo cuando la mascota está oculta
+ * (con la mascota visible, WhatsApp va acoplado a ella).
+ */
+function WhatsAppButton({ desktop }) {
   const { t, lang } = useLocale()
   const { pathname } = useLocation()
   // En la ficha de producto el celular tiene la barra de compra fija abajo: el botón sube por encima.
@@ -237,19 +257,39 @@ function WhatsAppButton() {
       aria-label={t('nav.contactAria')}
       title={t('nav.contactAria')}
       data-testid="whatsapp-fab"
-      className={`vv-fab vv-fab-wa fixed right-4 z-20 flex h-14 w-14 items-center justify-center rounded-full ${bottom}`}
+      className={`vv-fab vv-wa-badge fixed right-4 z-20 flex h-14 w-14 items-center justify-center rounded-full ${bottom} ${desktop ? '' : 'lg:hidden'}`}
     >
       <IconWhatsApp width="28" height="28" />
     </a>
   )
 }
 
+/** PC con la mascota oculta: "↑ Subir" sobre el botón de WhatsApp, tras bajar 300 px. */
+function DesktopUpPill() {
+  const { t } = useLocale()
+  const down = useScrolledPast(DESKTOP_SCROLL_THRESHOLD - 1)
+  if (!down) return null
+  return (
+    <button
+      type="button"
+      onClick={scrollToTop}
+      aria-label={t('mascot.backToTop')}
+      data-testid="mascot-up-alone"
+      className="vv-pop vv-up-pill fixed bottom-[88px] right-4 z-20 hidden min-h-[32px] w-14 items-center justify-center whitespace-nowrap rounded-brand px-1 font-mono text-xs font-bold lg:flex"
+    >
+      {t('mascot.up')}
+    </button>
+  )
+}
+
 export default function FloatingMascot() {
+  const [hidden, setHidden] = useState(false) // solo esta visita: sin localStorage ni sessionStorage
   return (
     <>
-      <DesktopMascot />
+      <DesktopMascot hidden={hidden} onHide={() => setHidden(true)} />
+      {hidden && <DesktopUpPill />}
       <MiniMascot />
-      <WhatsAppButton />
+      <WhatsAppButton desktop={hidden} />
     </>
   )
 }

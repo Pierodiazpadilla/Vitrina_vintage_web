@@ -183,7 +183,7 @@ function MobileMenu({ onClose }) {
         {item(navHref(OFFERS_ITEM), navLabel(t, OFFERS_ITEM), isActive(OFFERS_ITEM, location))}
       </ul>
       <div className="mt-3 flex flex-wrap items-center justify-end gap-2 pt-3 sm:hidden" style={{ borderTop: 'var(--border-hard)' }}>
-        <PrefsSwitch />
+        <PrefsSwitch inline className="justify-end" />
       </div>
     </nav>
   )
@@ -215,7 +215,7 @@ export default function Navbar() {
           </button>
 
           {/* El logo es el enlace a Inicio */}
-          <Link to="/" className="shrink-0" aria-label={t('nav.home')} aria-current={isHome(location) ? 'page' : undefined}>
+          <Link to="/" className="notranslate shrink-0" translate="no" aria-label={t('nav.home')} aria-current={isHome(location) ? 'page' : undefined}>
             <BrandLogo onColor className="h-11 w-auto min-[400px]:h-12 lg:h-10 xl:h-14" />
           </Link>
 

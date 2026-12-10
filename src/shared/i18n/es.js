@@ -14,6 +14,11 @@ export default {
   'prefs.themeDark': 'Activar modo oscuro',
   'prefs.themeLight': 'Activar modo claro',
   'prefs.switchTo': ({ name }) => `cambiar a ${name}`,
+  'prefs.more': 'Más idiomas',
+  'prefs.moreActive': ({ name }) => `Más idiomas (traducido a ${name})`,
+  'prefs.native': 'Idiomas de la tienda',
+  'prefs.autoLanguages': 'Traducción automática',
+  'prefs.autoNote': 'Traducido por Google. Los precios, códigos y la marca se mantienen como están.',
 
   // Layout
   'layout.skip': 'Saltar al contenido',
@@ -150,7 +155,7 @@ export default {
 
   // Detalle
   'detail.back': 'Volver al catálogo',
-  'detail.code': ({ code }) => `Código ${code}`,
+  'detail.codeLabel': 'Código',
   'detail.soldNote': 'Este producto ya se vendió. Si buscas uno igual, escríbenos desde «Contactar».',
   'detail.viewList': '✓ Ver mis colecciones',
   'detail.chooseVersion': 'Elige una versión',

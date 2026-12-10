@@ -29,7 +29,7 @@ export default function OrderSummary({ items, paymentId, country, deliveryId, co
     <div className="space-y-1.5 text-[15px]" data-testid="order-summary">
       <div className={row}>
         <span>{t('summary.subtotal')}</span>
-        <span className="whitespace-nowrap font-mono">{money(sub)}</span>
+        <span className="notranslate whitespace-nowrap font-mono" translate="no">{money(sub)}</span>
       </div>
       {discount > 0 && (
         <div className={row} data-testid="summary-coupon">
@@ -44,25 +44,25 @@ export default function OrderSummary({ items, paymentId, country, deliveryId, co
       {shipping && (
         <div className={row} data-testid="summary-dhl">
           <span>{t('summary.dhl', { country: shippingCountry(shipping, lang) })}</span>
-          <span className="whitespace-nowrap font-mono">{money(shipping.pricePen)}</span>
+          <span className="notranslate whitespace-nowrap font-mono" translate="no">{money(shipping.pricePen)}</span>
         </div>
       )}
       {surcharge.percent > 0 && (
         <div className={row}>
           <span>{t('summary.surcharge', { method: method ? paymentLabel(t, method) : '', percent: surcharge.percent })}</span>
-          <span className="whitespace-nowrap font-mono">{money(surcharge.amount)}</span>
+          <span className="notranslate whitespace-nowrap font-mono" translate="no">{money(surcharge.amount)}</span>
         </div>
       )}
       {surcharge.fixedUsd > 0 && (
         <div className={row}>
           <span>{t('summary.paypalFixed')}</span>
-          <span className="whitespace-nowrap font-mono">+ {currency === 'USD' ? formatUsd(surcharge.fixedUsd) : `$${surcharge.fixedUsd} USD`}</span>
+          <span className="notranslate whitespace-nowrap font-mono" translate="no">+ {currency === 'USD' ? formatUsd(surcharge.fixedUsd) : `$${surcharge.fixedUsd} USD`}</span>
         </div>
       )}
       {note && <p className="text-sm text-muted">{note}</p>}
       <div className={`${row} pt-1.5`} style={{ borderTop: 'var(--border-hard)' }}>
         <span className="font-bold">{t(shipping ? 'summary.totalWithShipping' : 'summary.total')}</span>
-        <span className="font-mono text-xl font-bold" data-testid="order-total">{currency === 'USD' ? totalText(total, surcharge.fixedUsd) : money(total)}</span>
+        <span className="notranslate font-mono text-xl font-bold" translate="no" data-testid="order-total">{currency === 'USD' ? totalText(total, surcharge.fixedUsd) : money(total)}</span>
       </div>
       {deliveryId && !shipping && (
         <div className={row}>

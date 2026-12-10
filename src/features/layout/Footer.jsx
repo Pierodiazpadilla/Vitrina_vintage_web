@@ -88,7 +88,7 @@ export default function Footer() {
         </div>
       </div>
       <p className="mt-8 w-full px-4 font-display text-xs text-muted md:px-6 lg:px-8">
-        © {new Date().getFullYear()} VITRINA VINTAGE · {t('footer.tagline')}
+        © {new Date().getFullYear()} <span className="notranslate" translate="no" data-testid="footer-brand">VITRINA VINTAGE</span> · {t('footer.tagline')}
       </p>
     </footer>
   )

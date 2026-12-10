@@ -11,6 +11,11 @@ export default {
   'prefs.themeDark': 'Switch to dark mode',
   'prefs.themeLight': 'Switch to light mode',
   'prefs.switchTo': ({ name }) => `switch to ${name}`,
+  'prefs.more': 'More languages',
+  'prefs.moreActive': ({ name }) => `More languages (translated to ${name})`,
+  'prefs.native': 'Store languages',
+  'prefs.autoLanguages': 'Automatic translation',
+  'prefs.autoNote': 'Translated by Google. Prices, codes and the brand stay as they are.',
 
   'layout.skip': 'Skip to content',
   'layout.loading': 'Loading',
@@ -156,7 +161,7 @@ export default {
   'banners.pick': 'Choose banner',
 
   'detail.back': 'Back to catalog',
-  'detail.code': ({ code }) => `Code ${code}`,
+  'detail.codeLabel': 'Code',
   'detail.soldNote': "This product has been sold. If you're looking for the same one, reach us via “Contact”.",
   'detail.viewList': '✓ See my collections',
   'detail.chooseVersion': 'Choose a version',

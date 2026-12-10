@@ -562,7 +562,9 @@ body {
 .vv-social:hover, .vv-social:focus-visible { background: var(--color-brand-navy); color: var(--color-brand-white); }
 
 /* WhatsApp: el cian de acción de la marca con ícono blanco (contraste AA sobre --color-primary-dark) */
-.vv-fab-wa { background: var(--color-primary-dark); color: var(--color-brand-white); }
+/* WhatsApp: círculo turquesa del header, borde y sombra dura azul marino, ícono blanco (acoplado a la mascota o suelto) */
+.vv-wa-badge { background: var(--color-header); color: var(--color-brand-white); }
+.vv-mascot-body .vv-wa-badge:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--color-brand-navy); }
 .vv-fab-badge {
   background: var(--color-brand-navy);
   color: var(--color-brand-white);
@@ -598,4 +600,31 @@ body {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* ───────── Traducción automática (Google Translate Element, solo si se eligió un idioma con "+") ─────────
+   Sin barra superior, sin desplazar el body, sin globos ni resaltado al pasar el mouse. */
+#vv-google-translate,
+.goog-te-banner-frame,
+iframe.goog-te-banner-frame,
+body > .skiptranslate,
+iframe.skiptranslate,
+#goog-gt-tt,
+.goog-te-balloon-frame,
+.goog-tooltip,
+.goog-te-spinner-pos,
+.VIpgJd-ZVi9od-ORHb-OEVmcd,
+.VIpgJd-ZVi9od-aZ2wEe-wOHMyf,
+.VIpgJd-yAWNEb-L7lbkb {
+  display: none !important;
+}
+html.translated-ltr body,
+html.translated-rtl body,
+body {
+  top: 0 !important;
+}
+.goog-text-highlight,
+.VIpgJd-yAWNEb-VIpgJd-fmcmS-sn54Q {
+  background: none !important;
+  box-shadow: none !important;
 }

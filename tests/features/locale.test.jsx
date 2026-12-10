@@ -98,7 +98,7 @@ describe('Productos en inglés', () => {
     prefs('en', 'USD')
     renderStore('/p/db1082')
     expect(await screen.findByRole('heading', { level: 1, name: 'Dragon Ball Z 3 albums' })).toBeInTheDocument()
-    expect(screen.getByText('Code DB1082')).toBeInTheDocument()
+    expect(screen.getByTestId('product-code').parentElement).toHaveTextContent('Code DB1082')
     expect(screen.getByText('$ 62.50 USD')).toBeInTheDocument()
     const facts = screen.getByText('Condition').closest('dl')
     expect(within(facts).getByText('Sealed')).toBeInTheDocument()

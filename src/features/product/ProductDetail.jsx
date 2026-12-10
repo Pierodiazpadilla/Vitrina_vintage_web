@@ -142,7 +142,7 @@ export default function ProductDetail({ product, modal = false, titleId, onLeave
           <div className={modal ? 'space-y-2 pr-24 md:pr-[6.5rem]' : 'space-y-3'}>
             <Badges product={product} limit={6} withMeta={false} />
             <Title id={titleId} className={`font-title font-bold leading-tight ${modal ? 'text-[24px] sm:text-[28px]' : 'text-[26px] sm:text-[32px]'}`}>{title}</Title>
-            <p className="font-mono text-sm text-muted">{t('detail.code', { code: product.code })}</p>
+            <p className="font-mono text-sm text-muted">{t('detail.codeLabel')} <span className="notranslate" translate="no" data-testid="product-code">{product.code}</span></p>
           </div>
 
           <div className="space-y-2">
