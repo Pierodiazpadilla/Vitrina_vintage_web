@@ -13,7 +13,7 @@ export default {
         muted: 'var(--color-text-muted)',
       },
       fontFamily: {
-        display: ['Silkscreen', 'system-ui', 'sans-serif'],
+        display: ['Roneva', 'system-ui', 'sans-serif'],
         title: ['"Chakra Petch"', 'system-ui', 'sans-serif'],
         body: ['"DM Sans"', 'system-ui', 'sans-serif'],
         mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],

@@ -10,8 +10,8 @@ function seed(lines) {
 }
 
 async function openPanel() {
-  await userEvent.click(screen.getByRole('button', { name: /Mi lista de pedido/ }))
-  return screen.findByRole('dialog', { name: /MI LISTA/ }, { timeout: 5000 })
+  await userEvent.click(screen.getByRole('button', { name: /Mis colecciones,/ }))
+  return screen.findByRole('dialog', { name: /MIS COLECCIONES/ }, { timeout: 5000 })
 }
 
 const deliveryNames = (dialog) =>
@@ -45,7 +45,7 @@ describe('Lista de pedido y checkout', () => {
   it('lista vacía invita a ver el catálogo', async () => {
     renderApp('/')
     const dialog = await openPanel()
-    expect(within(dialog).getByText('Tu lista está vacía')).toBeInTheDocument()
+    expect(within(dialog).getByText('Tus colecciones están vacías')).toBeInTheDocument()
   })
 
   it('las cantidades se topan al stock', async () => {

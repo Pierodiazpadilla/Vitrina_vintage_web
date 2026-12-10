@@ -11,6 +11,9 @@ import { MarketingCheckbox, TermsCheckbox } from './LegalConsent.jsx'
 import { couponDescription, couponValueLabel } from '../../shared/coupons.js'
 import LoadingFace from '../catalog/LoadingFace.jsx'
 import { copyText } from '../../lib/clipboard.js'
+import { IconGoogle, IconStar } from '../layout/icons.jsx'
+import { useCatalog } from '../../lib/catalogContext.jsx'
+import { useFavoriteCount } from '../../lib/wishlist.jsx'
 
 const dateLocale = (lang) => (lang === 'en' ? 'en-US' : 'es-PE')
 
@@ -127,34 +130,39 @@ function SignUpForm({ onNeedsConfirmation }) {
   )
 }
 
-/** "Continuar con Google": solo si Google está habilitado en Supabase Auth. */
+/**
+ * "Continuar con Google": siempre visible (en Iniciar sesión y en Crear cuenta). Antes de salir hacia Google
+ * se confirma que el proveedor esté activo en Supabase Auth; si no, se avisa aquí en vez de llevar al cliente a
+ * una página de error. El primer ingreso con Google pasa luego por la aceptación de políticas (ConsentGate).
+ */
 function GoogleButton() {
   const { t } = useLocale()
   const { googleEnabled, signInWithGoogle } = useCustomer()
-  const [enabled, setEnabled] = useState(false)
-  const [state, setState] = useState({ busy: false, error: null })
+  const [state, setState] = useState({ busy: false, error: null, soon: false })
 
-  useEffect(() => {
-    let alive = true
-    googleEnabled().then((on) => alive && setEnabled(on), () => {})
-    return () => {
-      alive = false
-    }
-  }, [googleEnabled])
-
-  if (!enabled) return null
   async function onClick() {
-    setState({ busy: true, error: null })
+    setState({ busy: true, error: null, soon: false })
+    // Proveedor desactivado en Supabase (external.google === false): aviso amable, sin salir del sitio
+    const on = await googleEnabled().catch(() => false)
+    if (!on) return setState({ busy: false, error: null, soon: true })
     const key = await signInWithGoogle()
-    if (key) setState({ busy: false, error: t(key) })
+    if (key) setState({ busy: false, error: t(key), soon: false })
   }
   return (
     <div className="mb-5 space-y-3">
       <button type="button" onClick={onClick} disabled={state.busy} className="vv-btn vv-btn-ghost w-full text-base" data-testid="google-signin">
-        <span aria-hidden="true" className="font-display text-sm">G</span>
+        <IconGoogle width="20" height="20" className="shrink-0" />
         {state.busy ? t('account.busy') : t('account.google')}
       </button>
       <p className="text-xs text-muted">{t('account.googleNote')}</p>
+      {state.soon && (
+        <Alert tone="info">
+          <span className="flex items-center gap-2" data-testid="google-soon">
+            <span aria-hidden="true" className="font-display">^ ^</span>
+            <span>{t('account.googleUnavailable')}</span>
+          </span>
+        </Alert>
+      )}
       {state.error && <Alert>{state.error}</Alert>}
       <p className="flex items-center gap-3 font-mono text-xs uppercase text-muted" aria-hidden="true">
         <span className="h-0.5 flex-1 bg-[var(--color-navy)]" />{t('account.or')}<span className="h-0.5 flex-1 bg-[var(--color-navy)]" />
@@ -214,6 +222,22 @@ export function ConsentGate() {
         </div>
       </form>
     </section>
+  )
+}
+
+/** Acceso rápido a "Revisar favoritos" (con o sin sesión). */
+function FavoritesShortcut() {
+  const { t } = useLocale()
+  const { products } = useCatalog()
+  const count = useFavoriteCount(products)
+  return (
+    <Link to="/favoritos" className="vv-btn vv-btn-ghost w-full justify-between text-base" data-testid="account-favorites">
+      <span className="flex items-center gap-2">
+        <IconStar filled={count > 0} width="20" height="20" className={count > 0 ? 'text-[var(--color-accent-warm)] [stroke:var(--color-brand-navy)]' : ''} />
+        {t('fav.title')}
+      </span>
+      <span className="min-w-[1.5rem] rounded-[3px] bg-navy px-1 font-mono text-sm font-bold text-card">{count}</span>
+    </Link>
   )
 }
 
@@ -375,7 +399,7 @@ function CouponTicket({ coupon, index }) {
         {coupon.expires_at && <span>{t('members.expires', { date: formatDate(coupon.expires_at, lang) })}</span>}
       </p>
       <div className="mt-3 flex items-stretch gap-2">
-        <code className="flex min-h-[44px] flex-1 items-center justify-center rounded-brand border-2 border-dashed border-[var(--color-navy)] bg-[var(--color-primary-tint)] px-3 font-mono text-lg font-bold tracking-wider">
+        <code translate="no" className="notranslate flex min-h-[44px] flex-1 items-center justify-center rounded-brand border-2 border-dashed border-[var(--color-navy)] bg-[var(--color-primary-tint)] px-3 font-mono text-lg font-bold tracking-wider">
           {coupon.code}
         </code>
         <button type="button" onClick={onCopy} className="vv-btn vv-btn-primary shrink-0 px-3" aria-label={t('members.copyLabel', { code: coupon.code })}>
@@ -446,6 +470,7 @@ export default function AccountPage() {
         )}
       </div>
 
+      {status !== 'loading' && <FavoritesShortcut />}
       {status === 'loading' && <LoadingFace label={t('account.loading')} />}
       {status === 'unconfigured' && <p className="vv-box p-4">{t('account.unconfigured')}</p>}
       {status === 'anon' && <AuthTabs />}

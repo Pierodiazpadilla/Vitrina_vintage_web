@@ -157,6 +157,16 @@ const anonConsentWrite = await supabase.from('customer_profiles')
   .insert({ user_id: '00000000-0000-0000-0000-000000000000', email: 'rls@example.com', full_name: 'rls', accepted_terms_at: '2020-01-01T00:00:00Z', terms_version: TERMS_VERSION })
 if (!anonConsentWrite.error) failures.push('anon pudo insertar un perfil con fecha de aceptación')
 
+// ─────────────── Fase 3: favoritos (wishlist_items) ───────────────
+const wishRead = await supabase.from('wishlist_items').select('id').limit(1)
+if (!blocked(wishRead)) failures.push('anon puede leer wishlist_items (favoritos de los clientes expuestos)')
+const anyProduct = await supabase.from('products').select('id').in('status', ['published', 'sold']).limit(1).maybeSingle()
+const wishInsert = await supabase.from('wishlist_items')
+  .insert({ user_id: '00000000-0000-0000-0000-000000000000', product_id: anyProduct.data?.id ?? '00000000-0000-0000-0000-000000000000' })
+if (!wishInsert.error) failures.push('anon pudo insertar en wishlist_items')
+const wishDelete = await supabase.from('wishlist_items').delete().neq('id', '00000000-0000-0000-0000-000000000000').select('id')
+if (!wishDelete.error && wishDelete.data?.length) failures.push('anon pudo borrar favoritos')
+
 // Opcional: con una cuenta de cliente de prueba (NO admin) se revisan las políticas de authenticated.
 //   VERIFY_CUSTOMER_EMAIL=... VERIFY_CUSTOMER_PASSWORD=... node scripts/verify-rls.mjs
 const customerEmail = process.env.VERIFY_CUSTOMER_EMAIL
@@ -214,6 +224,26 @@ if (customerEmail && customerPassword) {
     if (!blocked(custDhl)) failures.push('un cliente ve destinos DHL inactivos')
     await checkDhlWrites(client, 'un cliente')
     await checkTaxonomy(client, 'un cliente')
+
+    // Favoritos: solo los propios; no puede escribir a nombre de otro ni editar filas (sin UPDATE)
+    const ownWish = await client.from('wishlist_items').select('user_id')
+    if (ownWish.error) failures.push(`el cliente no puede leer sus favoritos: ${ownWish.error.message}`)
+    else if (ownWish.data.some((r) => r.user_id !== uid)) failures.push('un cliente ve favoritos de otros clientes')
+    if (anyProduct.data?.id) {
+      const pid = anyProduct.data.id
+      const had = ((await client.from('wishlist_items').select('id').eq('product_id', pid)).data ?? []).length > 0
+      const forged = await client.from('wishlist_items').insert({ user_id: '00000000-0000-0000-0000-000000000000', product_id: pid })
+      if (!forged.error) failures.push('un cliente pudo crear un favorito a nombre de otra cuenta')
+      const mine = await client.from('wishlist_items').upsert({ user_id: uid, product_id: pid }, { onConflict: 'user_id,product_id', ignoreDuplicates: true })
+      if (mine.error) failures.push(`el cliente no pudo guardar un favorito: ${mine.error.message}`)
+      const edit = await client.from('wishlist_items').update({ created_at: '2020-01-01T00:00:00Z' }).eq('user_id', uid).select('id')
+      if (!edit.error && edit.data?.length) failures.push('un cliente pudo editar un favorito (debe ser solo crear/borrar)')
+      // deja la lista como estaba: solo borra el de prueba si no lo tenía antes
+      if (!had) {
+        const undo = await client.from('wishlist_items').delete().eq('user_id', uid).eq('product_id', pid).select('id')
+        if (undo.error || !undo.data?.length) failures.push('el cliente no pudo quitar su propio favorito')
+      }
+    }
     await client.auth.signOut()
   }
 } else {

@@ -21,6 +21,18 @@ export function Sticker({ children, tone = 'plain', mono = false, tilt = 0, clas
   )
 }
 
+/** Fecha de llegada de una preventa ("LLEGA: 12 DE DICIEMBRE"), en una sola línea. */
+export function EtaBadge({ product, large = false, className = '' }) {
+  const { t } = useLocale()
+  if (!product.is_preorder || !product.preorder_eta) return null
+  const label = t('product.eta', { eta: product.preorder_eta })
+  return (
+    <p data-testid="eta-badge" title={label} className={`vv-eta ${large ? 'vv-eta-lg' : ''} ${className}`}>
+      <span>{label}</span>
+    </p>
+  )
+}
+
 /** Stickers que van sobre la foto: estado comercial. */
 export function OverlayBadges({ product }) {
   const { t } = useLocale()

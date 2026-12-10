@@ -55,8 +55,8 @@ describe('Vista rápida', () => {
     await userEvent.click(within(d).getByRole('radio', { name: /Tapa dura/ }))
     await userEvent.click(within(d).getByRole('button', { name: 'COLECCIONAR' }))
     expect(JSON.parse(localStorage.getItem(CART_KEY))).toEqual([{ code: 'TMP-3f9a1c2b', variant: 'Tapa dura', qty: 1 }])
-    await userEvent.click(within(d).getByRole('button', { name: /Ver mi lista/ }))
-    expect(await screen.findByRole('dialog', { name: /MI LISTA/ }, { timeout: 5000 })).toBeInTheDocument()
+    await userEvent.click(within(d).getByRole('button', { name: /Ver mis colecciones/ }))
+    expect(await screen.findByRole('dialog', { name: /MIS COLECCIONES/ }, { timeout: 5000 })).toBeInTheDocument()
     expect(screen.queryByTestId('quickview')).toBeNull()
   })
 

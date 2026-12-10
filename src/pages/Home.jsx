@@ -6,6 +6,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useCatalog } from '../lib/catalogContext.jsx'
+import { subcategoryIndex, useCategoryList, withSubcategorySlugs } from '../lib/categories.js'
 import { useBannerList } from '../lib/banners.js'
 import { filterProducts, filtersFromParams, filtersToParams, sortProducts } from '../shared/search.js'
 import { homeShelves, paginate } from '../shared/homeSections.js'
@@ -50,7 +51,13 @@ function EmptyState({ onClear }) {
 }
 
 export default function Home() {
-  const { products, loading, error } = useCatalog()
+  const { products: catalogProducts, loading, error } = useCatalog()
+  const categories = useCategoryList()
+  // cada producto lleva el slug de su subcategoría: filtro "Variados → Musicales", etc.
+  const products = useMemo(
+    () => withSubcategorySlugs(catalogProducts, subcategoryIndex(categories)),
+    [catalogProducts, categories],
+  )
   const banners = useBannerList()
   const { t } = useLocale()
   const [params, setParams] = useSearchParams()

@@ -1,4 +1,4 @@
-// Footer a ancho completo: la mascota (versión activa en store_settings) en lugar del logo, guía de compra con
+// Footer a ancho completo: la mascota grande (versión activa en store_settings) con el texto de la tienda al costado, guía de compra con
 // Términos y condiciones / Políticas, WhatsApp y redes solo con íconos en los colores de la marca.
 import { Link } from 'react-router-dom'
 import { BRAND, SOCIAL_LINKS } from '../../shared/brand.js'
@@ -20,19 +20,20 @@ export default function Footer() {
 
   return (
     <footer className="mt-16 bg-card pb-28 lg:pb-10" style={{ borderTop: 'var(--divider)' }}>
-      <div className="grid w-full gap-8 px-4 pt-8 md:grid-cols-[1.2fr_1fr_1fr] md:px-6 lg:px-8">
-        <div>
+      <div className="grid w-full gap-8 px-4 pt-8 md:grid-cols-[1.6fr_1fr_1fr] md:px-6 lg:px-8">
+        {/* Mascota grande a la izquierda y el texto de la tienda a su costado */}
+        <div className="flex items-center gap-4 sm:gap-5" data-testid="footer-about">
           <img
             src={mascot}
             alt={t('footer.mascotAlt')}
-            width="112"
-            height="112"
+            width="208"
+            height="208"
             loading="lazy"
             decoding="async"
-            className="vv-mascot-img h-24 w-24 object-contain"
+            className="vv-mascot-img h-28 w-28 shrink-0 object-contain sm:h-36 sm:w-36 md:h-44 md:w-44 lg:h-52 lg:w-52"
             data-testid="footer-mascot"
           />
-          <p className="mt-3 max-w-xs text-sm text-muted">{t('footer.about')}</p>
+          <p className="min-w-0 max-w-sm text-sm text-muted sm:text-[15px]">{t('footer.about')}</p>
         </div>
 
         <div>
@@ -87,7 +88,7 @@ export default function Footer() {
         </div>
       </div>
       <p className="mt-8 w-full px-4 font-display text-xs text-muted md:px-6 lg:px-8">
-        © {new Date().getFullYear()} VITRINA VINTAGE · {t('footer.tagline')}
+        © {new Date().getFullYear()} <span className="notranslate" translate="no" data-testid="footer-brand">VITRINA VINTAGE</span> · {t('footer.tagline')}
       </p>
     </footer>
   )

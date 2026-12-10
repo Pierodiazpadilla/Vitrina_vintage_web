@@ -1,12 +1,16 @@
 // Consola portátil 8-bit "NUEVOS INGRESOS": los últimos productos publicados (sin preventas, que van en los
 // banners de ancho completo). Va en paralelo con "Explora tu vitrina" en escritorio y arriba de ella en móvil.
-// La cruceta pasa de producto; el botón grande agrega al carrito y el chico abre la vista rápida.
+// La cruceta pasa de producto; sobre la pantalla van la lupa (visor ampliado) y las 3 rayitas (ficha), como
+// en las tarjetas del catálogo; debajo, nombre, precio y el único botón: COLECCIONAR (o su contador).
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import ProductImage from './ProductImage.jsx'
 import Price from './Price.jsx'
-import CartButton, { DetailsLink } from './CartButton.jsx'
-import { IconArrow } from '../layout/icons.jsx'
+import CartButton from './CartButton.jsx'
+import { EtaBadge } from './Badges.jsx'
+import ImageViewer from '../product/ImageViewer.jsx'
+import FavoriteButton from '../wishlist/FavoriteButton.jsx'
+import { IconArrow, IconMenu, IconZoomIn } from '../layout/icons.jsx'
 import { useQuickViewLink } from '../../lib/quickView.js'
 import { useLocale } from '../../lib/locale.jsx'
 import { newArrivals } from '../../shared/homeSections.js'
@@ -74,6 +78,7 @@ export default function Hero({ products, className = '' }) {
   const quickView = useQuickViewLink()
   const slides = heroProducts(products)
   const [index, setIndex] = useState(0)
+  const [viewer, setViewer] = useState(false)
   const touch = useRef(null)
   const count = slides.length
 
@@ -83,6 +88,9 @@ export default function Hero({ products, className = '' }) {
 
   if (!count) return null
   const current = slides[Math.min(index, count - 1)]
+  const title = text(current, 'title')
+  const href = `/p/${current.code.toLowerCase()}`
+  const images = current.images ?? []
   const go = (delta) => setIndex((i) => (i + delta + count) % count)
 
   const onTouchStart = (e) => { touch.current = e.touches[0].clientX }
@@ -94,6 +102,7 @@ export default function Hero({ products, className = '' }) {
   }
 
   return (
+    <>
     <section
       aria-roledescription={t('hero.carousel')}
       aria-labelledby="nuevos-ingresos"
@@ -108,42 +117,58 @@ export default function Hero({ products, className = '' }) {
       <ConsoleTitle id="nuevos-ingresos" />
       {/* Bisel: pantalla cuadrada (como las fotos del catálogo; entra entera, sin franjas ni recortes) */}
       <div className="rounded-[8px] rounded-br-[20px] bg-navy p-2.5">
-        <Link
-          to={`/p/${current.code.toLowerCase()}`}
-          {...quickView(current.code)}
-          className="relative mx-auto block aspect-square w-full overflow-hidden rounded-[3px] bg-card lg:w-[86%]"
+        <div
+          className="relative mx-auto aspect-square w-full overflow-hidden rounded-[3px] bg-card lg:w-[86%]"
           onTouchStart={onTouchStart}
           onTouchEnd={onTouchEnd}
         >
-          <ProductImage
-            key={current.code}
-            image={current.images?.[0]}
-            alt={text(current, 'title')}
-            variant="full"
-            sizes="(min-width: 1024px) 300px, 85vw"
-            priority
-            className="h-full w-full object-contain"
-          />
-          <span className="absolute right-1.5 top-1.5 rounded-[2px] bg-navy px-1 font-mono text-[11px] leading-[18px] text-card" aria-live="polite">
+          <Link to={href} {...quickView(current.code)} className="absolute inset-0 block">
+            <ProductImage
+              key={current.code}
+              image={images[0]}
+              alt={title}
+              variant="full"
+              sizes="(min-width: 1024px) 300px, 85vw"
+              priority
+              className="h-full w-full object-contain"
+            />
+          </Link>
+          <span className="pointer-events-none absolute right-1.5 top-1.5 rounded-[2px] bg-navy px-1 font-mono text-[11px] leading-[18px] text-card" aria-live="polite">
             {pad(index + 1)}/{pad(count)}
           </span>
-        </Link>
-        {/* HUD: nombre y precio en una sola franja, debajo de la foto */}
-        <div className="mt-2 flex items-baseline gap-2 px-0.5 text-card">
-          <p className="min-w-0 flex-1 truncate font-title text-sm font-semibold">{text(current, 'title')}</p>
-          <div className="shrink-0 [&_*]:!text-card"><Price product={current} size="sm" /></div>
+          {/* ⭐ arriba a la izquierda (el contador 01/08 va a la derecha) */}
+          <FavoriteButton product={current} className="absolute left-0 top-0 z-10" />
+          {/* Lupa (visor ampliado) y 3 rayitas (ficha), como en las tarjetas del catálogo */}
+          <div className="absolute bottom-0 right-0 z-10 flex" data-testid="hero-photo-actions">
+            {images.length > 0 && (
+              <button type="button" onClick={() => setViewer(true)} aria-label={t('card.zoom', { title })} title={t('card.zoomShort')} className="vv-img-action">
+                <span><IconZoomIn width="18" height="18" /></span>
+              </button>
+            )}
+            <Link to={href} {...quickView(current.code)} aria-label={t('card.detailsOf', { title })} title={t('card.details')} className="vv-img-action">
+              <span><IconMenu width="18" height="18" /></span>
+            </Link>
+          </div>
+        </div>
+        {/* HUD bajo la pantalla: nombre (hasta 2 líneas) y precio, con el tachado si hay descuento */}
+        <div className="mt-2.5 space-y-1.5 px-0.5 text-card">
+          <p className="line-clamp-2 min-h-[2.5em] break-words font-title text-base font-bold leading-tight sm:text-[17px]">{title}</p>
+          <div className="[&_*]:!text-card [&_s]:opacity-75"><Price product={current} /></div>
+          <EtaBadge product={current} />
         </div>
       </div>
 
-      {/* Controles */}
+      {/* Controles: cruceta + COLECCIONAR (o su contador − | n | +) */}
       <div className="mt-3 flex items-center gap-3.5">
         <DPad onPrev={() => go(-1)} onNext={() => go(1)} disabled={count < 2} />
-        <div className="flex min-w-0 flex-1 flex-col items-stretch gap-3 pb-1.5">
-          <CartButton product={current} compact variantClass="vv-btn-navy" className="vv-key3d w-full px-2 py-2 text-sm uppercase tracking-wide lg:min-h-[38px]" stepperClass="w-full" />
-          <DetailsLink product={current} className="vv-key3d vv-key3d-light w-full px-2 py-2 text-sm lg:min-h-[38px]" />
+        <div className="flex min-w-0 flex-1 flex-col items-stretch pb-1.5">
+          <CartButton product={current} compact variantClass="vv-btn-navy" className="vv-key3d w-full px-2 py-2.5 text-sm uppercase tracking-wide lg:min-h-[46px]" stepperClass="w-full" />
         </div>
       </div>
     </section>
+    {/* Fuera de la consola: las flechas del visor no deben cambiar de producto (eventos de React en portales) */}
+    {viewer && <ImageViewer images={images} title={title} start={0} onClose={() => setViewer(false)} />}
+    </>
   )
 }
 
@@ -156,7 +181,7 @@ export function HeroSkeleton({ className = '' }) {
         <div className="mx-auto flex aspect-square w-full items-center justify-center rounded-[3px] bg-card lg:w-[86%]">
           <span className="font-display text-3xl text-navy">^<span className="vv-blink">_</span>^</span>
         </div>
-        <div className="mt-2 h-5" />
+        <div className="mt-2.5 h-[78px]" />
       </div>
       <div className="mt-3 h-[96px] lg:h-[84px]" />
     </div>

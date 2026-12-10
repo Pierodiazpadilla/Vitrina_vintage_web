@@ -1031,6 +1031,73 @@ create policy "catalog_admin_delete" on storage.objects
   for delete to authenticated
   using (bucket_id = 'catalog' and public.is_admin());
 
+-- Ver supabase/migrations/20261209120000_variados_subcategories.sql
+-- Subcategorías de "Variados": exactamente Musicales, TV y Películas e Infantiles (activas, en ese orden).
+-- "Musical" pasa a "Musicales" (misma fila: conserva sus productos) y "Para ella" se desactiva sin borrarse.
+-- Idempotente.
+
+update public.subcategories s
+set slug = 'musicales', name_es = 'Musicales', name_en = 'Music', sort_order = 10, is_active = true
+from public.categories c
+where c.id = s.category_id and c.slug = 'variado' and s.slug = 'musical'
+  and not exists (
+    select 1 from public.subcategories x where x.category_id = c.id and x.slug = 'musicales'
+  );
+
+insert into public.subcategories (category_id, slug, name_es, name_en, sort_order)
+select c.id, v.slug, v.name_es, v.name_en, v.sort_order
+from public.categories c
+cross join (values
+  ('musicales', 'Musicales', 'Music', 10),
+  ('tv-y-peliculas', 'TV y Películas', 'TV & Movies', 20),
+  ('infantiles', 'Infantiles', 'Kids', 30)
+) as v (slug, name_es, name_en, sort_order)
+where c.slug = 'variado'
+on conflict (category_id, slug) do update
+  set name_es = excluded.name_es, name_en = excluded.name_en, sort_order = excluded.sort_order, is_active = true;
+
+update public.subcategories s
+set is_active = false
+from public.categories c
+where c.id = s.category_id and c.slug = 'variado'
+  and s.slug not in ('musicales', 'tv-y-peliculas', 'infantiles');
+
+-- Ver supabase/migrations/20261209130000_wishlist_items.sql
+-- Fase 3: lista de deseos / favoritos (⭐) de cada cliente registrado.
+-- Cada cuenta ve, agrega y quita solo sus propias filas. Nada las borra al cerrar sesión: solo el propio cliente
+-- (al quitar la estrella) o la baja de la cuenta / del producto (on delete cascade).
+create table if not exists public.wishlist_items (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  product_id uuid not null references public.products (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  constraint wishlist_items_user_product_key unique (user_id, product_id)
+);
+
+create index if not exists wishlist_items_user_created_idx on public.wishlist_items (user_id, created_at desc);
+create index if not exists wishlist_items_product_idx on public.wishlist_items (product_id);
+
+alter table public.wishlist_items enable row level security;
+
+-- Sin acceso anónimo y sin UPDATE: una fila solo se crea o se borra.
+revoke all on public.wishlist_items from anon, authenticated;
+grant select, insert, delete on public.wishlist_items to authenticated;
+
+drop policy if exists "wishlist_items_own_select" on public.wishlist_items;
+create policy "wishlist_items_own_select" on public.wishlist_items
+  for select to authenticated
+  using ((select auth.uid()) = user_id);
+
+drop policy if exists "wishlist_items_own_insert" on public.wishlist_items;
+create policy "wishlist_items_own_insert" on public.wishlist_items
+  for insert to authenticated
+  with check ((select auth.uid()) = user_id);
+
+drop policy if exists "wishlist_items_own_delete" on public.wishlist_items;
+create policy "wishlist_items_own_delete" on public.wishlist_items
+  for delete to authenticated
+  using ((select auth.uid()) = user_id);
+
 -- ─────────────────────────── Pasos manuales (una sola vez) ───────────────────────────
 -- 1. Authentication → Providers → Email: dejar ACTIVADO "Allow new users to sign up" (registro de clientes, Fase 4).
 --    Ser admin no depende del registro: solo las cuentas en public.admin_users entran al panel.

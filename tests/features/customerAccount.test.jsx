@@ -54,8 +54,8 @@ function renderStore(path, customer) {
 }
 
 async function openPanel() {
-  await userEvent.click(screen.getByRole('button', { name: /Mi lista de pedido|My order list/ }))
-  return screen.findByRole('dialog', { name: /MI LISTA|MY LIST/ }, { timeout: 5000 })
+  await userEvent.click(screen.getByRole('button', { name: /Mis colecciones,|My collections/ }))
+  return screen.findByRole('dialog', { name: /MIS COLECCIONES|MY COLLECTIONS/ }, { timeout: 5000 })
 }
 
 beforeEach(() => localStorage.clear())
@@ -266,17 +266,34 @@ describe('Consentimiento legal en el registro', () => {
     expect(screen.getByRole('link', { name: 'Abrir la guía en otra pestaña' })).toHaveAttribute('href', '/politicas#legal')
   })
 
-  it('el botón de Google solo aparece si Google está habilitado en Supabase', async () => {
-    const off = fakeCustomer()
-    const { unmount } = renderStore('/cuenta', off)
-    await screen.findByRole('tab', { name: 'Iniciar sesión' })
-    expect(screen.queryByTestId('google-signin')).toBeNull()
-    unmount()
-    const on = { ...fakeCustomer(), googleEnabled: async () => true, signInWithGoogle: vi.fn(async () => null) }
+  it('"Continuar con Google" se ve siempre, en Iniciar sesión y en Crear cuenta, con el logo de Google', async () => {
+    renderStore('/cuenta', fakeCustomer())
+    for (const tab of ['Iniciar sesión', 'Crear cuenta']) {
+      await userEvent.click(await screen.findByRole('tab', { name: tab }))
+      const google = screen.getByRole('button', { name: 'Continuar con Google' })
+      expect(google).toBe(screen.getByTestId('google-signin'))
+      expect(google.querySelector('svg')).not.toBeNull()
+    }
+  })
+
+  it('con Google activo en Supabase, el clic inicia el flujo OAuth', async () => {
+    const on = { ...fakeCustomer(), googleEnabled: vi.fn(async () => true), signInWithGoogle: vi.fn(async () => null) }
     renderStore('/cuenta', on)
-    const google = await screen.findByRole('button', { name: 'Continuar con Google' })
-    await userEvent.click(google)
+    await userEvent.click(await screen.findByRole('button', { name: 'Continuar con Google' }))
+    expect(on.googleEnabled).toHaveBeenCalled()
     expect(on.signInWithGoogle).toHaveBeenCalled()
+  })
+
+  it('con Google desactivado en Supabase, muestra un aviso amable (no de error) y no redirige', async () => {
+    const off = { ...fakeCustomer(), googleEnabled: async () => false, signInWithGoogle: vi.fn(async () => null) }
+    renderStore('/cuenta', off)
+    await userEvent.click(await screen.findByRole('button', { name: 'Continuar con Google' }))
+    const notice = (await screen.findByTestId('google-soon')).closest('p')
+    expect(notice).toHaveAttribute('role', 'status')
+    expect(notice).toHaveTextContent('El acceso con Google se habilitará en breve')
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(off.signInWithGoogle).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Continuar con Google' })).toBeEnabled()
   })
 })
 

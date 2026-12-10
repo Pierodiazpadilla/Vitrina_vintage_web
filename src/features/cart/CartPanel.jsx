@@ -175,10 +175,10 @@ export default function CartPanel() {
                     <div className="min-w-0 flex-1">
                       <p className="line-clamp-2 font-title text-[15px] font-semibold leading-snug">{text(l.product, 'title')}</p>
                       <p className="font-mono text-xs text-muted">
-                        {l.code}{l.variant ? ` · ${l.variant}` : ''}{l.product.is_preorder ? ` · ${t('cart.preorderTag')}` : ''}
+                        <span className="notranslate" translate="no">{l.code}</span>{l.variant ? ` · ${l.variant}` : ''}{l.product.is_preorder ? ` · ${t('cart.preorderTag')}` : ''}
                       </p>
                       <p className="font-mono text-sm font-bold">
-                        {money(unitPrice(l.product, l.variant))}
+                        <span className="notranslate" translate="no">{money(unitPrice(l.product, l.variant))}</span>
                         {Number(l.product.discount_percent) > 0 && <span className="ml-1 font-medium text-muted">(-{Number(l.product.discount_percent)}%)</span>}
                       </p>
                       <div className="mt-1 flex items-center justify-between">
@@ -213,7 +213,7 @@ export default function CartPanel() {
             <div className="flex items-baseline justify-between gap-4">
               <span className="font-bold">{t(shipping ? 'summary.totalWithShipping' : 'summary.total')}</span>
               <span className="whitespace-nowrap font-mono text-xl font-bold">
-                {options.currency === 'USD' ? totalText(totals.total, totals.surcharge.fixedUsd) : money(totals.total)}
+                <span className="notranslate" translate="no">{options.currency === 'USD' ? totalText(totals.total, totals.surcharge.fixedUsd) : money(totals.total)}</span>
                 {options.currency !== 'USD' && totals.surcharge.fixedUsd > 0 && <span className="text-sm"> + ${totals.surcharge.fixedUsd} USD</span>}
               </span>
             </div>

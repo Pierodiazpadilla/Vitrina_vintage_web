@@ -15,7 +15,9 @@ import { useCustomer } from '../../lib/customer.jsx'
 import { useCategoryList } from '../../lib/categories.js'
 import { taxonName } from '../../shared/taxonomy.js'
 import SearchBox from '../catalog/SearchBox.jsx'
-import { IconBag, IconChevron, IconClose, IconMenu, IconUser } from './icons.jsx'
+import { IconBag, IconChevron, IconClose, IconGlobe, IconMenu, IconStar, IconUser } from './icons.jsx'
+import { useCatalog } from '../../lib/catalogContext.jsx'
+import { useFavoriteCount } from '../../lib/wishlist.jsx'
 import PrefsSwitch from './PrefsSwitch.jsx'
 
 export const navHref = (item) => `/?${filtersToParams(item.filters).toString()}#catalogo`
@@ -59,9 +61,52 @@ function AccountLink({ testId, compact = false, className = '' }) {
   )
 }
 
+/** ⭐ + contador → "Revisar favoritos". compact = fila del buscador en móvil (contador como globito). */
+function FavoritesLink({ testId, compact = false, className = '' }) {
+  const { t } = useLocale()
+  const { products } = useCatalog()
+  const count = useFavoriteCount(products)
+  const label = t('fav.nav', { n: count })
+  return (
+    <Link
+      to="/favoritos"
+      data-testid={testId}
+      aria-label={label}
+      title={t('fav.title')}
+      className={`vv-btn vv-btn-ghost relative shrink-0 ${compact ? 'w-11 p-0' : 'gap-1.5 px-2.5'} ${className}`}
+    >
+      <IconStar filled={count > 0} width="20" height="20" className={count > 0 ? 'text-[var(--color-accent-warm)] [stroke:var(--color-brand-navy)]' : ''} />
+      {compact ? (
+        count > 0 && (
+          <span aria-hidden="true" className="absolute -right-1.5 -top-1.5 min-w-[1.25rem] rounded-[3px] bg-navy px-1 font-mono text-[11px] font-bold leading-[18px] text-card">
+            {count}
+          </span>
+        )
+      ) : (
+        <span aria-hidden="true" className="min-w-[1.5rem] rounded-[3px] bg-navy px-1 font-mono text-sm font-bold text-card">{count}</span>
+      )}
+    </Link>
+  )
+}
+
+/** Aviso de envíos (texto blanco sobre el turquesa). En PC va entre el buscador y el menú, en dos líneas
+ *  cortas hasta que hay ancho para una; en pantallas menores, en una línea propia bajo la barra. */
+function ShippingNote({ className = '' }) {
+  const { t } = useLocale()
+  return (
+    <p data-testid="shipping-note" className={`items-center ${className}`}>
+      {/* Pastilla azul marino translúcida: el blanco pasa de ~3:1 a ~4.9:1 sobre el turquesa (AA) */}
+      <span className="vv-ship-pill inline-flex items-center gap-1.5 rounded-brand px-2 py-1 font-bold">
+        <IconGlobe width={18} height={18} className="shrink-0" />
+        <span>{t('nav.shipping')}</span>
+      </span>
+    </p>
+  )
+}
+
 /** Ítems de la navegación: bloques azul marino sobre el turquesa; el activo se invierte a blanco (ver .vv-navlink). */
 const NAV_LINK =
-  'vv-press vv-navlink inline-flex min-h-[44px] items-center gap-1 whitespace-nowrap rounded-brand border-2 border-navy px-3 text-sm font-bold'
+  'vv-press vv-navlink inline-flex min-h-[44px] items-center gap-1 whitespace-nowrap rounded-brand border-2 border-navy px-3 text-sm font-bold uppercase'
 
 /** "Colecciones ▾": se abre con clic/toque; se cierra al elegir, al tocar fuera o con Escape. */
 function CollectionsMenu() {
@@ -115,7 +160,7 @@ function MobileMenu({ onClose }) {
   const { t } = useLocale()
   const location = useLocation()
   const collections = useCollections()
-  const row = 'flex min-h-[48px] items-center rounded-[3px] px-3 text-base font-bold text-navy hover:bg-[var(--color-primary-tint)] aria-[current=page]:bg-navy aria-[current=page]:text-card'
+  const row = 'flex min-h-[48px] items-center rounded-[3px] px-3 text-base font-bold uppercase text-navy hover:bg-[var(--color-primary-tint)] aria-[current=page]:bg-navy aria-[current=page]:text-card'
   const item = (to, label, active) => (
     <li key={to}><Link to={to} onClick={onClose} aria-current={active ? 'page' : undefined} className={row}>{label}</Link></li>
   )
@@ -138,7 +183,7 @@ function MobileMenu({ onClose }) {
         {item(navHref(OFFERS_ITEM), navLabel(t, OFFERS_ITEM), isActive(OFFERS_ITEM, location))}
       </ul>
       <div className="mt-3 flex flex-wrap items-center justify-end gap-2 pt-3 sm:hidden" style={{ borderTop: 'var(--border-hard)' }}>
-        <PrefsSwitch />
+        <PrefsSwitch inline className="justify-end" />
       </div>
     </nav>
   )
@@ -170,11 +215,13 @@ export default function Navbar() {
           </button>
 
           {/* El logo es el enlace a Inicio */}
-          <Link to="/" className="shrink-0" aria-label={t('nav.home')} aria-current={isHome(location) ? 'page' : undefined}>
+          <Link to="/" className="notranslate shrink-0" translate="no" aria-label={t('nav.home')} aria-current={isHome(location) ? 'page' : undefined}>
             <BrandLogo onColor className="h-11 w-auto min-[400px]:h-12 lg:h-10 xl:h-14" />
           </Link>
 
           <SearchBox className="hidden min-w-[120px] flex-1 lg:block" />
+
+          <ShippingNote className="hidden max-w-[10.5rem] shrink-0 text-[13px] leading-tight xl:flex 2xl:max-w-none 2xl:whitespace-nowrap" />
 
           <nav aria-label={t('nav.main')} className="hidden lg:block">
             <ul className="flex items-center gap-2 xl:gap-3">
@@ -188,6 +235,7 @@ export default function Navbar() {
             <PrefsSwitch className="hidden sm:flex" />
             <ThemeToggle />
             <AccountLink testId="account-link" className="hidden lg:inline-flex" />
+            <FavoritesLink testId="favorites-link" className="hidden lg:inline-flex" />
             <button
               type="button"
               onClick={openPanel}
@@ -204,8 +252,10 @@ export default function Navbar() {
 
         <div className="flex w-full items-center gap-2 px-4 pb-2 md:px-6 lg:hidden">
           <SearchBox className="min-w-0 flex-1" />
+          <FavoritesLink testId="favorites-link-mobile" compact />
           <AccountLink testId="account-link-mobile" compact />
         </div>
+        <ShippingNote className="flex justify-center px-4 pb-1.5 text-[12px] leading-none xl:hidden" />
       </div>
 
       {menuOpen && <MobileMenu onClose={closeMenu} />}

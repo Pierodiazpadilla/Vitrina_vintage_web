@@ -9,6 +9,7 @@ import { LocaleProvider } from './lib/locale.jsx'
 import { ThemeProvider } from './lib/theme.jsx'
 import { DhlRatesProvider } from './lib/dhlRates.js'
 import { CustomerProvider, staticCustomer } from './lib/customer.jsx'
+import { WishlistProvider } from './lib/wishlist.jsx'
 import Layout from './features/layout/Layout.jsx'
 import Home from './pages/Home.jsx'
 import ProductPage from './pages/ProductPage.jsx'
@@ -18,6 +19,7 @@ import { useQuickView } from './lib/quickView.js'
 
 const PoliciesPage = lazy(() => import('./features/policies/PoliciesPage.jsx'))
 const AccountPage = lazy(() => import('./features/account/AccountPage.jsx'))
+const FavoritesPage = lazy(() => import('./features/wishlist/FavoritesPage.jsx'))
 const AdminRoot = lazy(() => import('./features/admin/AdminRoot.jsx'))
 
 /** Ficha en modal sobre la página de fondo, cuando la URL es /p/:code y se llegó desde la tienda. */
@@ -37,11 +39,11 @@ function WithCart({ children }) {
 }
 
 /**
- * `catalog` / `banners` / `settings` / `categories` / `customer` / `dhlRates` inyectan datos en pruebas; en la app se cargan de Supabase o de los fixtures.
+ * `catalog` / `banners` / `settings` / `categories` / `customer` / `dhlRates` / `wishlist` inyectan datos en pruebas; en la app se cargan de Supabase o de los fixtures.
  * Con catálogo inyectado y sin el resto, no hay banners, el tipo de cambio es el default y no hay sesión de cliente
  * (las pruebas nunca tocan la red).
  */
-export default function App({ catalog, banners, settings, categories, customer, dhlRates }) {
+export default function App({ catalog, banners, settings, categories, customer, dhlRates, wishlist }) {
   const location = useLocation()
   // Con la vista rápida abierta, las rutas siguen mostrando la página de fondo (catálogo, filtros, scroll)
   const background = location.state?.background
@@ -53,6 +55,8 @@ export default function App({ catalog, banners, settings, categories, customer, 
       <CategoriesProvider value={categories ?? (catalog ? defaultCategories() : undefined)}>
       <LocaleProvider>
       <CustomerProvider value={customer ?? (catalog ? staticCustomer() : undefined)}>
+      {/* favoritos: con catálogo inyectado y sin API, se guardan solo en el navegador (sin red) */}
+      <WishlistProvider api={wishlist !== undefined ? wishlist : catalog ? null : undefined}>
       <DhlRatesProvider value={dhlRates ?? (catalog ? [] : undefined)}>
       <WithCart>
         <Routes location={background ?? location}>
@@ -62,12 +66,14 @@ export default function App({ catalog, banners, settings, categories, customer, 
               <Route path="p/:code" element={<ProductPage />} />
               <Route path="politicas" element={<PoliciesPage />} />
               <Route path="cuenta" element={<AccountPage />} />
+              <Route path="favoritos" element={<FavoritesPage />} />
               <Route path="*" element={<Home />} />
             </Route>
           </Routes>
         <QuickViewHost />
       </WithCart>
       </DhlRatesProvider>
+      </WishlistProvider>
       </CustomerProvider>
       </LocaleProvider>
       </CategoriesProvider>

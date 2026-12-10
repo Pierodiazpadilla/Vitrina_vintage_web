@@ -1,3 +1,12 @@
+/* Fuente display de la marca (reemplaza a la pixelada): títulos de sección, consola, stickers cortos */
+@font-face {
+  font-family: 'Roneva';
+  src: url('/fuentes/roneva/Renova.otf') format('opentype'), url('/fuentes/roneva/Renova.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -28,6 +37,7 @@
   --color-brand-navy: #1D2B58;   /* azul marino fijo (no se invierte en oscuro): globito y botón de la mascota */
   --color-brand-white: #FFFFFF;
   --dots-opacity: 0.75; /* patrón de puntos bajo el header */
+  --color-eta-red: #D7263D; /* filete de la insignia "LLEGA:" (preventas) */
 
   /* Derivados de interfaz (mezclas de los tokens de marca) */
   --color-primary-tint: color-mix(in srgb, var(--color-primary) 12%, var(--color-card));
@@ -246,6 +256,9 @@ body {
     transition: transform 100ms steps(2, end), box-shadow 100ms steps(2, end);
   }
   .vv-img-action:active > span { transform: translate(2px, 2px); box-shadow: none; }
+  /* Estrella de favoritos: activa = rellena en ámbar (contorno azul marino para que se lea sobre blanco) */
+  .vv-fav[data-on='true'] .vv-fav-star,
+  .vv-fav-labeled[data-on='true'] .vv-fav-star { color: var(--color-accent-warm); stroke: var(--color-brand-navy); }
   @media (hover: hover) {
     .vv-img-action:hover > span { background: var(--color-navy); color: var(--color-card); }
   }
@@ -351,15 +364,28 @@ body {
   .vv-sticker-warm { background: var(--color-accent-warm); color: var(--color-ink); border-color: var(--color-ink); }
   .vv-sticker-mono { @apply font-mono font-medium; }
 
+  /* "LLEGA: …" de las preventas: insignia ámbar con filete rojo, siempre en una sola línea */
+  .vv-eta {
+    @apply flex w-fit max-w-full items-center gap-1.5 whitespace-nowrap px-2 py-1 font-mono text-[11px] font-bold leading-none sm:text-xs;
+    background: var(--color-accent-warm);
+    color: var(--color-ink);
+    border: 2px solid var(--color-ink);
+    border-left: 6px solid var(--color-eta-red);
+    border-radius: 3px;
+    box-shadow: 2px 2px 0 var(--color-ink);
+  }
+  .vv-eta > span { @apply min-w-0 truncate; }
+  .vv-eta-lg { @apply px-2.5 py-1.5 text-sm; }
+
   /* Divisor grueso: eco de la barra del logo */
   .vv-divider {
     border: 0;
     border-top: var(--divider);
   }
 
-  /* Título de sección en pixel, con la barra del logo debajo */
+  /* Título de sección en Roneva, con la barra del logo debajo */
   .vv-section-title {
-    @apply font-display text-[22px] leading-none text-navy sm:text-[28px];
+    @apply font-display text-[24px] uppercase leading-none tracking-[0.03em] text-navy sm:text-[30px];
   }
 
   .vv-input {
@@ -411,6 +437,10 @@ body {
   .vv-header .vv-navlink[data-active='true'] {
     background: var(--color-card);
     color: var(--color-navy);
+  }
+  .vv-header .vv-ship-pill {
+    background: color-mix(in srgb, var(--color-brand-navy) 35%, transparent);
+    color: var(--color-brand-white);
   }
   /* Buscador: campo blanco con borde duro y la lupa en un bloque azul marino */
   .vv-header .vv-search-btn {
@@ -532,7 +562,9 @@ body {
 .vv-social:hover, .vv-social:focus-visible { background: var(--color-brand-navy); color: var(--color-brand-white); }
 
 /* WhatsApp: el cian de acción de la marca con ícono blanco (contraste AA sobre --color-primary-dark) */
-.vv-fab-wa { background: var(--color-primary-dark); color: var(--color-brand-white); }
+/* WhatsApp: círculo turquesa del header, borde y sombra dura azul marino, ícono blanco (acoplado a la mascota o suelto) */
+.vv-wa-badge { background: var(--color-header); color: var(--color-brand-white); }
+.vv-mascot-body .vv-wa-badge:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--color-brand-navy); }
 .vv-fab-badge {
   background: var(--color-brand-navy);
   color: var(--color-brand-white);
@@ -568,4 +600,31 @@ body {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* ───────── Traducción automática (Google Translate Element, solo si se eligió un idioma con "+") ─────────
+   Sin barra superior, sin desplazar el body, sin globos ni resaltado al pasar el mouse. */
+#vv-google-translate,
+.goog-te-banner-frame,
+iframe.goog-te-banner-frame,
+body > .skiptranslate,
+iframe.skiptranslate,
+#goog-gt-tt,
+.goog-te-balloon-frame,
+.goog-tooltip,
+.goog-te-spinner-pos,
+.VIpgJd-ZVi9od-ORHb-OEVmcd,
+.VIpgJd-ZVi9od-aZ2wEe-wOHMyf,
+.VIpgJd-yAWNEb-L7lbkb {
+  display: none !important;
+}
+html.translated-ltr body,
+html.translated-rtl body,
+body {
+  top: 0 !important;
+}
+.goog-text-highlight,
+.VIpgJd-yAWNEb-VIpgJd-fmcmS-sn54Q {
+  background: none !important;
+  box-shadow: none !important;
 }

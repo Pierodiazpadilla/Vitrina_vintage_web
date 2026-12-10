@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom'
 import { stockBadge } from '../../shared/pricing.js'
 import { BRAND } from '../../shared/brand.js'
 import { useCart } from '../cart/cartStore.js'
-import Badges, { OverlayBadges, Sticker } from '../catalog/Badges.jsx'
+import Badges, { EtaBadge, OverlayBadges, Sticker } from '../catalog/Badges.jsx'
+import FavoriteButton from '../wishlist/FavoriteButton.jsx'
 import Price from '../catalog/Price.jsx'
 import { buyState, hasVariants } from '../catalog/productActions.js'
 import { QtyStepper, useLineQty } from '../catalog/CartButton.jsx'
@@ -141,14 +142,13 @@ export default function ProductDetail({ product, modal = false, titleId, onLeave
           <div className={modal ? 'space-y-2 pr-24 md:pr-[6.5rem]' : 'space-y-3'}>
             <Badges product={product} limit={6} withMeta={false} />
             <Title id={titleId} className={`font-title font-bold leading-tight ${modal ? 'text-[24px] sm:text-[28px]' : 'text-[26px] sm:text-[32px]'}`}>{title}</Title>
-            <p className="font-mono text-sm text-muted">{t('detail.code', { code: product.code })}</p>
+            <p className="font-mono text-sm text-muted">{t('detail.codeLabel')} <span className="notranslate" translate="no" data-testid="product-code">{product.code}</span></p>
           </div>
 
           <div className="space-y-2">
             <Price product={product} variant={variant} size="lg" />
-            {product.is_preorder && product.preorder_eta && (
-              <p className="font-mono text-sm">{t('product.eta', { eta: product.preorder_eta })}</p>
-            )}
+            <EtaBadge product={product} large />
+            <FavoriteButton product={product} withLabel className="mt-1" />
             {stock && !sold && <Sticker tone={stock.tone === 'warm' ? 'warm' : 'plain'} mono>{stockText(t, stock, product)}</Sticker>}
             {sold && <p className="font-bold">{t('detail.soldNote')}</p>}
           </div>

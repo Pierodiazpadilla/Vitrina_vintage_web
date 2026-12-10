@@ -28,13 +28,21 @@ export function searchProducts(products, query) {
   return [...exact, ...rest]
 }
 
-/** filters: { q, cat[], orig, era, type, tags[], preorder, discount, most, min, max, sold } */
+/**
+ * filters: { q, cat[], sub[], orig, era, type, tags[], preorder, discount, most, min, max, sold }
+ * cat y sub se suman (O): una categoría entera o una subcategoría suelta (p. ej. Variados → Musicales).
+ * sub compara con product.subcategory (slug; ver withSubcategorySlugs en lib/categories.js).
+ */
 export function filterProducts(products, filters = {}) {
   const base = filters.q ? searchProducts(products, filters.q) : products
   return base.filter((p) => {
     if (!VISIBLE.has(p.status)) return false
     if (p.status === 'sold' && !filters.sold) return false
-    if (filters.cat?.length && !filters.cat.includes(p.category)) return false
+    if (filters.cat?.length || filters.sub?.length) {
+      const inCat = (filters.cat ?? []).includes(p.category)
+      const inSub = p.subcategory != null && (filters.sub ?? []).includes(p.subcategory)
+      if (!inCat && !inSub) return false
+    }
     if (filters.orig && licenseOf(p) !== filters.orig) return false
     if (filters.era && p.era !== filters.era) return false
     if (filters.type && (p.product_type || DEFAULT_PRODUCT_TYPE) !== filters.type) return false
@@ -78,7 +86,7 @@ export function sortProducts(products, sort = 'new') {
 
 // ───────────────────────── URL ─────────────────────────
 
-const LIST_KEYS = ['cat', 'tags']
+const LIST_KEYS = ['cat', 'sub', 'tags']
 const FLAG_KEYS = ['preorder', 'discount', 'most', 'sold']
 const NUM_KEYS = ['min', 'max']
 const ENUMS = { orig: LICENSE_TYPES, era: ['retro', 'moderna'], type: PRODUCT_TYPES, sort: Object.keys(SORTS) }

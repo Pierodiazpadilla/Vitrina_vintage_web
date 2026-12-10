@@ -4,6 +4,7 @@ import { safeStorage } from './storage.js'
 import { useSettings } from './storeSettings.js'
 import { DEFAULT_LANG, isLang, localized, translator } from '../shared/i18n/index.js'
 import { DEFAULT_CURRENCY, DEFAULT_USD_RATE, formatMoney, formatTotal, isCurrency } from '../shared/currency.js'
+import { activeExtraLanguage, loadTranslateScript } from './machineTranslate.js'
 
 export const LANG_KEY = 'vv:lang:v1'
 export const CURRENCY_KEY = 'vv:currency:v1'
@@ -41,6 +42,13 @@ export function LocaleProvider({ children }) {
   useEffect(() => {
     if (globalThis.document) document.documentElement.lang = lang
   }, [lang])
+
+  // Solo si el cliente ya había elegido un idioma extra (cookie googtrans): se vuelve a cargar Google,
+  // que aplica esa elección solo. Sin esa cookie no se carga nada externo.
+  useEffect(() => {
+    if (activeExtraLanguage()) loadTranslateScript(lang)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const value = useMemo(() => ({
     ...makeLocale(lang, currency, rate),

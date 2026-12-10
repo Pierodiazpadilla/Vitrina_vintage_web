@@ -29,7 +29,7 @@ export default function VariantPicker({ product, value, onChange }) {
                 className="sr-only"
               />
               <span className="font-bold">{v.label}</span>
-              {price != null && <span className="font-mono text-sm">{money(price)}</span>}
+              {price != null && <span className="notranslate font-mono text-sm" translate="no">{money(price)}</span>}
             </label>
           )
         })}

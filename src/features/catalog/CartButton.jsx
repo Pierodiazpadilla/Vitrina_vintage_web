@@ -86,18 +86,3 @@ export default function CartButton({ product, className = '', variantClass = 'vv
     </button>
   )
 }
-
-/** Acción secundaria: abre la vista rápida (o la ficha, con clic medio / sin JS). */
-export function DetailsLink({ product, className = '' }) {
-  const { t } = useLocale()
-  const quickView = useQuickViewLink()
-  return (
-    <Link
-      to={`/p/${product.code.toLowerCase()}`}
-      {...quickView(product.code)}
-      className={`vv-btn vv-btn-ghost min-w-0 whitespace-nowrap ${className}`}
-    >
-      <span className="truncate">{t('card.details')}</span>
-    </Link>
-  )
-}
