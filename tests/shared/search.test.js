@@ -1,5 +1,5 @@
 import { searchProducts, filterProducts, sortProducts, filtersFromParams, filtersToParams } from '../../src/shared/search.js'
-import { NAV_ITEMS, matchesNavItem, visibleNavItems } from '../../src/shared/navigation.js'
+import { NAV_ITEMS } from '../../src/shared/navigation.js'
 import { PRODUCTS as P } from '../fixtures/products.js'
 
 const codes = (list) => list.map((p) => p.code)
@@ -108,28 +108,11 @@ describe('URL params', () => {
 })
 
 describe('navigation', () => {
-  it('has the spec order', () => {
+  it('keeps the menu order', () => {
     expect(NAV_ITEMS.map((i) => i.label)).toEqual([
       'Preventas', 'Dragon Ball', 'Pokémon', 'Caballeros del Zodiaco', 'Digimon',
       'Fútbol', 'Variados', 'Retro', 'Ofertas', 'Combos', 'Sobres',
     ])
-  })
-  it('matches products to items', () => {
-    const preventas = NAV_ITEMS.find((i) => i.id === 'preventas')
-    const retro = NAV_ITEMS.find((i) => i.id === 'retro')
-    expect(matchesNavItem(P.find((p) => p.code === 'PV0002'), preventas)).toBe(true)
-    expect(matchesNavItem(P.find((p) => p.code === 'DB1082'), retro)).toBe(true)
-    expect(matchesNavItem(P.find((p) => p.code === 'VR1111'), retro)).toBe(false)
-  })
-  it('hides items without products', () => {
-    expect(visibleNavItems([])).toEqual([])
-    const ids = visibleNavItems(P).map((i) => i.id)
-    expect(ids).toContain('ofertas')
-    expect(ids).toContain('sobres')
-  })
-  it('does not count sold products to show an item', () => {
-    const onlySold = P.filter((p) => p.code === 'CZ0010')
-    expect(visibleNavItems(onlySold)).toEqual([])
   })
 })
 

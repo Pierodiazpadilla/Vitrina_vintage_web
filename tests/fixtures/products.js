@@ -1,8 +1,7 @@
-// Productos de ejemplo con la forma de las filas públicas de `products` (spec §5/§8).
-// Los usan las pruebas y la interfaz cuando VITE_USE_FIXTURES=true.
-// Datos tomados de banners reales del catálogo; las preventas usan las fotos de public/catalogo/.
+// Datos de prueba con la forma de las filas públicas de `products` (solo los usan las pruebas).
+// Datos tomados de banners reales del catálogo.
 
-// Fotos generadas con scripts/make-sample-images.mjs (fotos reales del catálogo en webp).
+// Rutas de foto ficticias: las pruebas no cargan imágenes.
 const img = (code, n = 1, w = 1000, h = 1000) =>
   Array.from({ length: n }, (_, i) => {
     const path = `/catalogo/muestras/${code}-${i + 1}`

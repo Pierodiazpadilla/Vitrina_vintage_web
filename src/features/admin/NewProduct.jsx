@@ -1,4 +1,4 @@
-// Alta de producto desde el celular o la PC: fotos → OCR en el navegador → formulario prellenado (spec §10.2).
+// Alta de producto desde el celular o la PC: fotos → OCR en el navegador → formulario prellenado.
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { parseBanner } from '../../shared/parseBanner.js'

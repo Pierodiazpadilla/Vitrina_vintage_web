@@ -28,9 +28,6 @@ export function translator(lang = DEFAULT_LANG) {
   return cache.get(l)
 }
 
-/** Campos de producto con traducción opcional (columnas *_en de public.products). */
-export const TRANSLATABLE_FIELDS = ['title', 'extras', 'condition']
-
 /** Texto del producto en el idioma activo; sin traducción cargada, el español. */
 export function localized(product, field, lang = DEFAULT_LANG) {
   if (!product) return ''

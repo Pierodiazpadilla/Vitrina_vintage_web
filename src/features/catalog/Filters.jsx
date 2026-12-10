@@ -15,7 +15,6 @@ const LICENSE_FILTER_KEYS = { original: 'filters.originals', replica: 'filters.r
 const STATE_TAGS = ['sellado', 'completo', 'set-a-pegar', 'tapa-dura', 'tapa-blanda', 'combo', 'sobres']
 
 export const SORT_IDS = ['new', 'price-asc', 'price-desc', 'discount']
-export const SORT_OPTIONS = SORT_IDS.map((id) => ({ id, label: translator('es')(`sort.${id}`) }))
 
 /** Los límites de precio viven en soles (URL); se muestran en la moneda elegida. */
 const filterPrice = (pen, { currency, rate }) => (currency === 'USD' ? `$ ${toUsd(pen, rate)} USD` : `S/ ${pen}`)

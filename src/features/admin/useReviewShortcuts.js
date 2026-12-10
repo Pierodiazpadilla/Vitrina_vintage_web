@@ -1,4 +1,4 @@
-// Atajos de la revisión rápida (spec §10):
+// Atajos de la revisión rápida:
 //   Ctrl/⌘+Enter (en cualquier lado) o Enter en un campo de una línea → aprobar y siguiente
 //   Fuera de campos: S / → saltar · ← anterior · H ocultar · 1–9 foto
 // Con el foco en un textarea o select las letras escriben y no disparan nada.

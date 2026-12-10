@@ -29,7 +29,7 @@ afterEach(() => {
 })
 
 describe('PUBLIC_COLUMNS', () => {
-  it('lists exactly the public columns of spec §8', () => {
+  it('lists exactly the public columns of the catalog', () => {
     expect(PUBLIC_COLUMNS.split(',').map((c) => c.trim())).toEqual([
       'id', 'code', 'title', 'price', 'discount_percent', 'category', 'is_original', 'license_type', 'era', 'condition', 'tags',
       'editorial', 'year', 'extras', 'variants', 'stock', 'featured_rank', 'is_preorder', 'preorder_eta',
@@ -90,10 +90,6 @@ describe('useProducts', () => {
     const { result } = renderHook(() => useProducts({ client }))
     expect(result.current.products).toEqual([])
     await waitFor(() => expect(result.current.products).toEqual(PRODUCTS))
-  })
-  it('uses the fixtures when asked', async () => {
-    const { result } = renderHook(() => useProducts({ useFixtures: true }))
-    await waitFor(() => expect(result.current.products.length).toBe(PRODUCTS.length))
   })
 })
 

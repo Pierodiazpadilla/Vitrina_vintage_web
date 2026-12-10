@@ -1,4 +1,4 @@
-// sharp: franjas para OCR y variantes webp (spec §7 pasos 5 y 8).
+// sharp: franjas para OCR y variantes webp.
 import sharp from 'sharp'
 
 const STRIP = 0.25

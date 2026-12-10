@@ -1,6 +1,5 @@
 -- Vitrina Vintage — esquema de Supabase
 -- Idempotente: se puede ejecutar varias veces en el SQL editor.
--- Spec: docs/superpowers/specs/2026-11-24-vitrina-vintage-web-design.md §5
 
 create extension if not exists pgcrypto;
 

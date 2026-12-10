@@ -1,14 +1,9 @@
 // Qué productos van en cada bloque de la portada (Fase 2). Funciones puras sobre el catálogo público.
-import { licenseOf } from './license.js'
 import { filterProducts, sortProducts } from './search.js'
-import { DEFAULT_PRODUCT_TYPE } from './taxonomy.js'
 
 export const NEW_ARRIVALS_MAX = 8
 export const SHELF_MAX = 12
 export const CATALOG_PAGE_SIZE = 16
-
-/** Tipo del producto (filas anteriores a la Fase 1 cuentan como álbum). */
-export const productTypeOf = (p) => p?.product_type || DEFAULT_PRODUCT_TYPE
 
 /** "Nuevos ingresos": los últimos publicados con stock, sin preventas (esas van en los banners). */
 export function newArrivals(products, max = NEW_ARRIVALS_MAX) {
@@ -38,9 +33,6 @@ export function homeShelves(products, max = SHELF_MAX) {
     })
     .filter((shelf) => shelf.total > 0)
 }
-
-/** Licencia "licenciado" (reexportado para quien arma enlaces). */
-export const isLicensed = (p) => licenseOf(p) === 'licenciado'
 
 /** Página válida (1…n) y su porción de la lista. */
 export function paginate(list, page, size = CATALOG_PAGE_SIZE) {

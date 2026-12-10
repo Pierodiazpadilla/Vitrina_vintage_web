@@ -1,4 +1,4 @@
-// Convierte un grupo de fotos + lecturas OCR en un candidato a producto (spec §7 pasos 4–6). Puro.
+// Convierte un grupo de fotos + lecturas OCR en un candidato a producto. Puro.
 import { parseBanner } from '../../src/shared/parseBanner.js'
 import { resolveMeta } from '../../src/shared/catalogRules.js'
 import { mergeParsed } from '../../src/shared/ocrMerge.js'

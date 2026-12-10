@@ -1,4 +1,4 @@
-import { homeShelves, newArrivals, paginate, productTypeOf } from '../../src/shared/homeSections.js'
+import { homeShelves, newArrivals, paginate } from '../../src/shared/homeSections.js'
 import { pageItems } from '../../src/features/catalog/Pagination.jsx'
 import { normalizeCategories, fetchCategories, defaultCategories } from '../../src/lib/categories.js'
 import { filtersFromParams, filtersToParams } from '../../src/shared/search.js'
@@ -17,7 +17,6 @@ describe('portada', () => {
     expect(homeShelves(list).map((s) => [s.id, s.total])).toEqual([
       ['most-requested', 1], ['albums', 2], ['cards', 1], ['licensed', 1],
     ])
-    expect(productTypeOf({})).toBe('album')
   })
 
   it('paginate: 16 por página y página fuera de rango ajustada', () => {

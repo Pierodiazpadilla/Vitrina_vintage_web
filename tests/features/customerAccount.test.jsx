@@ -298,8 +298,8 @@ describe('Consentimiento legal en el registro', () => {
 })
 
 describe('Paso de confirmación legal (primer ingreso con Google)', () => {
-  const googleUser = { id: 'g1', email: 'gabo@gmail.com', user_metadata: { full_name: 'Gabo Google', avatar_url: 'x' } }
-  const googleProfile = { user_id: 'g1', email: 'gabo@gmail.com', full_name: 'Gabo Google', phone: null, accepts_marketing: false, created_at: '2026-12-08T15:00:00Z', accepted_terms_at: null, terms_version: null }
+  const googleUser = { id: 'g1', email: 'gabo@example.com', user_metadata: { full_name: 'Gabo Google', avatar_url: 'x' } }
+  const googleProfile = { user_id: 'g1', email: 'gabo@example.com', full_name: 'Gabo Google', phone: null, accepts_marketing: false, created_at: '2026-12-08T15:00:00Z', accepted_terms_at: null, terms_version: null }
 
   function Wrapper({ initial }) {
     // estado real: acceptTerms actualiza el perfil y la página deja pasar
@@ -308,7 +308,7 @@ describe('Paso de confirmación legal (primer ingreso con Google)', () => {
       ...fakeCustomer(initial),
       profile,
       acceptTerms: vi.fn(async ({ acceptsMarketing, fullName }) => {
-        const next = { ...(profile ?? { user_id: 'g1', email: 'gabo@gmail.com', created_at: '2026-12-08T15:00:00Z', phone: null }), full_name: profile?.full_name ?? fullName, accepts_marketing: acceptsMarketing, accepted_terms_at: '2026-12-08T16:00:00Z', terms_version: '2026-12-v1' }
+        const next = { ...(profile ?? { user_id: 'g1', email: 'gabo@example.com', created_at: '2026-12-08T15:00:00Z', phone: null }), full_name: profile?.full_name ?? fullName, accepts_marketing: acceptsMarketing, accepted_terms_at: '2026-12-08T16:00:00Z', terms_version: '2026-12-v1' }
         Wrapper.calls.push({ acceptsMarketing, fullName })
         setProfile(next)
         return next

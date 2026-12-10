@@ -1,4 +1,4 @@
-// Listado del panel: búsqueda (incluye borradores y ocultos), vendido, stock, destacar, editar y fotos (spec §10.3).
+// Listado del panel: búsqueda (incluye borradores y ocultos), vendido, stock, destacar, editar y fotos.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { searchProducts } from '../../shared/search.js'
 import { STATUSES, useAdminApi } from './adminApi.js'

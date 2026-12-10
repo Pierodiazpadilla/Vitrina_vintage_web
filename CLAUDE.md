@@ -4,8 +4,12 @@ Tienda online de **álbumes de figuritas de colección** (Anime, Mundiales de F�
 Objetivo principal: **vender**. Cada pantalla debe acercar al cliente a consultar o comprar (WhatsApp / carrito).
 
 ## Recursos
-- Logo: `public/images/logo_vitrina_vintage.jpeg`
-- Fotos de catálogo: `public/catalogo/` (fotos reales de producto; no reemplazar por placeholders genéricos)
+- Logo: `public/images/logo_vitrina_vintage.jpeg` (variantes de la web: `logo.png`, `logo-dark.png`)
+- Mascota: `public/images/MASCOTA normal.webp` y `MASCOTA navidad.webp` (se elige en `/admin`)
+- Fotos de producto: **Supabase Storage**, bucket público `catalog` (`products/<código>/…-full.webp` y `-thumb.webp`).
+  Se suben desde `/admin` (OCR en el navegador) o con `scripts/import-catalog.mjs` a partir de `raw-catalog/` (local, no
+  versionado). Son fotos reales: no reemplazarlas por placeholders genéricos.
+- Fuente display: `public/fuentes/roneva/` (Roneva; licencia de uso personal: falta la licencia comercial)
 
 ## Análisis del logo (de dónde sale la identidad)
 - **Ícono:** consola portátil tipo handheld 8-bit en cian, con pantalla blanca, "carita" `^ ^` (ojos felices pixelados), cruceta y botón en azul marino. Esquinas redondeadas pero contorno sólido.
@@ -19,7 +23,8 @@ Retro-moderno: una **vitrina física de coleccionista** combinada con detalles s
 Prohibido el look genérico de IA: nada de gradientes morados, glassmorphism, blobs difusos, ni grillas de tarjetas idénticas sin personalidad.
 
 ## Paleta de colores (variables CSS obligatorias)
-Nunca escribir colores hex sueltos en componentes; usar siempre estas variables.
+Nunca escribir colores hex sueltos en componentes; usar siempre estas variables. Viven en `src/index.css`
+(`:root`); el modo oscuro (`:root[data-theme='dark']`) redefine las de tinta/fondo, no las de marca fija.
 
 ```css
 :root {
@@ -38,8 +43,18 @@ Nunca escribir colores hex sueltos en componentes; usar siempre estas variables.
   --shadow-hard: 4px 4px 0 var(--color-navy);
   --shadow-hard-sm: 2px 2px 0 var(--color-navy);
   --radius: 6px;                 /* Esquinas suaves como la consola del logo; nunca píldoras gigantes */
+  --divider: 4px solid var(--color-navy);
+
+  /* Marca fija (igual en claro y oscuro) */
+  --color-header: #17A3C0;       /* Turquesa del header y del botón circular de WhatsApp */
+  --color-brand-navy: #1D2B58;   /* Azul marino que no se invierte: globito, bordes de la mascota y de WhatsApp */
+  --color-brand-white: #FFFFFF;
+  --color-eta-red: #D7263D;      /* Filete de la insignia "LLEGA:" de preventas */
 }
 ```
+
+Hay además derivados por mezcla (`--color-primary-tint`, `--color-navy-tint`, `--color-accent-tint`, `--color-scrim`,
+`--color-navy-deep`, `--color-card-deep`…) y `--color-shadow` / `--color-ink`, que en oscuro se separan del azul marino.
 
 Reglas de uso:
 - El cian es el color de acción (CTA). El azul marino es estructura (texto, bordes, sombras).
@@ -51,12 +66,12 @@ Prohibido usar `Inter`, `Roboto` o `Arial` (ni como fallback explícito; usar `s
 
 | Rol | Fuente | Uso |
 |---|---|---|
-| Display / logo-like | `Silkscreen` (Google Fonts) | Títulos de sección, hero, etiquetas cortas tipo sticker. Siempre MAYÚSCULAS, textos breves. |
+| Display / logo-like | `Roneva` (local, `public/fuentes/roneva/`; clase `font-display`) | Títulos de sección, hero, etiquetas cortas tipo sticker. Siempre MAYÚSCULAS, textos breves. |
 | Títulos secundarios | `Chakra Petch` 600–700 | Nombres de álbum, encabezados de tarjeta. |
 | Cuerpo / UI | `DM Sans` | Descripciones, botones, formularios. |
 | Datos técnicos | `JetBrains Mono` | Precios, año, editorial, código de álbum, stock. |
 
-- La fuente pixel no se usa para párrafos (legibilidad en móvil).
+- La fuente display (Roneva) no se usa para párrafos (legibilidad en móvil).
 - Precios en mono, grandes y en azul marino; el precio debe ser lo segundo que se ve tras la foto.
 
 ## Tarjetas de producto (componente clave)

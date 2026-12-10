@@ -1,4 +1,4 @@
-// Etiquetas tipo sticker (spec §8 "Tarjeta y badges"). El ámbar se reserva para "Completo"
+// Etiquetas tipo sticker. El ámbar se reserva para "Completo"
 // y "Últimas unidades" (CLAUDE.md): si aparece en todo deja de comunicar.
 import { useLocale } from '../../lib/locale.jsx'
 import { LICENSE_LABEL_KEYS, licenseOf } from '../../shared/license.js'

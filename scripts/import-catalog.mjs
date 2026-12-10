@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Importador masivo del catálogo (spec §7).
+// Importador masivo del catálogo.
 // Uso: node scripts/import-catalog.mjs [--dry-run] [--only "<subcarpeta>"] [--limit N] [--concurrency 3] [--root raw-catalog]
 // Lee SUPABASE_URL (o VITE_SUPABASE_URL) y SUPABASE_SERVICE_ROLE_KEY de .env / .env.local.
 import { readFile, writeFile } from 'node:fs/promises'

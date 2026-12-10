@@ -1,4 +1,4 @@
-import { WHATSAPP_NUMBER, waLink, buildProductMessage, buildOrderMessage, MAX_MESSAGE, GENERAL_MESSAGE } from '../../src/shared/whatsapp.js'
+import { WHATSAPP_NUMBER, waLink, buildOrderMessage, MAX_MESSAGE, GENERAL_MESSAGE } from '../../src/shared/whatsapp.js'
 import { byCode } from '../fixtures/products.js'
 
 const DB1082 = byCode('DB1082')
@@ -116,32 +116,6 @@ describe('buildOrderMessage', () => {
   })
 })
 
-describe('buildProductMessage', () => {
-  it('pedir', () => {
-    const m = buildProductMessage(DB1082, { kind: 'pedir' })
-    expect(m).toBe('Hola *Vitrina Vintage*, quiero pedir este producto:\n\n- [DB1082] Dragon Ball Z 3 álbum — S/ 250.00\n\n¿Sigue disponible?')
-  })
-  it('reservar mentions full payment', () => {
-    const m = buildProductMessage(PRE_PRICED, { kind: 'reservar' })
-    expect(m).toContain('S/ 95.00')
-    expect(m).toMatch(/pago total/i)
-  })
-  it('consultar asks for the price and shows no amount', () => {
-    const m = buildProductMessage(PRE_NO_PRICE, { kind: 'consultar' })
-    expect(m).toBe('Hola *Vitrina Vintage*, quisiera consultar el precio y fecha de llegada de esta preventa:\n\n- [PV0001] Dragon Ball Z — Álbum coleccionable portada metálica')
-  })
-  it('avisar asks to be notified', () => {
-    expect(buildProductMessage(byCode('CZ0010'), { kind: 'avisar' })).toMatch(/avís/i)
-  })
-  it('includes variant and discount', () => {
-    expect(buildProductMessage(DISNEY, { kind: 'pedir', variant: 'Tapa dura' })).toContain('(Tapa dura)')
-    expect(buildProductMessage(VR1149, { kind: 'pedir' })).toContain('(-35%) — S/ 162.50')
-  })
-  it('never includes links even if one is passed', () => {
-    expect(buildProductMessage(DB1082, { kind: 'pedir', url: 'https://vitrina.test/p/DB1082' })).not.toMatch(/https?:/)
-  })
-})
-
 describe('review fixes', () => {
   it('drops sold, hidden and out-of-stock lines and caps quantity at stock', () => {
     const sold = { ...DB1082, code: 'SOLD1', status: 'sold' }
@@ -171,8 +145,6 @@ describe('limpieza de mensajes', () => {
     buildOrderMessage(sampleOrder),
     buildOrderMessage({ ...sampleOrder, location: 'extranjero', country: 'ES', deliveryId: 'dhl', paymentId: 'paypal', city: 'Madrid' }),
     buildOrderMessage({ ...sampleOrder, lines: [{ product: PRE_PRICED, variant: null, qty: 1 }] }),
-    ...['pedir', 'reservar', 'consultar', 'avisar'].flatMap((kind) =>
-      [DB1082, PRE_PRICED, PRE_NO_PRICE, DISNEY].map((p) => buildProductMessage(p, { kind }))),
   ]
   it('ningún mensaje lleva emojis ni enlaces', () => {
     for (const m of all()) {

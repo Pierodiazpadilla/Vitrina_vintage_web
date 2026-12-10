@@ -1,4 +1,4 @@
-// Modalidades de entrega y métodos de pago según ubicación (políticas §4–§5, spec §9).
+// Modalidades de entrega y métodos de pago según ubicación (políticas §4–§5).
 export { COUNTRIES, isAmericas, countryName } from './countries.js'
 
 export const LOCATIONS = ['lima', 'provincias', 'extranjero']

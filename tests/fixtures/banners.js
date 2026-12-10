@@ -1,5 +1,5 @@
 // Textos reales del catálogo.
-// - source 'manual': transcripción limpia del banner (spec §6).
+// - source 'manual': transcripción limpia del banner.
 // - source 'ocr': salida cruda de tesseract (spa) sobre la franja superior (25 %) e inferior (25 %)
 //   de cada foto, separadas por STRIP_SEPARATOR. "expected" se leyó a mano.
 export const BANNERS = [
