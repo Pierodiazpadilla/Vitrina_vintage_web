@@ -3,14 +3,17 @@ import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { CART_KEY, CartProvider } from '../../src/features/cart/cartStore.js'
 import ProductCard from '../../src/features/catalog/ProductCard.jsx'
+import { WishlistProvider } from '../../src/lib/wishlist.jsx'
 import { byCode } from '../fixtures/products.js'
 
 function renderCard(product) {
   render(
     <MemoryRouter>
+      <WishlistProvider api={null}>
       <CartProvider products={[product]}>
         <ProductCard product={product} />
       </CartProvider>
+      </WishlistProvider>
     </MemoryRouter>,
   )
   return screen.getByTestId(`card-${product.code}`)
@@ -172,9 +175,11 @@ describe('ProductGrid', () => {
     const products = [byCode('VR1149'), byCode('VR1111'), byCode('DB1082')]
     const { container } = render(
       <MemoryRouter>
+        <WishlistProvider api={null}>
         <CartProvider products={products}>
           <ProductGrid products={products} />
         </CartProvider>
+      </WishlistProvider>
       </MemoryRouter>,
     )
     const items = container.querySelectorAll('li.vv-lift-zone')

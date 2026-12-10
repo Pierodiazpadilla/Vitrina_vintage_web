@@ -256,6 +256,9 @@ body {
     transition: transform 100ms steps(2, end), box-shadow 100ms steps(2, end);
   }
   .vv-img-action:active > span { transform: translate(2px, 2px); box-shadow: none; }
+  /* Estrella de favoritos: activa = rellena en ámbar (contorno azul marino para que se lea sobre blanco) */
+  .vv-fav[data-on='true'] .vv-fav-star,
+  .vv-fav-labeled[data-on='true'] .vv-fav-star { color: var(--color-accent-warm); stroke: var(--color-brand-navy); }
   @media (hover: hover) {
     .vv-img-action:hover > span { background: var(--color-navy); color: var(--color-card); }
   }

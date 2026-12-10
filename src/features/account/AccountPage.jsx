@@ -11,7 +11,9 @@ import { MarketingCheckbox, TermsCheckbox } from './LegalConsent.jsx'
 import { couponDescription, couponValueLabel } from '../../shared/coupons.js'
 import LoadingFace from '../catalog/LoadingFace.jsx'
 import { copyText } from '../../lib/clipboard.js'
-import { IconGoogle } from '../layout/icons.jsx'
+import { IconGoogle, IconStar } from '../layout/icons.jsx'
+import { useCatalog } from '../../lib/catalogContext.jsx'
+import { useFavoriteCount } from '../../lib/wishlist.jsx'
 
 const dateLocale = (lang) => (lang === 'en' ? 'en-US' : 'es-PE')
 
@@ -220,6 +222,22 @@ export function ConsentGate() {
         </div>
       </form>
     </section>
+  )
+}
+
+/** Acceso rápido a "Revisar favoritos" (con o sin sesión). */
+function FavoritesShortcut() {
+  const { t } = useLocale()
+  const { products } = useCatalog()
+  const count = useFavoriteCount(products)
+  return (
+    <Link to="/favoritos" className="vv-btn vv-btn-ghost w-full justify-between text-base" data-testid="account-favorites">
+      <span className="flex items-center gap-2">
+        <IconStar filled={count > 0} width="20" height="20" className={count > 0 ? 'text-[var(--color-accent-warm)] [stroke:var(--color-brand-navy)]' : ''} />
+        {t('fav.title')}
+      </span>
+      <span className="min-w-[1.5rem] rounded-[3px] bg-navy px-1 font-mono text-sm font-bold text-card">{count}</span>
+    </Link>
   )
 }
 
@@ -452,6 +470,7 @@ export default function AccountPage() {
         )}
       </div>
 
+      {status !== 'loading' && <FavoritesShortcut />}
       {status === 'loading' && <LoadingFace label={t('account.loading')} />}
       {status === 'unconfigured' && <p className="vv-box p-4">{t('account.unconfigured')}</p>}
       {status === 'anon' && <AuthTabs />}

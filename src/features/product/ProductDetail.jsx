@@ -4,6 +4,7 @@ import { stockBadge } from '../../shared/pricing.js'
 import { BRAND } from '../../shared/brand.js'
 import { useCart } from '../cart/cartStore.js'
 import Badges, { EtaBadge, OverlayBadges, Sticker } from '../catalog/Badges.jsx'
+import FavoriteButton from '../wishlist/FavoriteButton.jsx'
 import Price from '../catalog/Price.jsx'
 import { buyState, hasVariants } from '../catalog/productActions.js'
 import { QtyStepper, useLineQty } from '../catalog/CartButton.jsx'
@@ -147,6 +148,7 @@ export default function ProductDetail({ product, modal = false, titleId, onLeave
           <div className="space-y-2">
             <Price product={product} variant={variant} size="lg" />
             <EtaBadge product={product} large />
+            <FavoriteButton product={product} withLabel className="mt-1" />
             {stock && !sold && <Sticker tone={stock.tone === 'warm' ? 'warm' : 'plain'} mono>{stockText(t, stock, product)}</Sticker>}
             {sold && <p className="font-bold">{t('detail.soldNote')}</p>}
           </div>

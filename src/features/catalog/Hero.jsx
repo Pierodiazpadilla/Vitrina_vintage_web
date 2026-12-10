@@ -9,6 +9,7 @@ import Price from './Price.jsx'
 import CartButton from './CartButton.jsx'
 import { EtaBadge } from './Badges.jsx'
 import ImageViewer from '../product/ImageViewer.jsx'
+import FavoriteButton from '../wishlist/FavoriteButton.jsx'
 import { IconArrow, IconMenu, IconZoomIn } from '../layout/icons.jsx'
 import { useQuickViewLink } from '../../lib/quickView.js'
 import { useLocale } from '../../lib/locale.jsx'
@@ -135,6 +136,8 @@ export default function Hero({ products, className = '' }) {
           <span className="pointer-events-none absolute right-1.5 top-1.5 rounded-[2px] bg-navy px-1 font-mono text-[11px] leading-[18px] text-card" aria-live="polite">
             {pad(index + 1)}/{pad(count)}
           </span>
+          {/* ⭐ arriba a la izquierda (el contador 01/08 va a la derecha) */}
+          <FavoriteButton product={current} className="absolute left-0 top-0 z-10" />
           {/* Lupa (visor ampliado) y 3 rayitas (ficha), como en las tarjetas del catálogo */}
           <div className="absolute bottom-0 right-0 z-10 flex" data-testid="hero-photo-actions">
             {images.length > 0 && (

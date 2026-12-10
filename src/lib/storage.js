@@ -16,4 +16,11 @@ export const safeStorage = {
       // sin persistencia: la página sigue funcionando en memoria
     }
   },
+  remove(key) {
+    try {
+      globalThis.localStorage?.removeItem(key)
+    } catch {
+      // nada que limpiar
+    }
+  },
 }

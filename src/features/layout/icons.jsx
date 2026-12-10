@@ -181,3 +181,12 @@ export function IconGoogle(props) {
     </svg>
   )
 }
+
+/** Estrella de favoritos: `filled` la rellena (el color lo pone quien la usa, con currentColor). */
+export function IconStar({ filled = false, ...props }) {
+  return (
+    <svg {...base} {...props} fill={filled ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round">
+      <path d="M12 2.8l2.85 5.78 6.38.93-4.62 4.5 1.09 6.35L12 17.36l-5.7 3 1.09-6.35-4.62-4.5 6.38-.93z" />
+    </svg>
+  )
+}

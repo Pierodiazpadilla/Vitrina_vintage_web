@@ -15,7 +15,9 @@ import { useCustomer } from '../../lib/customer.jsx'
 import { useCategoryList } from '../../lib/categories.js'
 import { taxonName } from '../../shared/taxonomy.js'
 import SearchBox from '../catalog/SearchBox.jsx'
-import { IconBag, IconChevron, IconClose, IconGlobe, IconMenu, IconUser } from './icons.jsx'
+import { IconBag, IconChevron, IconClose, IconGlobe, IconMenu, IconStar, IconUser } from './icons.jsx'
+import { useCatalog } from '../../lib/catalogContext.jsx'
+import { useFavoriteCount } from '../../lib/wishlist.jsx'
 import PrefsSwitch from './PrefsSwitch.jsx'
 
 export const navHref = (item) => `/?${filtersToParams(item.filters).toString()}#catalogo`
@@ -54,6 +56,34 @@ function AccountLink({ testId, compact = false, className = '' }) {
       {!compact && <span className="hidden 2xl:inline" aria-hidden="true">{label}</span>}
       {status === 'signed-in' && (
         <span aria-hidden="true" className="absolute -right-1 -top-1 h-3 w-3 rounded-[2px] bg-[var(--color-primary)]" style={{ border: 'var(--border-hard)' }} />
+      )}
+    </Link>
+  )
+}
+
+/** ⭐ + contador → "Revisar favoritos". compact = fila del buscador en móvil (contador como globito). */
+function FavoritesLink({ testId, compact = false, className = '' }) {
+  const { t } = useLocale()
+  const { products } = useCatalog()
+  const count = useFavoriteCount(products)
+  const label = t('fav.nav', { n: count })
+  return (
+    <Link
+      to="/favoritos"
+      data-testid={testId}
+      aria-label={label}
+      title={t('fav.title')}
+      className={`vv-btn vv-btn-ghost relative shrink-0 ${compact ? 'w-11 p-0' : 'gap-1.5 px-2.5'} ${className}`}
+    >
+      <IconStar filled={count > 0} width="20" height="20" className={count > 0 ? 'text-[var(--color-accent-warm)] [stroke:var(--color-brand-navy)]' : ''} />
+      {compact ? (
+        count > 0 && (
+          <span aria-hidden="true" className="absolute -right-1.5 -top-1.5 min-w-[1.25rem] rounded-[3px] bg-navy px-1 font-mono text-[11px] font-bold leading-[18px] text-card">
+            {count}
+          </span>
+        )
+      ) : (
+        <span aria-hidden="true" className="min-w-[1.5rem] rounded-[3px] bg-navy px-1 font-mono text-sm font-bold text-card">{count}</span>
       )}
     </Link>
   )
@@ -205,6 +235,7 @@ export default function Navbar() {
             <PrefsSwitch className="hidden sm:flex" />
             <ThemeToggle />
             <AccountLink testId="account-link" className="hidden lg:inline-flex" />
+            <FavoritesLink testId="favorites-link" className="hidden lg:inline-flex" />
             <button
               type="button"
               onClick={openPanel}
@@ -221,6 +252,7 @@ export default function Navbar() {
 
         <div className="flex w-full items-center gap-2 px-4 pb-2 md:px-6 lg:hidden">
           <SearchBox className="min-w-0 flex-1" />
+          <FavoritesLink testId="favorites-link-mobile" compact />
           <AccountLink testId="account-link-mobile" compact />
         </div>
         <ShippingNote className="flex justify-center px-4 pb-1.5 text-[12px] leading-none xl:hidden" />

@@ -6,6 +6,7 @@ import Price from './Price.jsx'
 import ProductImage, { ProtectLayer } from './ProductImage.jsx'
 import CartButton from './CartButton.jsx'
 import ImageViewer from '../product/ImageViewer.jsx'
+import FavoriteButton from '../wishlist/FavoriteButton.jsx'
 import { IconArrow, IconMenu, IconZoomIn } from '../layout/icons.jsx'
 import { useLocale } from '../../lib/locale.jsx'
 import { useQuickViewLink } from '../../lib/quickView.js'
@@ -109,12 +110,14 @@ export default function ProductCard({ product, priority = false, testIdPrefix = 
           <ProtectLayer />
           <OverlayBadges product={product} />
           {onSale && (
-            <span className="pointer-events-none absolute right-0 top-2 bg-navy px-2 py-1 font-display text-[11px] text-card">
+            <span className="pointer-events-none absolute right-0 top-12 bg-navy px-2 py-1 font-display text-[11px] text-card">
               {t('card.offer')}
             </span>
           )}
         </Link>
         {multi && <PhotoControls count={images.length} index={index} onPick={setPhoto} />}
+        {/* ⭐ arriba a la derecha (los avisos comerciales van a la izquierda) */}
+        <FavoriteButton product={product} className="absolute right-0 top-0 z-20" />
         {/* Lupa (imagen ampliada) y 3 rayitas (ficha completa), juntas abajo a la derecha de la foto */}
         <div className="absolute bottom-0 right-0 z-20 flex" data-testid="photo-actions">
           {images.length > 0 && (
