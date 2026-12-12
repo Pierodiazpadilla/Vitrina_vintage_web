@@ -8,6 +8,8 @@ async function setup(api = fakeApi()) {
   return api
 }
 
+afterEach(() => vi.restoreAllMocks())
+
 const rateInput = () => screen.getByLabelText('Soles por 1 dólar')
 
 describe('Admin → Configuración (tipo de cambio)', () => {
@@ -76,18 +78,55 @@ describe('Admin → Configuración (apariencia)', () => {
     expect(api.updateMascotVariant).toHaveBeenCalledTimes(1)
   })
 
-  it('sube una imagen de fondo y la puede quitar', async () => {
+  it('fondos: lista los predeterminados y los subidos, con el activo marcado', async () => {
+    await setup()
+    const list = within(await screen.findByRole('list', { name: 'Fondos disponibles' }))
+    expect(list.getAllByRole('listitem')).toHaveLength(3)
+    expect(screen.getByTestId('background-current')).toHaveTextContent('Fondo activo: Fondo Nieve.')
+    expect(list.getByRole('button', { name: 'Desactivar el fondo Fondo Nieve' })).toHaveAttribute('aria-pressed', 'true')
+    expect(list.getByRole('button', { name: 'Activar el fondo Fondo Navidad' })).toHaveAttribute('aria-pressed', 'false')
+    // los predeterminados no se borran; los subidos sí
+    expect(list.queryByRole('button', { name: 'Eliminar el fondo Fondo Navidad' })).toBeNull()
+    expect(list.getByRole('button', { name: 'Eliminar el fondo Halloween' })).toBeInTheDocument()
+  })
+
+  it('fondos: activar uno deja solo ese activo; "Usar fondo base" desactiva todos', async () => {
     const api = await setup()
-    expect(screen.getByTestId('background-none')).toBeInTheDocument()
+    const list = within(await screen.findByRole('list', { name: 'Fondos disponibles' }))
+    await userEvent.click(list.getByRole('button', { name: 'Activar el fondo Fondo Navidad' }))
+    await waitFor(() => expect(api.activateBackground).toHaveBeenCalledWith('bg-navidad'))
+    expect(await list.findByRole('button', { name: 'Desactivar el fondo Fondo Navidad' })).toHaveAttribute('aria-pressed', 'true')
+    expect(list.getByRole('button', { name: 'Activar el fondo Fondo Nieve' })).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getAllByRole('status').some((s) => s.textContent === 'Fondo activo: Fondo Navidad.')).toBe(true)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Usar fondo base' }))
+    await waitFor(() => expect(api.activateBackground).toHaveBeenLastCalledWith(null))
+    expect(await screen.findByText('Ahora: fondo base, sin imagen.')).toBeInTheDocument()
+    expect(screen.getByText('Se desactivó el fondo: la tienda usa el fondo base.')).toHaveAttribute('role', 'status')
+  })
+
+  it('fondos: sube uno nuevo con nombre y elimina uno subido (con confirmación)', async () => {
+    const api = await setup()
+    await screen.findByRole('list', { name: 'Fondos disponibles' })
     expect(screen.getByRole('button', { name: 'Subir fondo' })).toBeDisabled()
     const file = new File(['x'], 'fondo.png', { type: 'image/png' })
+    await userEvent.type(screen.getByLabelText('Nombre'), 'Fondo Verano')
     await userEvent.upload(screen.getByLabelText('Elegir imagen de fondo'), file)
     await userEvent.click(screen.getByRole('button', { name: 'Subir fondo' }))
-    await waitFor(() => expect(api.uploadBackground).toHaveBeenCalledWith(file, undefined))
-    expect(await screen.findByRole('img', { name: 'Vista previa del fondo actual' })).toHaveAttribute('src', 'https://cdn.test/backgrounds/bg.webp')
+    await waitFor(() => expect(api.createBackground).toHaveBeenCalledWith(file, 'Fondo Verano'))
+    expect(await screen.findByText('Fondo subido. Actívalo para mostrarlo en la tienda.')).toHaveAttribute('role', 'status')
+    expect(screen.getAllByRole('listitem').length).toBeGreaterThanOrEqual(4)
 
-    await userEvent.click(screen.getByRole('button', { name: 'Quitar fondo' }))
-    await waitFor(() => expect(api.removeBackground).toHaveBeenCalledWith('https://cdn.test/backgrounds/bg.webp'))
-    expect(await screen.findByTestId('background-none')).toBeInTheDocument()
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    await userEvent.click(screen.getByRole('button', { name: 'Eliminar el fondo Halloween' }))
+    await waitFor(() => expect(api.deleteBackground).toHaveBeenCalledWith(expect.objectContaining({ id: 'bg-custom' })))
+    await waitFor(() => expect(screen.queryByTestId('background-bg-custom')).toBeNull())
+  })
+
+  it('fondos: un error al activar se muestra en pantalla', async () => {
+    await setup(fakeApi({ activateBackground: vi.fn(async () => { throw new Error('Solo el administrador puede cambiar el fondo.') }) }))
+    const list = within(await screen.findByRole('list', { name: 'Fondos disponibles' }))
+    await userEvent.click(list.getByRole('button', { name: 'Activar el fondo Fondo Navidad' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Solo el administrador puede cambiar el fondo.')
   })
 })

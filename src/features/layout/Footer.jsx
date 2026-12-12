@@ -5,10 +5,10 @@ import { BRAND, SOCIAL_LINKS } from '../../shared/brand.js'
 import { generalMessage, waLink, WHATSAPP_NUMBER } from '../../shared/whatsapp.js'
 import { useLocale } from '../../lib/locale.jsx'
 import { useSettings } from '../../lib/storeSettings.js'
-import { IconFacebook, IconInstagram, IconTikTok, IconWhatsApp } from './icons.jsx'
+import { IconFacebook, IconInstagram, IconThreads, IconTikTok, IconWhatsApp, IconX, IconYouTube } from './icons.jsx'
 
 const prettyPhone = (n) => `+${n.slice(0, 2)} ${n.slice(2, 5)} ${n.slice(5, 8)} ${n.slice(8)}`
-const SOCIAL_ICONS = { facebook: IconFacebook, instagram: IconInstagram, tiktok: IconTikTok }
+const SOCIAL_ICONS = { facebook: IconFacebook, instagram: IconInstagram, tiktok: IconTikTok, youtube: IconYouTube, threads: IconThreads, x: IconX }
 
 export default function Footer() {
   const { t, lang } = useLocale()
@@ -59,7 +59,7 @@ export default function Footer() {
           {linked.length > 0 && (
             <>
               <h2 className="mt-6 font-title text-lg font-bold">{t('footer.follow')}</h2>
-              <ul className="mt-2 flex flex-wrap gap-2" aria-label={t('footer.social')}>
+              <ul className="mt-2 flex max-w-full flex-wrap gap-2" aria-label={t('footer.social')}>
                 {linked.map((s) => {
                   const Icon = SOCIAL_ICONS[s.id]
                   return (

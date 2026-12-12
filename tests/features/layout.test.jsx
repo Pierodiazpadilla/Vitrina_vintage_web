@@ -19,14 +19,32 @@ describe('Layout y navbar', () => {
     expect(footer.getByTestId('footer-mascot').getAttribute('src')).toMatch(/MASCOTA%20navidad/)
   })
 
-  it('header: aviso de envíos con globo terráqueo; footer: mascota grande con el texto al costado', () => {
+  it('header: insignia de envíos (imagen) en la fila del logo; footer: mascota grande con el texto al costado', () => {
     renderApp('/')
-    const notes = within(screen.getByRole('banner')).getAllByTestId('shipping-note')
-    expect(notes.length).toBeGreaterThan(0)
+    const header = screen.getByRole('banner')
+    const notes = within(header).getAllByTestId('shipping-note')
+    expect(notes).toHaveLength(2) // móvil/tablet (fila del logo) y PC (junto al buscador)
     for (const note of notes) {
-      expect(note).toHaveTextContent('Envíos nacionales e internacionales')
-      expect(note.querySelector('svg')).not.toBeNull()
+      const img = note.querySelector('img')
+      expect(img).toHaveAttribute('src', '/images/Recurso%20154.webp')
+      expect(img).toHaveAccessibleName('Envíos nacionales e internacionales')
+      expect(img).toHaveClass('object-contain')
     }
+    const [mobile, desktop] = notes
+    expect(mobile).toHaveClass('flex-1', 'min-w-0', 'lg:hidden')
+    expect(mobile.querySelector('img')).toHaveClass('max-h-9')
+    expect(desktop).toHaveClass('shrink-0')
+    // PC: insignia y navegación en una franja que baja a una 2.ª línea en laptops (1024–1699 px) y sube a la
+    // misma línea del buscador desde 1700 px; el buscador tiene prioridad de ancho (flex-1, mínimo 220 px)
+    const strip = within(header).getByTestId('nav-strip')
+    expect(strip).toContainElement(desktop)
+    expect(strip).toContainElement(within(header).getByRole('navigation', { name: 'Menú principal' }))
+    expect(strip).toHaveClass('hidden', 'lg:flex', 'w-full', 'order-last', 'min-[1700px]:contents')
+    expect(header.querySelector('form')).toHaveClass('flex-1', 'min-w-[220px]')
+    // el aviso ya no ocupa una tercera fila bajo el buscador
+    const logoRow = within(header).getByRole('link', { name: 'Vitrina Vintage, ir al inicio' }).parentElement
+    expect(logoRow).toContainElement(mobile)
+    expect(logoRow).toContainElement(desktop)
     const about = screen.getByTestId('footer-about')
     expect(about).toHaveClass('flex', 'items-center')
     expect(about.firstElementChild).toBe(screen.getByTestId('footer-mascot'))
@@ -41,11 +59,18 @@ describe('Layout y navbar', () => {
   it('redes del footer: solo íconos (sin texto) con nombre accesible', () => {
     renderApp('/')
     const social = within(screen.getByRole('list', { name: 'Redes sociales' }))
-    for (const name of ['Facebook', 'Instagram', 'TikTok']) {
+    for (const name of ['Facebook', 'Instagram', 'TikTok', 'YouTube', 'Threads', 'X']) {
       const link = social.getByRole('link', { name })
       expect(link).toHaveTextContent('')
       expect(link.querySelector('svg')).not.toBeNull()
+      expect(link).toHaveAttribute('target', '_blank')
+      expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+      expect(link).toHaveClass('vv-social', 'h-11', 'w-11')
     }
+    expect(social.getByRole('link', { name: 'YouTube' })).toHaveAttribute('href', 'https://www.youtube.com/@VitrinaVintage')
+    expect(social.getByRole('link', { name: 'Threads' })).toHaveAttribute('href', 'https://www.threads.com/@vitrinavintageperu')
+    expect(social.getByRole('link', { name: 'X' })).toHaveAttribute('href', 'https://x.com/vitrinavintagep?s=11')
+    expect(screen.getByRole('list', { name: 'Redes sociales' })).toHaveClass('flex-wrap')
   })
 
   it('el botón de tema cambia a modo oscuro, cambia el logo y lo recuerda', async () => {

@@ -1,32 +1,22 @@
 // Configuración de la tienda (store_settings, fila única): tipo de cambio fijo PEN → USD y apariencia
-// (mascota navideña/normal e imagen de fondo global).
+// (mascota navideña/normal y fondos globales, ver BackgroundsAdmin).
 import { useEffect, useId, useState } from 'react'
 import { parseRate, rateExample } from '../../shared/currency.js'
 import LoadingFace from '../catalog/LoadingFace.jsx'
 import { useAdminApi } from './adminApi.js'
+import BackgroundsAdmin from './BackgroundsAdmin.jsx'
 import { useLocale } from '../../lib/locale.jsx'
 import { BRAND } from '../../shared/brand.js'
 import { DEFAULT_MASCOT_VARIANT, MASCOT_VARIANTS } from '../../shared/taxonomy.js'
 
-/** Mascota (interruptor de dos opciones) e imagen de fondo global. */
+/** Mascota (interruptor de dos opciones) y fondos globales. */
 function AppearanceSettings({ saved, onSaved }) {
   const api = useAdminApi()
   const { t } = useLocale()
-  const id = useId()
-  const [busy, setBusy] = useState(null) // 'mascot' | 'upload' | 'remove'
-  const [file, setFile] = useState(null)
-  const [preview, setPreview] = useState(null)
+  const [busy, setBusy] = useState(null) // 'mascot'
   const [error, setError] = useState(null)
   const [notice, setNotice] = useState(null)
   const variant = MASCOT_VARIANTS.includes(saved.mascot_variant) ? saved.mascot_variant : DEFAULT_MASCOT_VARIANT
-  const background = saved.background_image_url
-
-  useEffect(() => {
-    if (!file || typeof URL.createObjectURL !== 'function') return setPreview(null)
-    const url = URL.createObjectURL(file)
-    setPreview(url)
-    return () => URL.revokeObjectURL?.(url)
-  }, [file])
 
   async function run(kind, action, message) {
     setBusy(kind)
@@ -47,12 +37,6 @@ function AppearanceSettings({ saved, onSaved }) {
   const chooseMascot = (next) => {
     if (next === variant || busy) return
     run('mascot', () => api.updateMascotVariant(next), t('admin.appearance.mascotSaved', { name: t(`admin.appearance.mascot.${next}`) }))
-  }
-
-  async function upload(e) {
-    e.preventDefault()
-    if (!file) return
-    if (await run('upload', () => api.uploadBackground(file, background), t('admin.appearance.backgroundSaved'))) setFile(null)
   }
 
   return (
@@ -84,53 +68,12 @@ function AppearanceSettings({ saved, onSaved }) {
           })}
         </div>
       </fieldset>
-
-      <form onSubmit={upload} className="space-y-3" aria-label={t('admin.appearance.background')}>
-        <div>
-          <h3 className="text-sm font-bold">{t('admin.appearance.background')}</h3>
-          <p className="text-xs text-muted">{t('admin.appearance.backgroundHint')}</p>
-        </div>
-        {background || preview ? (
-          <img
-            src={preview ?? background}
-            alt={t('admin.appearance.backgroundPreview')}
-            className="h-32 w-full max-w-md rounded-brand object-cover"
-            style={{ border: 'var(--border-hard)' }}
-            data-testid="background-preview"
-          />
-        ) : (
-          <p className="text-sm text-muted" data-testid="background-none">{t('admin.appearance.backgroundNone')}</p>
-        )}
-        <div className="flex flex-wrap items-center gap-2">
-          <label htmlFor={`${id}-bg`} className="vv-btn vv-btn-ghost min-h-[44px] cursor-pointer text-sm">
-            {t('admin.appearance.backgroundChoose')}
-          </label>
-          <input
-            id={`${id}-bg`}
-            type="file"
-            accept="image/*"
-            className="sr-only"
-            onChange={(e) => { setFile(e.target.files?.[0] ?? null); setError(null); setNotice(null) }}
-          />
-          <button type="submit" disabled={!file || !!busy} className="vv-btn vv-btn-primary">
-            {busy === 'upload' ? t('admin.appearance.backgroundUploading') : t('admin.appearance.backgroundUpload')}
-          </button>
-          {background && (
-            <button
-              type="button"
-              disabled={!!busy}
-              onClick={() => run('remove', () => api.removeBackground(background), t('admin.appearance.backgroundRemoved'))}
-              className="vv-btn vv-btn-ghost min-h-[44px] text-sm"
-            >
-              {t('admin.appearance.backgroundRemove')}
-            </button>
-          )}
-          {file && <span className="font-mono text-xs text-muted">{file.name}</span>}
-        </div>
-      </form>
-
       {error && <p role="alert" className="text-sm font-bold">{error}</p>}
       {notice && <p role="status" className="text-sm font-bold text-primary-dark">{notice}</p>}
+
+      <div className="pt-5" style={{ borderTop: 'var(--divider)' }}>
+        <BackgroundsAdmin />
+      </div>
     </section>
   )
 }

@@ -122,12 +122,7 @@ function mustTaxon({ data, error }, kind) {
 export function createAdminApi(client = supabase, deps = {}) {
   const table = () => client.from('products')
 
-  async function removeBackgroundFile(url) {
-    const path = storagePathFromUrl(url, BUCKET)
-    if (!path?.startsWith('backgrounds/')) return
-    const { error } = await client.storage.from(BUCKET).remove([path])
-    if (error) console.warn('No se pudo borrar la imagen de fondo anterior:', error.message)
-  }
+  const backgrounds = () => client.from('site_backgrounds')
 
   async function listRows(build) {
     const rows = []
@@ -434,32 +429,48 @@ export function createAdminApi(client = supabase, deps = {}) {
       return must(await client.from('store_settings').update({ mascot_variant: variant }).eq('id', 1).select('*').single())
     },
 
-    /** Sube la imagen de fondo global a catalog/backgrounds/ (webp) y borra la anterior si vivía ahí. */
-    async uploadBackground(file, current) {
+    // ─────────────── Fondos globales (public.site_backgrounds + catalog/backgrounds/) ───────────────
+
+    /** Todos los fondos: predeterminados primero, luego los subidos (más nuevos al final). */
+    listBackgrounds() {
+      return backgrounds().select('*').order('is_preset', { ascending: false }).order('created_at', { ascending: true }).then(must)
+    },
+
+    /** Sube la imagen a catalog/backgrounds/ (webp) y crea la fila (inactiva). Si la fila falla, borra la imagen. */
+    async createBackground(file, label) {
       if (!file) throw new Error('Elige una imagen de fondo.')
+      const name = String(label ?? '').trim() || String(file.name ?? '').replace(/\.[^.]+$/, '').trim() || 'Fondo personalizado'
       const convert = deps.toWebpVariants ?? (await import('./browserImages.js')).toWebpVariants
       const { full } = await convert(file, {}, { fullMax: BACKGROUND_MAX })
       const id = deps.randomId?.() ?? globalThis.crypto.randomUUID()
       const path = `backgrounds/${id}.webp`
-      const up = await client.storage.from(BUCKET).upload(path, full, { contentType: 'image/webp', upsert: false })
+      const up = await client.storage.from(BUCKET).upload(path, full, { contentType: full?.type || 'image/webp', upsert: false })
       if (up.error) throw new Error(`No se pudo subir la imagen: ${up.error.message}`)
-      const url = client.storage.from(BUCKET).getPublicUrl(path).data.publicUrl
-      let saved
+      const image_url = client.storage.from(BUCKET).getPublicUrl(path).data.publicUrl
       try {
-        saved = must(await client.from('store_settings').update({ background_image_url: url }).eq('id', 1).select('*').single())
+        return must(await backgrounds().insert({ label: name.slice(0, 80), image_url, is_active: false, is_preset: false }).select('*').single())
       } catch (e) {
         await client.storage.from(BUCKET).remove([path])
         throw e
       }
-      await removeBackgroundFile(current)
-      return saved
     },
 
-    /** Vuelve al fondo por defecto y borra la imagen subida. */
-    async removeBackground(current) {
-      const saved = must(await client.from('store_settings').update({ background_image_url: null }).eq('id', 1).select('*').single())
-      await removeBackgroundFile(current)
-      return saved
+    /** Deja activo solo este fondo (o ninguno con null → fondo base). Una sola transacción en la base. */
+    async activateBackground(id) {
+      const { error } = await client.rpc('set_active_site_background', { p_id: id ?? null })
+      if (error) throw new Error(error.message)
+      return api.listBackgrounds()
+    },
+
+    /** Borra un fondo subido (los predeterminados no se borran) y su imagen si vive en catalog/backgrounds/. */
+    async deleteBackground(background) {
+      if (background?.is_preset) throw new Error('Los fondos predeterminados no se borran: desactívalo.')
+      must(await backgrounds().delete().eq('id', background.id))
+      const path = storagePathFromUrl(background.image_url, BUCKET)
+      if (path?.startsWith('backgrounds/')) {
+        const { error } = await client.storage.from(BUCKET).remove([path])
+        if (error) console.warn('No se pudo borrar la imagen del fondo:', error.message)
+      }
     },
 
     // ─────────────── Taxonomía (categories, subcategories, catalog_filters) ───────────────

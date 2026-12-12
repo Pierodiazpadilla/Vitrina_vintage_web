@@ -1,6 +1,9 @@
-// Cabecera en una sola línea de extremo a extremo (PC): logo (= Inicio) · buscador · Preventas · Colecciones ▾ ·
-// Ofertas · idioma-moneda · tema · cuenta · carrito (ícono + contador). WhatsApp va junto a la mascota flotante
-// y las Políticas en el footer. En móvil la navegación vive en un menú (☰) y el buscador baja a su propia fila.
+// Cabecera de PC: logo (= Inicio) · buscador · insignia de envíos · Preventas · Colecciones ▾ · Ofertas ·
+// idioma-moneda · tema · cuenta · favoritos · carrito, en una sola línea desde 1700 px. Por debajo (laptops de
+// 1024–1699 px) la navegación y la insignia bajan a una segunda franja para que el buscador nunca se aplaste. WhatsApp va junto a la mascota flotante
+// y las Políticas en el footer. En móvil la navegación vive en un menú (☰), el buscador baja a su propia fila y
+// la insignia de envíos ocupa el hueco entre el logo y los botones (header de 2 filas).
+// La altura real del header se publica en --header-height (el fondo global empieza justo debajo).
 // Las colecciones salen de public.categories (activas, en su orden).
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
@@ -15,7 +18,7 @@ import { useCustomer } from '../../lib/customer.jsx'
 import { useCategoryList } from '../../lib/categories.js'
 import { taxonName } from '../../shared/taxonomy.js'
 import SearchBox from '../catalog/SearchBox.jsx'
-import { IconBag, IconChevron, IconClose, IconGlobe, IconMenu, IconStar, IconUser } from './icons.jsx'
+import { IconBag, IconChevron, IconClose, IconMenu, IconStar, IconUser } from './icons.jsx'
 import { useCatalog } from '../../lib/catalogContext.jsx'
 import { useFavoriteCount } from '../../lib/wishlist.jsx'
 import PrefsSwitch from './PrefsSwitch.jsx'
@@ -89,19 +92,34 @@ function FavoritesLink({ testId, compact = false, className = '' }) {
   )
 }
 
-/** Aviso de envíos (texto blanco sobre el turquesa). En PC va entre el buscador y el menú, en dos líneas
- *  cortas hasta que hay ancho para una; en pantallas menores, en una línea propia bajo la barra. */
-function ShippingNote({ className = '' }) {
+export const SHIPPING_BADGE = '/images/Recurso%20154.webp'
+
+/** Insignia "envíos nacionales e internacionales" (imagen de la marca; el texto queda como alt). */
+function ShippingBadge({ className = '', imgClassName = '' }) {
   const { t } = useLocale()
   return (
-    <p data-testid="shipping-note" className={`items-center ${className}`}>
-      {/* Pastilla azul marino translúcida: el blanco pasa de ~3:1 a ~4.9:1 sobre el turquesa (AA) */}
-      <span className="vv-ship-pill inline-flex items-center gap-1.5 rounded-brand px-2 py-1 font-bold">
-        <IconGlobe width={18} height={18} className="shrink-0" />
-        <span>{t('nav.shipping')}</span>
-      </span>
-    </p>
+    <div data-testid="shipping-note" className={`items-center ${className}`}>
+      <img src={SHIPPING_BADGE} alt={t('nav.shipping')} width="1529" height="595" decoding="async" className={`block w-auto object-contain ${imgClassName}`} />
+    </div>
   )
+}
+
+/** Publica la altura del header en --header-height (en <html>) y la mantiene al día. */
+function useHeaderHeight(ref) {
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return undefined
+    const root = document.documentElement
+    const publish = () => root.style.setProperty('--header-height', `${Math.round(el.getBoundingClientRect().height)}px`)
+    publish()
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', publish)
+      return () => window.removeEventListener('resize', publish)
+    }
+    const ro = new ResizeObserver(publish)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [ref])
 }
 
 /** Ítems de la navegación: bloques azul marino sobre el turquesa; el activo se invierte a blanco (ver .vv-navlink). */
@@ -195,14 +213,16 @@ export default function Navbar() {
   const location = useLocation()
   const [menuOpen, setMenuOpen] = useState(false)
   const closeMenu = useRef(() => setMenuOpen(false)).current
+  const barRef = useRef(null)
+  useHeaderHeight(barRef)
 
   useEffect(() => setMenuOpen(false), [location])
 
   return (
     <header className="pointer-events-none sticky top-0 z-30">
       {/* Barra turquesa: tokens claros fijos (vv-theme-light) para verse igual en modo claro y oscuro */}
-      <div className="vv-theme-light vv-header pointer-events-auto relative z-10" style={{ borderBottom: 'var(--divider)' }}>
-        <div className="flex w-full items-center gap-2 px-4 py-2 sm:gap-3 md:px-6 lg:gap-2 lg:px-8 xl:gap-4">
+      <div ref={barRef} className="vv-theme-light vv-header pointer-events-auto relative z-10" style={{ borderBottom: 'var(--divider)' }}>
+        <div className="flex w-full flex-wrap items-center gap-1.5 px-3 py-2 min-[400px]:gap-2 min-[400px]:px-4 sm:gap-3 md:px-6 lg:gap-x-2 lg:gap-y-1.5 lg:px-8 xl:gap-x-4">
           <button
             type="button"
             onClick={() => setMenuOpen((o) => !o)}
@@ -216,20 +236,27 @@ export default function Navbar() {
 
           {/* El logo es el enlace a Inicio */}
           <Link to="/" className="notranslate shrink-0" translate="no" aria-label={t('nav.home')} aria-current={isHome(location) ? 'page' : undefined}>
-            <BrandLogo onColor className="h-11 w-auto min-[400px]:h-12 lg:h-10 xl:h-14" />
+            <BrandLogo onColor className="h-10 w-auto min-[400px]:h-12 lg:h-10 xl:h-14" />
           </Link>
 
-          <SearchBox className="hidden min-w-[120px] flex-1 lg:block" />
+          {/* Móvil / tablet: la insignia llena el hueco entre el logo y los botones */}
+          <ShippingBadge className="flex min-w-0 flex-1 justify-center lg:hidden" imgClassName="max-h-9 max-w-full" />
 
-          <ShippingNote className="hidden max-w-[10.5rem] shrink-0 text-[13px] leading-tight xl:flex 2xl:max-w-none 2xl:whitespace-nowrap" />
+          {/* PC: el buscador tiene prioridad de ancho; la insignia no crece ni se encoge */}
+          <SearchBox className="hidden min-w-[220px] flex-1 lg:block" />
 
-          <nav aria-label={t('nav.main')} className="hidden lg:block">
-            <ul className="flex items-center gap-2 xl:gap-3">
-              <li><Link to={navHref(PREORDERS_ITEM)} aria-current={isActive(PREORDERS_ITEM, location) ? 'page' : undefined} className={NAV_LINK}>{navLabel(t, PREORDERS_ITEM)}</Link></li>
-              <CollectionsMenu />
-              <li><Link to={navHref(OFFERS_ITEM)} aria-current={isActive(OFFERS_ITEM, location) ? 'page' : undefined} className={NAV_LINK}>{navLabel(t, OFFERS_ITEM)}</Link></li>
-            </ul>
-          </nav>
+          {/* Insignia + navegación. ≥1700 px: en la misma línea (display: contents). 1024–1699 px: segunda franja
+              a todo el ancho, navegación a la izquierda e insignia a la derecha. */}
+          <div data-testid="nav-strip" className="order-last hidden w-full items-center justify-between gap-4 lg:flex min-[1700px]:order-none min-[1700px]:contents">
+            <ShippingBadge className="order-last flex shrink-0 min-[1700px]:order-none" imgClassName="h-11 min-[1700px]:h-9 min-[1800px]:h-11" />
+            <nav aria-label={t('nav.main')}>
+              <ul className="flex items-center gap-2 xl:gap-3">
+                <li><Link to={navHref(PREORDERS_ITEM)} aria-current={isActive(PREORDERS_ITEM, location) ? 'page' : undefined} className={NAV_LINK}>{navLabel(t, PREORDERS_ITEM)}</Link></li>
+                <CollectionsMenu />
+                <li><Link to={navHref(OFFERS_ITEM)} aria-current={isActive(OFFERS_ITEM, location) ? 'page' : undefined} className={NAV_LINK}>{navLabel(t, OFFERS_ITEM)}</Link></li>
+              </ul>
+            </nav>
+          </div>
 
           <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2 lg:ml-0">
             <PrefsSwitch className="hidden sm:flex" />
@@ -239,11 +266,12 @@ export default function Navbar() {
             <button
               type="button"
               onClick={openPanel}
-              className="vv-btn vv-btn-navy relative shrink-0 gap-1.5 px-2.5"
+              className="vv-btn vv-btn-navy relative w-11 shrink-0 gap-1.5 p-0 sm:w-auto sm:px-2.5"
               aria-label={t('nav.cart', { n: count })}
             >
               <IconBag />
-              <span data-testid="cart-count" className="min-w-[1.5rem] rounded-[3px] bg-card px-1 font-mono text-sm font-bold text-navy">
+              {/* Móvil: contador como globito en la esquina (deja sitio a la insignia de envíos) */}
+              <span data-testid="cart-count" className="absolute -right-1.5 -top-1.5 min-w-[1.25rem] rounded-[3px] bg-card px-1 font-mono text-[11px] font-bold leading-[18px] text-navy shadow-hard-sm sm:static sm:min-w-[1.5rem] sm:text-sm sm:leading-normal sm:shadow-none">
                 {count}
               </span>
             </button>
@@ -255,7 +283,6 @@ export default function Navbar() {
           <FavoritesLink testId="favorites-link-mobile" compact />
           <AccountLink testId="account-link-mobile" compact />
         </div>
-        <ShippingNote className="flex justify-center px-4 pb-1.5 text-[12px] leading-none xl:hidden" />
       </div>
 
       {menuOpen && <MobileMenu onClose={closeMenu} />}

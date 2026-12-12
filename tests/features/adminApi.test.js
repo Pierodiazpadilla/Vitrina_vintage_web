@@ -392,24 +392,44 @@ describe('adminApi — taxonomía, metadatos de producto y apariencia', () => {
     expect(op(calls[0], 'update')).toEqual(['update', { mascot_variant: 'normal' }])
   })
 
-  it('uploadBackground sube webp a catalog/backgrounds/, guarda la URL y borra el fondo anterior', async () => {
-    const { client, calls, storageCalls, op } = fakeClient({ data: { id: 1 }, error: null })
-    await createAdminApi(client, bgDeps).uploadBackground(new Blob(['x']), 'https://x.supabase.co/storage/v1/object/public/catalog/backgrounds/old.webp')
+  it('createBackground sube webp a catalog/backgrounds/ y crea la fila inactiva (no predeterminada)', async () => {
+    const { client, calls, storageCalls, op } = fakeClient({ data: { id: 'bg' }, error: null })
+    await createAdminApi(client, bgDeps).createBackground(new File(['x'], 'Fondo Halloween.jpg'), '  ')
     expect(storageCalls[0]).toEqual(['upload', 'catalog', 'backgrounds/bg1.webp', { contentType: 'image/webp', upsert: false }])
-    expect(op(calls[0], 'update')).toEqual(['update', { background_image_url: 'https://cdn.test/backgrounds/bg1.webp' }])
-    expect(storageCalls[1]).toEqual(['remove', 'catalog', ['backgrounds/old.webp']])
+    expect(calls[0].table).toBe('site_backgrounds')
+    expect(op(calls[0], 'insert')).toEqual(['insert', { label: 'Fondo Halloween', image_url: 'https://cdn.test/backgrounds/bg1.webp', is_active: false, is_preset: false }])
   })
 
-  it('uploadBackground: si falla la fila, borra la imagen subida', async () => {
+  it('createBackground: si falla la fila, borra la imagen subida', async () => {
     const { client, storageCalls } = fakeClient({ data: null, error: { message: 'rls' } })
-    await expect(createAdminApi(client, bgDeps).uploadBackground(new Blob(['x']))).rejects.toThrow('rls')
+    await expect(createAdminApi(client, bgDeps).createBackground(new Blob(['x']), 'X')).rejects.toThrow('rls')
     expect(storageCalls.at(-1)).toEqual(['remove', 'catalog', ['backgrounds/bg1.webp']])
   })
 
-  it('removeBackground deja el fondo por defecto y no borra imágenes fuera de backgrounds/', async () => {
-    const { client, calls, storageCalls, op } = fakeClient({ data: { id: 1 }, error: null })
-    await createAdminApi(client).removeBackground('https://x.supabase.co/storage/v1/object/public/catalog/banners/b.webp')
-    expect(op(calls[0], 'update')).toEqual(['update', { background_image_url: null }])
-    expect(storageCalls).toEqual([])
+  it('activateBackground usa la función transaccional (id o null = fondo base) y devuelve la lista', async () => {
+    const { client, calls } = fakeClient({ data: [], error: null })
+    const rpc = vi.fn(async () => ({ error: null }))
+    client.rpc = rpc
+    const api = createAdminApi(client)
+    await api.activateBackground('bg-1')
+    await api.activateBackground(null)
+    expect(rpc.mock.calls).toEqual([['set_active_site_background', { p_id: 'bg-1' }], ['set_active_site_background', { p_id: null }]])
+    expect(calls.every((c) => c.table === 'site_backgrounds')).toBe(true)
+  })
+
+  it('activateBackground: un error de la base se muestra tal cual', async () => {
+    const { client } = fakeClient()
+    client.rpc = async () => ({ error: { message: 'Solo el administrador puede cambiar el fondo.' } })
+    await expect(createAdminApi(client).activateBackground('x')).rejects.toThrow('Solo el administrador')
+  })
+
+  it('deleteBackground borra la fila y su imagen de backgrounds/; los predeterminados no se borran', async () => {
+    const { client, calls, storageCalls, op } = fakeClient({ data: null, error: null })
+    const api = createAdminApi(client)
+    await expect(api.deleteBackground({ id: 'p', is_preset: true, image_url: '/images/FONDO%20NIEVE.webp' })).rejects.toThrow('predeterminados')
+    expect(calls).toHaveLength(0)
+    await api.deleteBackground({ id: 'c', is_preset: false, image_url: 'https://x.supabase.co/storage/v1/object/public/catalog/backgrounds/c.webp' })
+    expect(op(calls[0], 'eq')).toEqual(['eq', 'id', 'c'])
+    expect(storageCalls).toEqual([['remove', 'catalog', ['backgrounds/c.webp']]])
   })
 })

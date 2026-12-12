@@ -47,6 +47,12 @@ export function draftRow(overrides = {}) {
 }
 
 /** Taxonomía de la base (como queda tras la migración de la Fase 1). */
+export const BACKGROUNDS = [
+  { id: 'bg-navidad', label: 'Fondo Navidad', image_url: '/images/FONDO%20NAVIDAD.webp', is_active: false, is_preset: true },
+  { id: 'bg-nieve', label: 'Fondo Nieve', image_url: '/images/FONDO%20NIEVE.webp', is_active: true, is_preset: true },
+  { id: 'bg-custom', label: 'Halloween', image_url: 'https://cdn.test/backgrounds/h.webp', is_active: false, is_preset: false },
+]
+
 export const TAXONOMY = {
   categories: [
     { id: 'c-db', slug: 'dragon-ball', name_es: 'Dragon Ball', name_en: 'Dragon Ball', sort_order: 10, is_active: true },
@@ -94,8 +100,10 @@ export function fakeApi(overrides = {}) {
     getSettings: vi.fn(async () => ({ id: 1, usd_exchange_rate: '3.7500', updated_at: '2026-11-28T12:00:00Z' })),
     updateExchangeRate: vi.fn(async (rate) => ({ id: 1, usd_exchange_rate: Number(rate), updated_at: '2026-11-28T13:00:00Z' })),
     updateMascotVariant: vi.fn(async (v) => ({ id: 1, mascot_variant: v })),
-    uploadBackground: vi.fn(async () => ({ id: 1, background_image_url: 'https://cdn.test/backgrounds/bg.webp' })),
-    removeBackground: vi.fn(async () => ({ id: 1, background_image_url: null })),
+    listBackgrounds: vi.fn(async () => structuredClone(BACKGROUNDS)),
+    createBackground: vi.fn(async (file, label) => ({ id: 'bg-new', label: label || 'Nuevo', image_url: 'https://cdn.test/backgrounds/new.webp', is_active: false, is_preset: false })),
+    activateBackground: vi.fn(async (id) => structuredClone(BACKGROUNDS).map((b) => ({ ...b, is_active: b.id === id }))),
+    deleteBackground: vi.fn(async () => undefined),
     listTaxonomy: vi.fn(async () => structuredClone(TAXONOMY)),
     createTaxon: vi.fn(async (kind, form) => ({ id: `new-${kind}`, ...form })),
     updateTaxon: vi.fn(async (kind, id, form) => ({ id, ...form })),

@@ -175,16 +175,42 @@ describe('store_settings en la tienda', () => {
       .toMatchObject(DEFAULTS)
   })
 
-  it('fetchStoreSettings lee la fila 1; sin cliente devuelve el default', async () => {
+  /** Cliente falso: cada tabla responde lo suyo y se anotan las llamadas. */
+  function settingsClient(responses) {
     const calls = []
-    const q = {
-      select: (c) => { calls.push(['select', c]); return q },
-      eq: (k, v) => { calls.push(['eq', k, v]); return q },
-      maybeSingle: async () => ({ data: { usd_exchange_rate: '3.9000', mascot_variant: 'normal' }, error: null }),
+    const client = {
+      from: (table) => {
+        const q = {
+          select: (c) => { calls.push([table, 'select', c]); return q },
+          eq: (k, v) => { calls.push([table, 'eq', k, v]); return q },
+          limit: (n) => { calls.push([table, 'limit', n]); return q },
+          maybeSingle: async () => responses[table],
+        }
+        return q
+      },
     }
-    expect(await fetchStoreSettings({ from: (t) => { calls.push(['from', t]); return q } }))
-      .toEqual({ usd_exchange_rate: 3.9, mascot_variant: 'normal', background_image_url: null })
-    expect(calls).toEqual([['from', 'store_settings'], ['select', 'usd_exchange_rate, mascot_variant, background_image_url'], ['eq', 'id', 1]])
+    return { client, calls }
+  }
+
+  it('fetchStoreSettings lee la fila 1 y el fondo activo; sin cliente devuelve el default', async () => {
+    const { client, calls } = settingsClient({
+      store_settings: { data: { usd_exchange_rate: '3.9000', mascot_variant: 'normal' }, error: null },
+      site_backgrounds: { data: { image_url: '/images/FONDO%20NIEVE.webp' }, error: null },
+    })
+    expect(await fetchStoreSettings(client))
+      .toEqual({ usd_exchange_rate: 3.9, mascot_variant: 'normal', background_image_url: '/images/FONDO%20NIEVE.webp' })
+    expect(calls).toEqual([
+      ['store_settings', 'select', 'usd_exchange_rate, mascot_variant'], ['store_settings', 'eq', 'id', 1],
+      ['site_backgrounds', 'select', 'image_url'], ['site_backgrounds', 'eq', 'is_active', true], ['site_backgrounds', 'limit', 1],
+    ])
     expect(await fetchStoreSettings(null)).toEqual({ usd_exchange_rate: DEFAULT_USD_RATE, ...DEFAULTS })
+  })
+
+  it('fetchStoreSettings: sin fondo activo, o si site_backgrounds falla, usa el fondo base', async () => {
+    const ok = { data: { usd_exchange_rate: '3.9000', mascot_variant: 'normal' }, error: null }
+    const none = settingsClient({ store_settings: ok, site_backgrounds: { data: null, error: null } })
+    expect((await fetchStoreSettings(none.client)).background_image_url).toBeNull()
+    const broken = settingsClient({ store_settings: ok, site_backgrounds: { data: null, error: { message: 'relation does not exist' } } })
+    expect(await fetchStoreSettings(broken.client)).toMatchObject({ usd_exchange_rate: 3.9, background_image_url: null })
   })
 })

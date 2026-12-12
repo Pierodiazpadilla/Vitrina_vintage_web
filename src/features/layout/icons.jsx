@@ -132,6 +132,33 @@ export function IconTikTok(props) {
   )
 }
 
+/** YouTube: pantalla redondeada con el triángulo de "play" calado. */
+export function IconYouTube(props) {
+  return (
+    <svg {...base} {...props} fill="currentColor">
+      <path fillRule="evenodd" d="M21.6 7.2a2.6 2.6 0 0 0-1.8-1.8C18.2 5 12 5 12 5s-6.2 0-7.8.4a2.6 2.6 0 0 0-1.8 1.8C2 8.8 2 12 2 12s0 3.2.4 4.8a2.6 2.6 0 0 0 1.8 1.8c1.6.4 7.8.4 7.8.4s6.2 0 7.8-.4a2.6 2.6 0 0 0 1.8-1.8c.4-1.6.4-4.8.4-4.8s0-3.2-.4-4.8ZM10 15.2V8.8l5.4 3.2Z" />
+    </svg>
+  )
+}
+
+/** Threads: la "@" de trazo continuo. */
+export function IconThreads(props) {
+  return (
+    <svg {...base} {...props} stroke="currentColor" strokeWidth="2.1" strokeLinecap="round">
+      <path d="M17.6 7.6C16.5 5.3 14.5 4 12 4 7.6 4 5 7.2 5 12s2.6 8 7 8c3.6 0 6.2-2.1 6.2-5.1 0-2.7-2.1-4.3-5.4-4.3-2.6 0-4 1.2-4 2.9 0 1.6 1.3 2.6 3 2.6 2.6 0 3.8-2 3.8-5.2 0-.6 0-1.1-.1-1.6" />
+    </svg>
+  )
+}
+
+/** X (antes Twitter). */
+export function IconX(props) {
+  return (
+    <svg {...base} {...props} fill="currentColor">
+      <path d="M17.5 3.5h3l-6.6 7.5 7.8 9.5h-6.1l-4.8-6-5.5 6h-3l7-7.9L1.8 3.5H8l4.3 5.5Zm-1 15.2h1.7L7.1 5.2H5.3Z" />
+    </svg>
+  )
+}
+
 /** Lupa con "+": abre la imagen ampliada. */
 export function IconZoomIn(props) {
   return (

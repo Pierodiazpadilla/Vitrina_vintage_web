@@ -1,5 +1,5 @@
 // Configuración pública de la tienda (store_settings, fila única): tipo de cambio fijo PEN → USD y apariencia
-// (versión de la mascota e imagen de fondo global).
+// (versión de la mascota e imagen de fondo global: la URL del fondo activo de public.site_backgrounds).
 // Una consulta con caché en localStorage (stale-while-revalidate), como el catálogo y los banners.
 import { createContext, createElement, useContext, useEffect, useState } from 'react'
 import { safeStorage } from './storage.js'
@@ -28,9 +28,13 @@ export function normalizeSettings(row) {
 export async function fetchStoreSettings(client) {
   if (client === undefined) client = (await import('./supabase.js')).supabase
   if (!client) return { ...DEFAULT_SETTINGS }
-  const { data, error } = await client.from('store_settings').select('usd_exchange_rate, mascot_variant, background_image_url').eq('id', 1).maybeSingle()
-  if (error) throw new Error(error.message)
-  return normalizeSettings(data)
+  const [settings, background] = await Promise.all([
+    client.from('store_settings').select('usd_exchange_rate, mascot_variant').eq('id', 1).maybeSingle(),
+    // La RLS solo deja ver el activo; si la tabla falla, la tienda sigue con el fondo base.
+    client.from('site_backgrounds').select('image_url').eq('is_active', true).limit(1).maybeSingle(),
+  ])
+  if (settings.error) throw new Error(settings.error.message)
+  return normalizeSettings({ ...settings.data, background_image_url: background.error ? null : background.data?.image_url ?? null })
 }
 
 export function useStoreSettings({ client } = {}) {

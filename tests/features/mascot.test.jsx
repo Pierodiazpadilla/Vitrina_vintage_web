@@ -137,6 +137,6 @@ describe('Mascota flotante', () => {
 
   it('muestra la imagen de fondo global si está configurada', () => {
     renderApp('/', { settings: { usd_exchange_rate: 3.75, background_image_url: 'https://x.test/bg.webp' } })
-    expect(screen.getByTestId('site-background').style.backgroundImage).toContain('https://x.test/bg.webp')
+    expect(screen.getByTestId('site-background-image').style.backgroundImage).toContain('https://x.test/bg.webp')
   })
 })
