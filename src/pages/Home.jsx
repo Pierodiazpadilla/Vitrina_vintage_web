@@ -92,14 +92,15 @@ export default function Home() {
         </div>
       )}
 
-      {/* 3. Consola "Nuevos ingresos" + "Explora tu vitrina" (en paralelo en PC, apiladas en celular) */}
-      <div className={`${PAGE_X} grid grid-cols-1 items-start gap-6 py-6 lg:grid-cols-12 lg:gap-8`} data-testid="home-intro">
+      {/* 3. Consola "Nuevos ingresos" + "Explora tu vitrina": en PC una fila nivelada (items-stretch: la grilla de
+          categorías toma el alto de la consola); en celular, apiladas */}
+      <div className={`${PAGE_X} grid grid-cols-1 items-start gap-6 py-6 lg:grid-cols-[minmax(252px,3fr)_9fr] lg:items-stretch lg:gap-6 xl:gap-8`} data-testid="home-intro">
         {loadingFirst ? (
-          <HeroSkeleton className="lg:col-span-4 xl:col-span-3" />
+          <HeroSkeleton />
         ) : (
-          <Hero products={products} className="lg:col-span-4 xl:col-span-3" />
+          <Hero products={products} />
         )}
-        <CategoryTiles products={products} className="lg:col-span-8 xl:col-span-9" />
+        <CategoryTiles products={products} />
       </div>
 
       {/* 4. Catálogo general */}

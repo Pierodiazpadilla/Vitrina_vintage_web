@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderApp } from './helpers.jsx'
 import { PRODUCTS } from '../fixtures/products.js'
@@ -183,15 +183,6 @@ describe('Explora la vitrina', () => {
     expect(assignCovers([[a], [a]]).map((x) => x?.full ?? null)).toEqual(['a', null])
   })
 
-  it('nombres largos usan un rótulo corto en la tarjeta sin cambiar el filtro', () => {
-    renderApp('/', {
-      categories: [{ id: 'c1', slug: 'caballeros-del-zodiaco', name_es: 'Caballeros del Zodiaco', sort_order: 1 }],
-    })
-    const tile = screen.getByTestId('tile-caballeros-del-zodiaco')
-    expect(within(tile).getByText('CABALL. DEL ZOD.')).toBeInTheDocument()
-    expect(within(tile).getByRole('link').getAttribute('href')).toContain('caballeros-del-zodiaco')
-  })
-
   it('las imágenes renderizadas no se repiten', () => {
     renderApp('/')
     const region = screen.getByRole('region', { name: 'EXPLORA TU VITRINA' })
@@ -199,7 +190,7 @@ describe('Explora la vitrina', () => {
     expect(new Set(srcs).size).toBe(srcs.length)
   })
 
-  it('muestra solo las categorías de la base (sin filtros ni subcategorías), con la imagen propia si la tiene', () => {
+  it('muestra solo las categorías de la base, con la imagen propia (image_url) si la tiene', () => {
     renderApp('/', {
       categories: [
         { id: 'c1', slug: 'futbol', name_es: 'Fútbol', sort_order: 1 },
@@ -207,12 +198,97 @@ describe('Explora la vitrina', () => {
       ],
     })
     const region = screen.getByRole('region', { name: 'EXPLORA TU VITRINA' })
-    // nombre visible en MAYÚSCULAS; el nombre real queda para lectores de pantalla
-    expect(within(region).getAllByRole('link').map((a) => a.textContent)).toEqual([
-      expect.stringMatching(/^FÚTBOLFútbol/), expect.stringMatching(/^TAZOSTazos/),
-    ])
-    expect(within(screen.getByTestId('tile-tazos')).getByText('0 productos')).toBeInTheDocument()
+    expect(within(region).getAllByRole('link').map((a) => a.getAttribute('aria-label'))).toEqual(['Fútbol', 'Tazos'])
     expect(screen.getByTestId('tile-tazos').querySelector('img').getAttribute('src')).toBe('https://x.test/tazos.webp')
+  })
+
+  it('las 6 categorías usan su ilustración de public/images/ (nombre exacto, /images/… codificado y versionado)', async () => {
+    const { CATEGORY_IMAGES, CATEGORY_IMAGE_FILES, CATEGORY_IMAGES_VERSION } = await import('../../src/features/catalog/CategoryTiles.jsx')
+    const { existsSync, readFileSync } = await import('node:fs')
+    renderApp('/')
+    const files = {
+      'dragon-ball': 'DRAGON BALL.webp',
+      pokemon: 'POKEMON.webp',
+      'caballeros-del-zodiaco': 'CAB DEL ZODIACO.webp',
+      digimon: 'DIGIMON.webp',
+      futbol: 'FUTBOL.webp',
+      variado: 'VARIADO.webp',
+    }
+    expect(CATEGORY_IMAGE_FILES).toEqual(files)
+    for (const [slug, file] of Object.entries(files)) {
+      // el archivo existe con esas mayúsculas (Cloudflare Pages distingue mayúsculas) y es un WebP de verdad
+      expect(existsSync(`public/images/${file}`)).toBe(true)
+      const head = readFileSync(`public/images/${file}`).subarray(0, 12)
+      expect(head.toString('ascii', 0, 4) + head.toString('ascii', 8, 12)).toBe('RIFFWEBP')
+      const src = `/images/${file.replaceAll(' ', '%20')}?v=${CATEGORY_IMAGES_VERSION}`
+      expect(CATEGORY_IMAGES[slug]).toBe(src)
+      expect(src).not.toContain('/public/')
+      expect(screen.getByTestId(`tile-${slug}`).querySelector('img').getAttribute('src')).toBe(src)
+    }
+  })
+
+  it('si una ilustración no carga, la tarjeta pasa a una foto de sus productos (nunca una imagen rota)', () => {
+    renderApp('/')
+    const tile = screen.getByTestId('tile-dragon-ball')
+    const art = within(tile).getByTestId('tile-art')
+    fireEvent.error(art)
+    const img = tile.querySelector('img')
+    expect(img).not.toBeNull()
+    expect(img.getAttribute('src')).not.toContain('/images/DRAGON')
+    expect(within(tile).queryByTestId('tile-art')).toBeNull()
+    expect(within(tile).getByRole('link')).toHaveAccessibleName('Dragon Ball')
+  })
+
+  it('sin foto de respaldo, la ilustración rota se cambia por la carita ^ ^ con el nombre', () => {
+    renderApp('/', { products: [] })
+    const tile = screen.getByTestId('tile-digimon')
+    fireEvent.error(within(tile).getByTestId('tile-art'))
+    const placeholder = within(tile).getByTestId('tile-placeholder')
+    expect(placeholder).toHaveTextContent('^ ^')
+    expect(placeholder).toHaveTextContent('Digimon')
+    expect(tile.querySelector('img')).toBeNull()
+  })
+
+  it('tarjetas solo con imagen y marco: sin nombre en texto ni contador, con aria-label', () => {
+    renderApp('/')
+    const region = screen.getByRole('region', { name: 'EXPLORA TU VITRINA' })
+    const links = within(region).getAllByRole('link')
+    expect(links.map((a) => a.getAttribute('aria-label'))).toEqual(['Dragon Ball', 'Pokémon', 'Caballeros del Zodiaco', 'Digimon', 'Fútbol', 'Variados'])
+    for (const link of links) {
+      expect(link.textContent).toBe('')
+      expect(link).toHaveClass('vv-box', 'vv-lift', 'overflow-hidden')
+      const img = link.querySelector('img')
+      expect(img).toHaveClass('h-full', 'w-full', 'object-cover')
+      expect(img).toHaveAttribute('alt', '')
+      expect(img).toHaveAttribute('loading', 'lazy')
+    }
+    expect(within(region).queryByText(/productos?$/)).toBeNull()
+    expect(within(region).queryByText('CABALL. DEL ZOD.')).toBeNull()
+    expect(within(links[4].closest('li')).getByRole('link')).toHaveAttribute('href', expect.stringContaining('futbol'))
+  })
+
+  it('PC: título vertical entre consola y grilla (2 filas × 3) que toma el alto de la consola', () => {
+    renderApp('/')
+    const intro = screen.getByTestId('home-intro')
+    expect(intro).toHaveClass('lg:items-stretch')
+    expect(intro.className).toContain('lg:grid-cols-[minmax(252px,3fr)_9fr]')
+    const [hero, explore] = [screen.getByTestId('hero'), screen.getByTestId('explore')]
+    expect(hero.compareDocumentPosition(explore) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(explore).toHaveClass('lg:flex', 'lg:items-stretch')
+    const title = screen.getByRole('heading', { name: 'EXPLORA TU VITRINA' })
+    expect(title.className).toContain('lg:[writing-mode:vertical-rl]')
+    expect(title).toHaveClass('lg:rotate-180')
+    expect(explore.firstElementChild).toBe(title) // título antes de la grilla
+    const grid = screen.getByTestId('explore-grid')
+    expect(grid).toHaveClass('grid-cols-2', 'sm:grid-cols-3', 'gap-3', 'lg:gap-4', 'lg:flex-1')
+    expect(grid.style.getPropertyValue('--tile-rows')).toBe('2')
+  })
+
+  it('consola: "NUEVOS INGRESOS" centrado en la franja superior', () => {
+    renderApp('/')
+    const heading = within(screen.getByTestId('hero')).getByRole('heading', { name: 'NUEVOS INGRESOS' })
+    expect(heading).toHaveClass('justify-center')
+    expect(within(heading).getByText('NUEVOS INGRESOS')).toHaveClass('mx-auto', 'text-center')
   })
 })
 

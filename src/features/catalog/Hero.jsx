@@ -62,10 +62,11 @@ const CONSOLE_STYLE = { border: 'var(--border-hard)', boxShadow: '6px 6px 0 var(
 function ConsoleTitle({ id }) {
   const { t } = useLocale()
   return (
-    <h2 id={id} className="mb-2.5 flex items-center justify-between gap-2 font-display text-sm leading-none sm:text-base">
-      {/* Placa azul marino con texto blanco: contraste AA sobre la carcasa cian */}
-      <span className="rounded-[3px] bg-navy px-2 py-1.5 text-card">{t('hero.titleNew')}</span>
-      <span aria-hidden="true" className="flex gap-1">
+    <h2 id={id} className="relative mb-2.5 flex items-center justify-center px-6 font-display text-sm leading-none sm:text-base">
+      {/* Placa azul marino con texto blanco (contraste AA sobre la carcasa cian), centrada en la franja */}
+      <span className="mx-auto rounded-[3px] bg-navy px-2 py-1.5 text-center text-card">{t('hero.titleNew')}</span>
+      {/* Lucecitas de la consola: a la derecha, sin descentrar el título */}
+      <span aria-hidden="true" className="absolute right-0 top-1/2 flex -translate-y-1/2 gap-1">
         <span className="h-2 w-2 rounded-full bg-navy" />
         <span className="h-2 w-2 rounded-full bg-card" style={{ border: '2px solid var(--color-navy)' }} />
       </span>
