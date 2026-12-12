@@ -37,20 +37,36 @@ function Row({ row, api, onUpdated, onDeleted, onCreated }) {
   }
 
   const [uploading, setUploading] = useState(null)
+  const [photoError, setPhotoError] = useState(null)
+  const [adding, setAdding] = useState(false)
   // Fotos subidas en esta edición: si no terminan guardadas, se borran de Storage.
   const sessionUploads = useRef([])
 
-  async function addPhotos(fileList) {
-    await run(async () => {
-      const { images, md5s } = await uploadExtra(api, editing.code || row.code, fileList, (i, n) => setUploading(`Subiendo foto ${i + 1} de ${n}…`))
+  /** Agregar fotos: estado visible mientras sube y error junto al botón (nunca falla en silencio). */
+  async function addPhotos(files) {
+    const list = Array.from(files ?? [])
+    setPhotoError(null)
+    setNotice(null)
+    setUploading(list.length > 1 ? `Preparando ${list.length} fotos…` : 'Preparando foto…')
+    setAdding(true)
+    setBusy(true)
+    try {
+      const { images, md5s } = await uploadExtra(api, editing.code || row.code, list, (i, n) => setUploading(`Subiendo foto ${i + 1} de ${n}…`))
       sessionUploads.current = [...sessionUploads.current, ...images]
       setEditing((e) => ({
         ...e,
         images: appendUnique(e.images ?? [], images),
         file_hashes: [...new Set([...(e.file_hashes ?? []), ...md5s])],
       }))
-    })
-    setUploading(null)
+      setNotice(images.length > 1 ? `${images.length} fotos agregadas. Guarda los cambios para publicarlas.` : 'Foto agregada. Guarda los cambios para publicarla.')
+    } catch (e) {
+      console.error('Agregar fotos falló:', e)
+      setPhotoError(e?.message || 'No se pudo subir la foto. Inténtalo de nuevo.')
+    } finally {
+      setUploading(null)
+      setAdding(false)
+      setBusy(false)
+    }
   }
 
   /** "Separar": la foto pasa a un borrador nuevo (con OCR) y sale de este producto; no se borra de Storage. */
@@ -85,6 +101,7 @@ function Row({ row, api, onUpdated, onDeleted, onCreated }) {
   async function closeEditor() {
     const orphans = removedImages(sessionUploads.current, row.images ?? [])
     sessionUploads.current = []
+    setPhotoError(null)
     setEditing(null)
     if (orphans.length) await run(() => api.removeImageFiles(orphans))
   }
@@ -187,6 +204,8 @@ function Row({ row, api, onUpdated, onDeleted, onCreated }) {
             onAdd={addPhotos}
             onSplit={splitPhoto}
             busy={busy}
+            uploading={adding}
+            error={photoError}
             note={uploading ?? 'La primera foto es la portada. Las fotos quitadas se borran al guardar.'}
           />
           <label className="block max-w-xs">

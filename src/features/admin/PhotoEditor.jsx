@@ -7,13 +7,16 @@ const btnBase = 'flex items-center justify-center rounded-brand bg-card font-bol
 
 /**
  * @param {{ items: object[], srcOf: (item) => string, keyOf: (item) => string,
- *   onChange: (items) => void, onAdd?: (files: FileList) => void, onSplit?: (index: number) => void,
- *   busy?: boolean, note?: string, compact?: boolean, selected?: number, onSelect?: (index: number) => void }} props
+ *   onChange: (items) => void, onAdd?: (files: File[]) => void, onSplit?: (index: number) => void,
+ *   busy?: boolean, uploading?: boolean, error?: string, note?: string, compact?: boolean,
+ *   selected?: number, onSelect?: (index: number) => void }} props
+ *   uploading: el botón de agregar dice "Subiendo foto…" y queda deshabilitado.
+ *   error: mensaje (role="alert") justo debajo del botón de agregar, donde el usuario está mirando.
  *   onSplit: si viene, cada foto secundaria (no la portada) muestra "Separar" cuando hay más de 1 foto.
  *   onSelect: si viene, tocar la miniatura la muestra en grande (revisión rápida); `selected` la resalta.
  *   compact: miniaturas y controles más chicos (revisión rápida en escritorio).
  */
-export default function PhotoEditor({ items, srcOf, keyOf, onChange, onAdd, onSplit, busy = false, note, compact = false, selected, onSelect }) {
+export default function PhotoEditor({ items, srcOf, keyOf, onChange, onAdd, onSplit, busy = false, uploading = false, error, note, compact = false, selected, onSelect }) {
   const { t } = useLocale()
   const btn = `${btnBase} ${compact ? 'h-8 w-8 text-sm' : 'h-11 w-11'}`
   const thumb = compact ? 'h-[72px] w-[72px]' : 'h-24 w-24'
@@ -65,22 +68,27 @@ export default function PhotoEditor({ items, srcOf, keyOf, onChange, onAdd, onSp
         <p className="text-sm text-muted">Sin fotos.</p>
       )}
       {onAdd && (
-        <label className={`vv-btn vv-btn-ghost cursor-pointer text-sm ${compact ? 'min-h-[36px] px-3' : ''} ${busy ? 'pointer-events-none opacity-60' : ''}`}>
-          + Agregar fotos
+        <label aria-busy={uploading || undefined} className={`vv-btn vv-btn-ghost cursor-pointer text-sm ${compact ? 'min-h-[36px] px-3' : ''} ${busy || uploading ? 'pointer-events-none opacity-60' : ''}`}>
+          {uploading ? 'Subiendo foto…' : '+ Agregar fotos'}
           <input
             data-testid="add-photos"
             type="file"
             accept="image/*"
             multiple
-            disabled={busy}
+            disabled={busy || uploading}
             className="sr-only"
             onChange={(e) => {
-              onAdd(e.target.files)
+              // Copia ANTES de limpiar el input: `files` es una FileList viva y `value = ''` la vacía.
+              // Si se pasa la FileList y el que la recibe espera (await) antes de leerla, llega vacía
+              // y "no pasa nada" (fallo silencioso visto en producción).
+              const files = Array.from(e.target.files ?? [])
               e.target.value = ''
+              if (files.length) onAdd(files)
             }}
           />
         </label>
       )}
+      {error && <p role="alert" className="text-sm font-bold">{error}</p>}
       {note && <p className="text-xs text-muted">{note}</p>}
     </section>
   )

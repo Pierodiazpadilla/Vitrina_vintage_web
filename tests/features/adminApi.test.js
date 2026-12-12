@@ -129,6 +129,22 @@ describe('adminApi', () => {
     expect(images[0]).toEqual({ path: 'products/DB1/abcdef012345', full: 'https://cdn.test/products/DB1/abcdef012345-full.webp', thumb: 'https://cdn.test/products/DB1/abcdef012345-thumb.webp', w: 1200, h: 800 })
   })
 
+  it('uploadImages: si Supabase rechaza la subida, el error dice qué foto y por qué', async () => {
+    const { client } = fakeClient()
+    client.storage.from = () => ({ upload: async () => ({ error: { message: 'new row violates row-level security policy' } }), getPublicUrl: () => ({ data: {} }) })
+    const api = createAdminApi(client, { toWebpVariants: async () => ({ full: 'F', thumb: 'T', w: 1, h: 1 }) })
+    await expect(api.uploadImages('db1', [{ file: { name: 'IMG_1.jpg' }, md5: 'abcdef0123456789' }]))
+      .rejects.toThrow('No se pudo subir «IMG_1.jpg» a Supabase: new row violates row-level security policy')
+  })
+
+  it('uploadImages: si el navegador creó JPEG (sin webp), el contentType dice image/jpeg', async () => {
+    const { client, storageCalls } = fakeClient()
+    const jpeg = new Blob(['j'], { type: 'image/jpeg' })
+    const api = createAdminApi(client, { toWebpVariants: async () => ({ full: jpeg, thumb: jpeg, w: 1, h: 1 }) })
+    await api.uploadImages('db1', [{ file: {}, md5: 'abcdef0123456789' }])
+    expect(storageCalls.map((c) => c[3].contentType)).toEqual(['image/jpeg', 'image/jpeg'])
+  })
+
   it('findDuplicates busca por código real y por MD5', async () => {
     const { client, calls } = fakeClient({ data: [{ id: 'x' }], error: null })
     const found = await createAdminApi(client).findDuplicates({ code: 'db1082', md5s: ['m1'] })

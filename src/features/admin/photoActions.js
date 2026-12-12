@@ -1,12 +1,26 @@
 // Fotos de productos ya creados (edición y revisión rápida): subir más y leer por OCR una foto subida.
 
-/** Sube fotos nuevas en .webp a Storage; quedan en el formulario hasta guardar/aprobar. */
+/** ¿Parece una foto? (iPhone/Android a veces mandan `type` vacío: se mira también la extensión). */
+export const isImageFile = (f) => String(f?.type ?? '').startsWith('image/') || /\.(jpe?g|png|webp|gif|heic|heif|avif)$/i.test(f?.name ?? '')
+
+/**
+ * Sube fotos nuevas en .webp a Storage; quedan en el formulario hasta guardar/aprobar.
+ * Nunca falla en silencio: si no hay ninguna foto válida, lanza un Error con el motivo.
+ * @param {File[] | FileList} fileList
+ */
 export async function uploadExtra(api, code, fileList, onProgress) {
+  // Copia síncrona, antes de cualquier await: una FileList de <input> se vacía cuando se limpia el input.
+  const all = Array.from(fileList ?? [])
+  const files = all.filter(isImageFile)
+  if (!files.length) {
+    throw new Error(all.length
+      ? `«${all[0].name}» no es una imagen. Elige una foto JPG, PNG o WEBP.`
+      : 'No llegó ninguna foto. Vuelve a elegirla.')
+  }
   const { md5OfFile } = await import('./browserImages.js')
-  const files = [...fileList].filter((f) => f.type.startsWith('image/') || /\.(jpe?g|png|webp|heic)$/i.test(f.name))
   const items = []
   for (const file of files) items.push({ file, md5: await md5OfFile(file) })
-  const images = items.length ? await api.uploadImages(code, items, onProgress) : []
+  const images = await api.uploadImages(code, items, onProgress)
   return { images, md5s: items.map((i) => i.md5) }
 }
 

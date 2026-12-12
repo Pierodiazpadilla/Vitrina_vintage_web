@@ -284,8 +284,16 @@ export function createAdminApi(client = supabase, deps = {}) {
         const { full, thumb, w, h } = await convert(file)
         const base = `products/${String(code).toUpperCase()}/${md5.slice(0, 12)}`
         for (const [suffix, blob] of [['full', full], ['thumb', thumb]]) {
-          const { error } = await client.storage.from(BUCKET).upload(`${base}-${suffix}.webp`, blob, { contentType: 'image/webp', upsert: true })
-          if (error) throw new Error(`No se pudo subir la foto: ${error.message}`)
+          // El nombre queda en .webp (lo usan storagePathsOf y el borrado); si el navegador no supo
+          // crear webp, el contentType dice la verdad (image/jpeg) para que se vea bien igual.
+          const contentType = blob?.type && blob.type.startsWith('image/') ? blob.type : 'image/webp'
+          let res
+          try {
+            res = await client.storage.from(BUCKET).upload(`${base}-${suffix}.webp`, blob, { contentType, upsert: true })
+          } catch (e) {
+            res = { error: e }
+          }
+          if (res?.error) throw new Error(`No se pudo subir «${file?.name ?? 'la foto'}» a Supabase: ${res.error.message ?? res.error}`)
         }
         const url = (p) => client.storage.from(BUCKET).getPublicUrl(p).data.publicUrl
         images.push({ path: base, full: url(`${base}-full.webp`), thumb: url(`${base}-thumb.webp`), w, h })

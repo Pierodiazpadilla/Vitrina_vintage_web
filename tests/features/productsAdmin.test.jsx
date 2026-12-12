@@ -148,6 +148,74 @@ describe('Productos (admin)', () => {
     expect(api.removeImageFiles).not.toHaveBeenCalled()
   })
 
+  // Como en un navegador real: `files` es una FileList viva que se vacía al hacer `input.value = ''`.
+  function chooseRealFiles(input, files) {
+    const list = [...files]
+    Object.defineProperty(input, 'files', { configurable: true, get: () => list })
+    Object.defineProperty(input, 'value', {
+      configurable: true,
+      get: () => (list.length ? 'C:\\fakepath\\x' : ''),
+      set: (v) => { if (v === '') list.length = 0 },
+    })
+    fireEvent.change(input)
+  }
+
+  it('regresión: la FileList viva se vacía al limpiar el input y aun así la foto se sube', async () => {
+    const extra = { path: 'products/DB1082/c', full: '/c-full.webp', thumb: '/c-thumb.webp', w: 1, h: 1 }
+    const api = await setup({ uploadImages: vi.fn(async () => [extra]) })
+    const row = screen.getByTestId('row-DB1082')
+    await userEvent.click(within(row).getByRole('button', { name: 'Editar' }))
+    chooseRealFiles(within(row).getByTestId('add-photos'), [new File(['x'], 'IMG_0001.JPG', { type: 'image/jpeg' })])
+    await within(row).findByAltText('Foto 3')
+    expect(api.uploadImages).toHaveBeenCalledWith('DB1082', [expect.objectContaining({ md5: 'md5-IMG_0001.JPG' })], expect.any(Function))
+    expect(within(row).getByRole('status')).toHaveTextContent('Foto agregada')
+  })
+
+  it('mientras sube, el botón dice "Subiendo foto…" y queda deshabilitado', async () => {
+    let finish
+    const api = await setup({ uploadImages: vi.fn(() => new Promise((r) => { finish = r })) })
+    const row = screen.getByTestId('row-DB1082')
+    await userEvent.click(within(row).getByRole('button', { name: 'Editar' }))
+    chooseRealFiles(within(row).getByTestId('add-photos'), [new File(['x'], 'c.jpg', { type: 'image/jpeg' })])
+    expect(await within(row).findByText('Subiendo foto…')).toBeInTheDocument()
+    expect(within(row).getByTestId('add-photos')).toBeDisabled()
+    await waitFor(() => expect(api.uploadImages).toHaveBeenCalled())
+    finish([{ path: 'products/DB1082/c', full: '/c', thumb: '/c', w: 1, h: 1 }])
+    expect(await within(row).findByText('+ Agregar fotos')).toBeInTheDocument()
+    expect(within(row).getByTestId('add-photos')).not.toBeDisabled()
+  })
+
+  it('si la subida falla, el error se ve junto al botón (nunca falla en silencio)', async () => {
+    await setup({ uploadImages: vi.fn(async () => { throw new Error('No se pudo subir «c.jpg» a Supabase: Bucket not found') }) })
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const row = screen.getByTestId('row-DB1082')
+    await userEvent.click(within(row).getByRole('button', { name: 'Editar' }))
+    chooseRealFiles(within(row).getByTestId('add-photos'), [new File(['x'], 'c.jpg', { type: 'image/jpeg' })])
+    const alert = await within(row).findByRole('alert')
+    expect(alert).toHaveTextContent('No se pudo subir «c.jpg» a Supabase: Bucket not found')
+    expect(within(row).queryByAltText('Foto 3')).toBeNull()
+    expect(within(row).getByText('+ Agregar fotos')).toBeInTheDocument()
+  })
+
+  it('un archivo que no es imagen muestra un error claro y no llama a Storage', async () => {
+    const api = await setup({ uploadImages: vi.fn() })
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const row = screen.getByTestId('row-DB1082')
+    await userEvent.click(within(row).getByRole('button', { name: 'Editar' }))
+    chooseRealFiles(within(row).getByTestId('add-photos'), [new File(['x'], 'notas.pdf', { type: 'application/pdf' })])
+    expect(await within(row).findByRole('alert')).toHaveTextContent('«notas.pdf» no es una imagen')
+    expect(api.uploadImages).not.toHaveBeenCalled()
+  })
+
+  it('HEIC con type vacío (iPhone) se acepta y se manda a convertir', async () => {
+    const api = await setup({ uploadImages: vi.fn(async () => [{ path: 'products/DB1082/h', full: '/h', thumb: '/h', w: 1, h: 1 }]) })
+    const row = screen.getByTestId('row-DB1082')
+    await userEvent.click(within(row).getByRole('button', { name: 'Editar' }))
+    chooseRealFiles(within(row).getByTestId('add-photos'), [new File(['x'], 'IMG_0002.HEIC', { type: '' })])
+    await within(row).findByAltText('Foto 3')
+    expect(api.uploadImages).toHaveBeenCalledWith('DB1082', [expect.objectContaining({ md5: 'md5-IMG_0002.HEIC' })], expect.any(Function))
+  })
+
   it('subir una foto y quitarla antes de guardar no la deja huérfana en Storage', async () => {
     const extra = { path: 'products/DB1082/c', full: '/c-full.webp', thumb: '/c-thumb.webp', w: 1, h: 1 }
     const api = await setup({ uploadImages: vi.fn(async () => [extra]) })
