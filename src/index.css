@@ -451,6 +451,8 @@ body {
     outline-color: var(--color-navy);
   }
   .vv-header .vv-search-btn:focus-visible { outline-color: var(--color-card); outline-offset: -5px; }
+  /* El buscador trae su propia × (limpia la búsqueda activa): sin la del navegador */
+  .vv-search-input::-webkit-search-cancel-button { appearance: none; display: none; }
 }
 
 /* ── Patrón de puntos bajo el header ─────────────────────────────────────────

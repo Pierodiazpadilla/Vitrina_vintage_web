@@ -60,7 +60,8 @@ describe('Favoritos de invitado (localStorage)', () => {
     localStorage.setItem(GUEST_WISHLIST_KEY, JSON.stringify([id('VR1111'), id('VR1663')]))
     const { unmount } = renderApp('/')
     expect(screen.getByTestId('favorites-link')).toHaveAccessibleName('Revisar favoritos, 2 productos')
-    expect(screen.getByTestId('favorites-link-mobile')).toHaveAttribute('href', '/favoritos')
+    expect(screen.getByTestId('favorites-link')).toHaveAttribute('href', '/favoritos')
+    expect(screen.getByTestId('favorites-count')).toHaveTextContent('2')
     unmount() // "F5"
     renderApp('/favoritos')
     const list = await screen.findByRole('list', { name: 'Colecciones favoritas' })

@@ -176,7 +176,7 @@ function Row({ row, api, onUpdated, onDeleted, onCreated }) {
         ) : (
           <button type="button" disabled={busy} onClick={() => run(() => api.publish(row.id, row))} className="vv-btn vv-btn-ghost min-h-[40px] text-sm">Publicar</button>
         )}
-        <button type="button" disabled={busy} onClick={() => (editing ? closeEditor() : setEditing({ ...row, price: row.price ?? '', year: row.year ?? '' }))} className="vv-btn vv-btn-ghost min-h-[40px] text-sm" aria-expanded={!!editing}>
+        <button type="button" disabled={busy} onClick={() => (editing ? closeEditor() : setEditing({ ...row, price: row.price ?? '', year: row.year ?? '', weight: row.weight ?? '' }))} className="vv-btn vv-btn-ghost min-h-[40px] text-sm" aria-expanded={!!editing}>
           {editing ? 'Cerrar' : 'Editar'}
         </button>
         <button

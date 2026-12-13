@@ -35,6 +35,7 @@ export function formFromOcr(reads, md5s) {
     tags: parsed.tags ?? [],
     editorial: parsed.editorial ?? '',
     year: parsed.year ?? '',
+    weight: '',
     extras: parsed.extras ?? '',
     stock: 1,
     is_preorder: false,

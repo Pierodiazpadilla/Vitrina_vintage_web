@@ -111,6 +111,7 @@ export default function ProductDetail({ product, modal = false, titleId, onLeave
     [t('fact.license'), license ? t(LICENSE_LABEL_KEYS[license]) : null],
     [t('fact.editorial'), product.editorial],
     [t('fact.year'), product.year],
+    [t('fact.weight'), product.weight],
     [t('fact.condition'), text(product, 'condition')],
   ].filter(([, v]) => v != null && v !== '')
 

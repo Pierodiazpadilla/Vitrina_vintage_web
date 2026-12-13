@@ -1,8 +1,10 @@
-// Cabecera de PC: logo (= Inicio) · buscador · insignia de envíos · Preventas · Colecciones ▾ · Ofertas ·
-// idioma-moneda · tema · cuenta · favoritos · carrito, en una sola línea desde 1700 px. Por debajo (laptops de
-// 1024–1699 px) la navegación y la insignia bajan a una segunda franja para que el buscador nunca se aplaste. WhatsApp va junto a la mascota flotante
-// y las Políticas en el footer. En móvil la navegación vive en un menú (☰), el buscador baja a su propia fila y
-// la insignia de envíos ocupa el hueco entre el logo y los botones (header de 2 filas).
+// Header de una línea desde 768 px: [≡] logo · buscador + insignia de envíos (siempre pegada a su derecha) ·
+// Preventas · Colecciones ▾ · Ofertas (solo desde 1340 px, donde todo cabe sin apretarse) · idioma-moneda · tema ·
+// cuenta · favoritos · carrito. Entre 768 y 1339 px la navegación vive en el menú ☰ en vez de bajar a otra fila.
+// En móvil (< 768 px) son dos filas: [≡] logo … controles / buscador + insignia a todo el ancho.
+// Idioma y moneda pasan al menú ☰ por debajo de 640 px y entre 768 y 1023 px: con áreas táctiles de 44 px no caben
+// sin aplastar el buscador (mínimo 180 px).
+// WhatsApp va junto a la mascota flotante y las Políticas en el footer.
 // La altura real del header se publica en --header-height (el fondo global empieza justo debajo).
 // Las colecciones salen de public.categories (activas, en su orden).
 import { useEffect, useRef, useState } from 'react'
@@ -42,8 +44,8 @@ function useCollections() {
   return categories.map((c) => ({ ...categoryNavItem(c.slug), label: taxonName(c, lang) }))
 }
 
-/** Ingresar / Mi cuenta. compact = solo ícono (fila del buscador en móvil). */
-function AccountLink({ testId, compact = false, className = '' }) {
+/** Ingresar / Mi cuenta: solo ícono; el texto aparece en pantallas muy anchas (2xl). */
+function AccountLink({ testId, className = '' }) {
   const { t } = useLocale()
   const { status } = useCustomer()
   const label = status === 'signed-in' ? t('nav.account') : t('nav.signIn')
@@ -53,10 +55,10 @@ function AccountLink({ testId, compact = false, className = '' }) {
       data-testid={testId}
       aria-label={label}
       title={label}
-      className={`vv-btn vv-btn-ghost relative shrink-0 ${compact ? 'w-11 p-0' : 'px-3'} ${className}`}
+      className={`vv-btn vv-btn-ghost relative w-11 shrink-0 p-0 2xl:w-auto 2xl:px-3 ${className}`}
     >
       <IconUser />
-      {!compact && <span className="hidden 2xl:inline" aria-hidden="true">{label}</span>}
+      <span className="hidden 2xl:inline" aria-hidden="true">{label}</span>
       {status === 'signed-in' && (
         <span aria-hidden="true" className="absolute -right-1 -top-1 h-3 w-3 rounded-[2px] bg-[var(--color-primary)]" style={{ border: 'var(--border-hard)' }} />
       )}
@@ -64,8 +66,8 @@ function AccountLink({ testId, compact = false, className = '' }) {
   )
 }
 
-/** ⭐ + contador → "Revisar favoritos". compact = fila del buscador en móvil (contador como globito). */
-function FavoritesLink({ testId, compact = false, className = '' }) {
+/** ⭐ + contador → "Revisar favoritos". Por debajo de 1536 px (2xl) solo el ícono, con el contador como globito. */
+function FavoritesLink({ testId, className = '' }) {
   const { t } = useLocale()
   const { products } = useCatalog()
   const count = useFavoriteCount(products)
@@ -76,18 +78,16 @@ function FavoritesLink({ testId, compact = false, className = '' }) {
       data-testid={testId}
       aria-label={label}
       title={t('fav.title')}
-      className={`vv-btn vv-btn-ghost relative shrink-0 ${compact ? 'w-11 p-0' : 'gap-1.5 px-2.5'} ${className}`}
+      className={`vv-btn vv-btn-ghost relative w-11 shrink-0 p-0 2xl:w-auto 2xl:gap-1.5 2xl:px-2.5 ${className}`}
     >
       <IconStar filled={count > 0} width="20" height="20" className={count > 0 ? 'text-[var(--color-accent-warm)] [stroke:var(--color-brand-navy)]' : ''} />
-      {compact ? (
-        count > 0 && (
-          <span aria-hidden="true" className="absolute -right-1.5 -top-1.5 min-w-[1.25rem] rounded-[3px] bg-navy px-1 font-mono text-[11px] font-bold leading-[18px] text-card">
-            {count}
-          </span>
-        )
-      ) : (
-        <span aria-hidden="true" className="min-w-[1.5rem] rounded-[3px] bg-navy px-1 font-mono text-sm font-bold text-card">{count}</span>
-      )}
+      <span
+        aria-hidden="true"
+        data-testid="favorites-count"
+        className={`absolute -right-1.5 -top-1.5 min-w-[1.25rem] rounded-[3px] bg-navy px-1 text-center font-mono text-[11px] font-bold leading-[18px] text-card 2xl:static 2xl:min-w-[1.5rem] 2xl:text-sm 2xl:leading-normal ${count > 0 ? '' : 'hidden 2xl:inline'}`}
+      >
+        {count}
+      </span>
     </Link>
   )
 }
@@ -189,7 +189,7 @@ function MobileMenu({ onClose }) {
   }, [onClose])
 
   return (
-    <nav id="mobile-menu" aria-label={t('nav.main')} className="pointer-events-auto max-h-[calc(100dvh-7rem)] overflow-y-auto bg-card px-4 pb-4 pt-2 lg:hidden" style={{ borderBottom: 'var(--divider)', boxShadow: 'var(--shadow-hard)' }}>
+    <nav id="mobile-menu" aria-label={t('nav.main')} className="pointer-events-auto max-h-[calc(100dvh-7rem)] overflow-y-auto bg-card px-4 pb-4 pt-2 min-[1340px]:hidden" style={{ borderBottom: 'var(--divider)', boxShadow: 'var(--shadow-hard)' }}>
       <ul className="space-y-0.5">
         {item(navHref(PREORDERS_ITEM), navLabel(t, PREORDERS_ITEM), isActive(PREORDERS_ITEM, location))}
       </ul>
@@ -200,7 +200,7 @@ function MobileMenu({ onClose }) {
       <ul className="mt-3 space-y-0.5 pt-3" style={{ borderTop: 'var(--border-hard)' }}>
         {item(navHref(OFFERS_ITEM), navLabel(t, OFFERS_ITEM), isActive(OFFERS_ITEM, location))}
       </ul>
-      <div className="mt-3 flex flex-wrap items-center justify-end gap-2 pt-3 sm:hidden" style={{ borderTop: 'var(--border-hard)' }}>
+      <div data-testid="menu-prefs" className="mt-3 flex flex-wrap items-center justify-end gap-2 pt-3 sm:hidden md:flex lg:hidden" style={{ borderTop: 'var(--border-hard)' }}>
         <PrefsSwitch inline className="justify-end" />
       </div>
     </nav>
@@ -222,66 +222,58 @@ export default function Navbar() {
     <header className="pointer-events-none sticky top-0 z-30">
       {/* Barra turquesa: tokens claros fijos (vv-theme-light) para verse igual en modo claro y oscuro */}
       <div ref={barRef} className="vv-theme-light vv-header pointer-events-auto relative z-10" style={{ borderBottom: 'var(--divider)' }}>
-        <div className="flex w-full flex-wrap items-center gap-1.5 px-3 py-2 min-[400px]:gap-2 min-[400px]:px-4 sm:gap-3 md:px-6 lg:gap-x-2 lg:gap-y-1.5 lg:px-8 xl:gap-x-4">
+        <div className="flex w-full flex-wrap items-center gap-x-1 gap-y-2 px-3 py-2 min-[400px]:gap-x-1.5 min-[400px]:px-4 sm:gap-x-2 md:flex-nowrap md:px-6 lg:px-8 xl:gap-x-3">
+          {/* ≡ hasta 1339 px: Preventas, Colecciones y Ofertas viven en el menú */}
           <button
             type="button"
             onClick={() => setMenuOpen((o) => !o)}
             aria-expanded={menuOpen}
             aria-controls="mobile-menu"
             aria-label={menuOpen ? t('nav.closeMenu') : t('nav.openMenu')}
-            className="vv-btn vv-btn-ghost w-11 shrink-0 p-0 lg:hidden"
+            className="vv-btn vv-btn-ghost w-11 shrink-0 p-0 min-[1340px]:hidden"
           >
             {menuOpen ? <IconClose /> : <IconMenu />}
           </button>
 
           {/* El logo es el enlace a Inicio */}
           <Link to="/" className="notranslate shrink-0" translate="no" aria-label={t('nav.home')} aria-current={isHome(location) ? 'page' : undefined}>
-            <BrandLogo onColor className="h-10 w-auto min-[400px]:h-12 lg:h-10 xl:h-14" />
+            <BrandLogo onColor className="h-9 w-auto min-[400px]:h-10 md:h-9 lg:h-10 2xl:h-12" />
           </Link>
 
-          {/* Móvil / tablet: la insignia llena el hueco entre el logo y los botones */}
-          <ShippingBadge className="flex min-w-0 flex-1 justify-center lg:hidden" imgClassName="max-h-9 max-w-full" />
-
-          {/* PC: el buscador tiene prioridad de ancho; la insignia no crece ni se encoge */}
-          <SearchBox className="hidden min-w-[220px] flex-1 lg:block" />
-
-          {/* Insignia + navegación. ≥1700 px: en la misma línea (display: contents). 1024–1699 px: segunda franja
-              a todo el ancho, navegación a la izquierda e insignia a la derecha. */}
-          <div data-testid="nav-strip" className="order-last hidden w-full items-center justify-between gap-4 lg:flex min-[1700px]:order-none min-[1700px]:contents">
-            <ShippingBadge className="order-last flex shrink-0 min-[1700px]:order-none" imgClassName="h-11 min-[1700px]:h-9 min-[1800px]:h-11" />
-            <nav aria-label={t('nav.main')}>
-              <ul className="flex items-center gap-2 xl:gap-3">
-                <li><Link to={navHref(PREORDERS_ITEM)} aria-current={isActive(PREORDERS_ITEM, location) ? 'page' : undefined} className={NAV_LINK}>{navLabel(t, PREORDERS_ITEM)}</Link></li>
-                <CollectionsMenu />
-                <li><Link to={navHref(OFFERS_ITEM)} aria-current={isActive(OFFERS_ITEM, location) ? 'page' : undefined} className={NAV_LINK}>{navLabel(t, OFFERS_ITEM)}</Link></li>
-              </ul>
-            </nav>
+          {/* Buscador + insignia de envíos, siempre juntos. Móvil: segunda fila a todo el ancho; desde 768 px: en la
+              misma línea, con el buscador tomando el ancho libre */}
+          <div data-testid="search-group" className="order-last flex w-full min-w-0 items-center gap-2 md:order-none md:w-auto md:min-w-[180px] md:flex-1">
+            <SearchBox className="min-w-0 flex-1" />
+            <ShippingBadge className="flex shrink-0" imgClassName="h-8 sm:h-9 xl:h-10" />
           </div>
 
-          <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2 lg:ml-0">
-            <PrefsSwitch className="hidden sm:flex" />
+          {/* Navegación en línea solo desde 1340 px */}
+          <nav aria-label={t('nav.main')} className="hidden shrink-0 min-[1340px]:block">
+            <ul className="flex items-center gap-2">
+              <li><Link to={navHref(PREORDERS_ITEM)} aria-current={isActive(PREORDERS_ITEM, location) ? 'page' : undefined} className={NAV_LINK}>{navLabel(t, PREORDERS_ITEM)}</Link></li>
+              <CollectionsMenu />
+              <li><Link to={navHref(OFFERS_ITEM)} aria-current={isActive(OFFERS_ITEM, location) ? 'page' : undefined} className={NAV_LINK}>{navLabel(t, OFFERS_ITEM)}</Link></li>
+            </ul>
+          </nav>
+
+          <div data-testid="header-controls" className="ml-auto flex shrink-0 items-center gap-1 min-[400px]:gap-1.5 sm:gap-2 md:ml-0">
+            <PrefsSwitch className="hidden sm:flex md:hidden lg:flex" />
             <ThemeToggle />
-            <AccountLink testId="account-link" className="hidden lg:inline-flex" />
-            <FavoritesLink testId="favorites-link" className="hidden lg:inline-flex" />
+            <AccountLink testId="account-link" />
+            <FavoritesLink testId="favorites-link" />
             <button
               type="button"
               onClick={openPanel}
-              className="vv-btn vv-btn-navy relative w-11 shrink-0 gap-1.5 p-0 sm:w-auto sm:px-2.5"
+              className="vv-btn vv-btn-navy relative w-11 shrink-0 gap-1.5 p-0 2xl:w-auto 2xl:px-2.5"
               aria-label={t('nav.cart', { n: count })}
             >
               <IconBag />
-              {/* Móvil: contador como globito en la esquina (deja sitio a la insignia de envíos) */}
-              <span data-testid="cart-count" className="absolute -right-1.5 -top-1.5 min-w-[1.25rem] rounded-[3px] bg-card px-1 font-mono text-[11px] font-bold leading-[18px] text-navy shadow-hard-sm sm:static sm:min-w-[1.5rem] sm:text-sm sm:leading-normal sm:shadow-none">
+              {/* Contador como globito en la esquina; en línea desde 1536 px (2xl), con espacio de sobra */}
+              <span data-testid="cart-count" className="absolute -right-1.5 -top-1.5 min-w-[1.25rem] rounded-[3px] bg-card px-1 font-mono text-[11px] font-bold leading-[18px] text-navy shadow-hard-sm 2xl:static 2xl:min-w-[1.5rem] 2xl:text-sm 2xl:leading-normal 2xl:shadow-none">
                 {count}
               </span>
             </button>
           </div>
-        </div>
-
-        <div className="flex w-full items-center gap-2 px-4 pb-2 md:px-6 lg:hidden">
-          <SearchBox className="min-w-0 flex-1" />
-          <FavoritesLink testId="favorites-link-mobile" compact />
-          <AccountLink testId="account-link-mobile" compact />
         </div>
       </div>
 

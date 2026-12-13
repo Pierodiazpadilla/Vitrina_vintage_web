@@ -2,12 +2,12 @@
 import { useEffect, useState } from 'react'
 import { safeStorage } from './storage.js'
 
-// v3: filas con product_type, is_most_requested, subcategory_id y filter_ids (Fase 2)
-export const CACHE_KEY = 'vv:products:v3'
+// v4: filas con weight (peso, Fase 3); v3 sumó product_type, is_most_requested, subcategory_id y filter_ids
+export const CACHE_KEY = 'vv:products:v4'
 
 export const PUBLIC_COLUMNS = [
   'id', 'code', 'title', 'price', 'discount_percent', 'category', 'is_original', 'license_type', 'era', 'condition', 'tags',
-  'editorial', 'year', 'extras', 'variants', 'stock', 'featured_rank', 'is_preorder', 'preorder_eta',
+  'editorial', 'year', 'weight', 'extras', 'variants', 'stock', 'featured_rank', 'is_preorder', 'preorder_eta',
   'images', 'status', 'published_at', 'title_en', 'extras_en', 'condition_en', 'complementary_product_ids',
   'product_type', 'is_most_requested', 'subcategory_id', 'filter_ids',
 ].join(',')

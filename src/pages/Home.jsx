@@ -3,6 +3,8 @@
 //  con "Explora tu vitrina"  4. Catálogo (16 por página, con filtros)  5. Los más solicitados  6. Álbumes
 //  7. Tazos  8. Cartas  9. Otros productos  10. Colecciones licenciadas. Los estantes vacíos no se muestran.
 // Todo a ancho completo con margen lateral chico (px-4 · md:px-6 · lg:px-8).
+// Con una búsqueda activa (?q=) la portada se limpia: sin banners, consola ni estantes; arriba el encabezado
+// "Resultados de búsqueda para: …" y debajo el catálogo filtrado con todos sus filtros.
 import { useCallback, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useCatalog } from '../lib/catalogContext.jsx'
@@ -11,6 +13,7 @@ import { useBannerList } from '../lib/banners.js'
 import { filterProducts, filtersFromParams, filtersToParams, sortProducts } from '../shared/search.js'
 import { homeShelves, paginate } from '../shared/homeSections.js'
 import { generalMessage, waLink } from '../shared/whatsapp.js'
+import { IconArrow } from '../features/layout/icons.jsx'
 import { useLocale } from '../lib/locale.jsx'
 import Hero, { HeroSkeleton } from '../features/catalog/Hero.jsx'
 import BannerCarousel from '../features/catalog/BannerCarousel.jsx'
@@ -50,6 +53,27 @@ function EmptyState({ onClear }) {
   )
 }
 
+/** Encabezado compacto de la vista de resultados, con salida visible de vuelta a la portada. */
+function SearchHeader({ query, onClear }) {
+  const { t } = useLocale()
+  return (
+    <div className={`${PAGE_X} pt-5`}>
+      <div
+        className="vv-box flex flex-col gap-3 bg-card p-4 sm:flex-row sm:items-center sm:justify-between"
+        data-testid="search-results-header"
+      >
+        <h2 className="min-w-0 font-title text-lg font-bold leading-snug sm:text-xl">
+          {t('search.resultsFor')}{' '}
+          <span className="break-words text-primary-dark">“{query}”</span>
+        </h2>
+        <button type="button" onClick={onClear} className="vv-btn vv-btn-primary shrink-0">
+          <IconArrow dir="left" width="16" height="16" /> {t('search.back')}
+        </button>
+      </div>
+    </div>
+  )
+}
+
 export default function Home() {
   const { products: catalogProducts, loading, error } = useCatalog()
   const categories = useCategoryList()
@@ -80,13 +104,20 @@ export default function Home() {
   }, [filters, setParams])
   const closeSheet = useCallback(() => setSheetOpen(false), [])
   const loadingFirst = loading && !products.length
+  const searching = Boolean(filters.q)
+  const leaveSearch = useCallback(() => {
+    setParams({}, { preventScrollReset: true })
+    window.scrollTo?.(0, 0)
+  }, [setParams])
 
   return (
     <>
       <h1 className="sr-only">{t('home.h1')}</h1>
 
+      {searching && <SearchHeader query={filters.q.trim()} onClear={leaveSearch} />}
+
       {/* 2. Banners de preventas y campañas (desde /admin/banners), a todo el ancho */}
-      {banners.length > 0 && (
+      {!searching && banners.length > 0 && (
         <div className={`${PAGE_X} pt-4 lg:pt-5`} data-testid="home-banners">
           <BannerCarousel banners={banners} wide />
         </div>
@@ -94,14 +125,14 @@ export default function Home() {
 
       {/* 3. Consola "Nuevos ingresos" + "Explora tu vitrina": en PC una fila nivelada (items-stretch: la grilla de
           categorías toma el alto de la consola); en celular, apiladas */}
-      <div className={`${PAGE_X} grid grid-cols-1 items-start gap-6 py-6 lg:grid-cols-[minmax(252px,3fr)_9fr] lg:items-stretch lg:gap-6 xl:gap-8`} data-testid="home-intro">
+      {!searching && <div className={`${PAGE_X} grid grid-cols-1 items-start gap-6 py-6 lg:grid-cols-[minmax(252px,3fr)_9fr] lg:items-stretch lg:gap-6 xl:gap-8`} data-testid="home-intro">
         {loadingFirst ? (
           <HeroSkeleton />
         ) : (
           <Hero products={products} />
         )}
         <CategoryTiles products={products} />
-      </div>
+      </div>}
 
       {/* 4. Catálogo general */}
       <section id="catalogo" aria-labelledby="catalogo-title" className={`${PAGE_X} scroll-mt-36 py-8`}>
@@ -147,7 +178,7 @@ export default function Home() {
       </section>
 
       {/* 5–10. Estantes: más solicitados, álbumes, tazos, cartas, otros y colecciones licenciadas */}
-      {shelves.map((shelf) => <ProductShelf key={shelf.id} shelf={shelf} />)}
+      {!searching && shelves.map((shelf) => <ProductShelf key={shelf.id} shelf={shelf} />)}
 
       <FilterSheet
         open={sheetOpen}

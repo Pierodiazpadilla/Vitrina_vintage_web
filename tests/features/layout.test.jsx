@@ -19,32 +19,34 @@ describe('Layout y navbar', () => {
     expect(footer.getByTestId('footer-mascot').getAttribute('src')).toMatch(/MASCOTA%20navidad/)
   })
 
-  it('header: insignia de envíos (imagen) en la fila del logo; footer: mascota grande con el texto al costado', () => {
+  it('header: la insignia de envíos va siempre pegada a la derecha del buscador; ≡ hasta 1339 px', () => {
     renderApp('/')
     const header = screen.getByRole('banner')
-    const notes = within(header).getAllByTestId('shipping-note')
-    expect(notes).toHaveLength(2) // móvil/tablet (fila del logo) y PC (junto al buscador)
-    for (const note of notes) {
-      const img = note.querySelector('img')
-      expect(img).toHaveAttribute('src', '/images/Recurso%20154.webp')
-      expect(img).toHaveAccessibleName('Envíos nacionales e internacionales')
-      expect(img).toHaveClass('object-contain')
+    const note = within(header).getByTestId('shipping-note')
+    expect(within(header).getAllByTestId('shipping-note')).toHaveLength(1)
+    const img = note.querySelector('img')
+    expect(img).toHaveAttribute('src', '/images/Recurso%20154.webp')
+    expect(img).toHaveAccessibleName('Envíos nacionales e internacionales')
+    expect(img).toHaveClass('h-8', 'sm:h-9', 'xl:h-10', 'w-auto', 'object-contain')
+    expect(note).toHaveClass('shrink-0')
+    // mismo grupo que el buscador, inmediatamente a su derecha
+    const group = within(header).getByTestId('search-group')
+    const form = within(group).getByRole('search')
+    expect(form.nextElementSibling).toBe(note)
+    expect(form).toHaveClass('flex-1', 'min-w-0')
+    // móvil: el grupo baja a su propia fila a todo el ancho; desde 768 px comparte la única línea
+    expect(group).toHaveClass('order-last', 'w-full', 'md:order-none', 'md:flex-1', 'md:min-w-[180px]')
+    expect(group.parentElement).toHaveClass('flex-wrap', 'md:flex-nowrap')
+    // navegación en línea solo desde 1340 px; antes, el ≡
+    expect(within(header).getByRole('navigation', { name: 'Menú principal' })).toHaveClass('hidden', 'min-[1340px]:block')
+    expect(within(header).getByRole('button', { name: 'Abrir menú' })).toHaveClass('min-[1340px]:hidden')
+    // controles compactos: idioma/moneda, tema, cuenta, favoritos y carrito en la fila del logo
+    const controls = within(header).getByTestId('header-controls')
+    for (const id of ['prefs', 'theme-switch', 'account-link', 'favorites-link', 'cart-count']) {
+      expect(controls).toContainElement(within(header).getByTestId(id))
     }
-    const [mobile, desktop] = notes
-    expect(mobile).toHaveClass('flex-1', 'min-w-0', 'lg:hidden')
-    expect(mobile.querySelector('img')).toHaveClass('max-h-9')
-    expect(desktop).toHaveClass('shrink-0')
-    // PC: insignia y navegación en una franja que baja a una 2.ª línea en laptops (1024–1699 px) y sube a la
-    // misma línea del buscador desde 1700 px; el buscador tiene prioridad de ancho (flex-1, mínimo 220 px)
-    const strip = within(header).getByTestId('nav-strip')
-    expect(strip).toContainElement(desktop)
-    expect(strip).toContainElement(within(header).getByRole('navigation', { name: 'Menú principal' }))
-    expect(strip).toHaveClass('hidden', 'lg:flex', 'w-full', 'order-last', 'min-[1700px]:contents')
-    expect(header.querySelector('form')).toHaveClass('flex-1', 'min-w-[220px]')
-    // el aviso ya no ocupa una tercera fila bajo el buscador
-    const logoRow = within(header).getByRole('link', { name: 'Vitrina Vintage, ir al inicio' }).parentElement
-    expect(logoRow).toContainElement(mobile)
-    expect(logoRow).toContainElement(desktop)
+    expect(screen.getAllByRole('searchbox')).toHaveLength(1)
+    expect(screen.getByRole('searchbox')).toHaveAttribute('placeholder', '¿Qué colección buscas?')
     const about = screen.getByTestId('footer-about')
     expect(about).toHaveClass('flex', 'items-center')
     expect(about.firstElementChild).toBe(screen.getByTestId('footer-mascot'))

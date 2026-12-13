@@ -61,11 +61,12 @@ async function openPanel() {
 beforeEach(() => localStorage.clear())
 
 describe('Header: Ingresar / Mi cuenta', () => {
-  it('sin sesión el ícono de cuenta se llama "Ingresar" (también en la fila del buscador en móvil)', () => {
+  it('sin sesión el ícono de cuenta se llama "Ingresar" (un solo enlace, visible en todas las resoluciones)', () => {
     renderStore('/', fakeCustomer())
     expect(screen.getByTestId('account-link')).toHaveAccessibleName('Ingresar')
-    expect(screen.getByTestId('account-link-mobile')).toHaveAccessibleName('Ingresar')
-    expect(screen.getByTestId('account-link-mobile')).toHaveAttribute('href', '/cuenta')
+    expect(screen.getByTestId('account-link')).toHaveAttribute('href', '/cuenta')
+    expect(screen.getByTestId('account-link')).not.toHaveClass('hidden')
+    expect(screen.queryByTestId('account-link-mobile')).toBeNull()
   })
 
   it('con sesión muestra "Mi cuenta" y en inglés "My account"', () => {

@@ -29,7 +29,7 @@ export function searchProducts(products, query) {
 }
 
 /**
- * filters: { q, cat[], sub[], orig, era, type, tags[], preorder, discount, most, min, max, sold }
+ * filters: { q, cat[], sub[], orig, era, year, type, tags[], preorder, discount, most, min, max, sold }
  * cat y sub se suman (O): una categoría entera o una subcategoría suelta (p. ej. Variados → Musicales).
  * sub compara con product.subcategory (slug; ver withSubcategorySlugs en lib/categories.js).
  */
@@ -45,6 +45,7 @@ export function filterProducts(products, filters = {}) {
     }
     if (filters.orig && licenseOf(p) !== filters.orig) return false
     if (filters.era && p.era !== filters.era) return false
+    if (filters.year != null && Number(p.year) !== filters.year) return false
     if (filters.type && (p.product_type || DEFAULT_PRODUCT_TYPE) !== filters.type) return false
     if (filters.most && !p.is_most_requested) return false
     if (filters.tags?.length && !filters.tags.every((t) => (p.tags ?? []).includes(t))) return false
@@ -58,6 +59,16 @@ export function filterProducts(products, filters = {}) {
     }
     return true
   })
+}
+
+/** Años de los productos publicados (los vendidos no cuentan), del más reciente al más antiguo. */
+export function availableYears(products) {
+  const years = new Set()
+  for (const p of products) {
+    const y = Number(p.year)
+    if (p.status === 'published' && p.year != null && p.year !== '' && Number.isInteger(y) && y > 0) years.add(y)
+  }
+  return [...years].sort((a, b) => b - a)
 }
 
 const SORTS = {
@@ -88,7 +99,7 @@ export function sortProducts(products, sort = 'new') {
 
 const LIST_KEYS = ['cat', 'sub', 'tags']
 const FLAG_KEYS = ['preorder', 'discount', 'most', 'sold']
-const NUM_KEYS = ['min', 'max']
+const NUM_KEYS = ['min', 'max', 'year']
 const ENUMS = { orig: LICENSE_TYPES, era: ['retro', 'moderna'], type: PRODUCT_TYPES, sort: Object.keys(SORTS) }
 
 export function filtersFromParams(params) {

@@ -19,6 +19,7 @@ const toForm = (row) => ({
   ...row,
   price: row.price ?? '',
   year: row.year ?? '',
+  weight: row.weight ?? '',
   variants: row.variants ?? [],
   tags: row.tags ?? [],
   images: row.images ?? [],

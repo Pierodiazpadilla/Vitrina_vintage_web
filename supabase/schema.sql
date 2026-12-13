@@ -19,6 +19,7 @@ create table if not exists public.products (
   tags text[] not null default '{}',
   editorial text,
   year smallint,
+  weight text, -- texto libre: "350 g", "1.2 kg"
   extras text,
   variants jsonb not null default '[]',
   featured_rank smallint,
@@ -1178,6 +1179,10 @@ $$;
 
 revoke execute on function public.set_active_site_background(uuid) from public, anon;
 grant execute on function public.set_active_site_background(uuid) to authenticated;
+
+-- ─────────────────────────── products: peso ───────────────────────────
+-- Ver supabase/migrations/20261213120000_product_weight.sql
+alter table public.products add column if not exists weight text;
 
 -- ─────────────────────────── Pasos manuales (una sola vez) ───────────────────────────
 -- 1. Authentication → Providers → Email: dejar ACTIVADO "Allow new users to sign up" (registro de clientes, Fase 4).

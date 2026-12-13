@@ -39,7 +39,7 @@ const union = (a = [], b = []) => [...new Set([...(a ?? []), ...(b ?? [])])]
 /** Columnas editables (lo que el formulario puede mandar). */
 export const EDITABLE = [
   'code', 'code_is_temp', 'title', 'price', 'discount_percent', 'category', 'is_original', 'license_type', 'era', 'condition',
-  'tags', 'variants', 'editorial', 'year', 'extras', 'stock', 'is_preorder', 'preorder_eta', 'images', 'image_url',
+  'tags', 'variants', 'editorial', 'year', 'weight', 'extras', 'stock', 'is_preorder', 'preorder_eta', 'images', 'image_url',
   'featured_rank', 'file_hashes', 'title_en', 'extras_en', 'condition_en', 'complementary_product_ids',
   'subcategory_id', 'filter_ids', 'product_type', 'is_most_requested',
 ]
@@ -79,7 +79,7 @@ export function toPatch(form) {
     const prices = patch.variants.map((v) => v.price).filter((n) => n > 0)
     if (prices.length) patch.price = Math.min(...prices)
   }
-  for (const k of ['title', 'condition', 'editorial', 'extras', 'preorder_eta', 'era', 'title_en', 'extras_en', 'condition_en']) {
+  for (const k of ['title', 'condition', 'editorial', 'weight', 'extras', 'preorder_eta', 'era', 'title_en', 'extras_en', 'condition_en']) {
     if (k in patch && typeof patch[k] === 'string') patch[k] = patch[k].trim() || null
   }
   if ('images' in patch) patch.image_url = patch.images?.[0]?.full ?? null

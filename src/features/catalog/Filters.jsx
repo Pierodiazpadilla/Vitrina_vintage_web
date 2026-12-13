@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { CATEGORIES } from '../../shared/catalogRules.js'
-import { filterProducts } from '../../shared/search.js'
+import { availableYears, filterProducts } from '../../shared/search.js'
 import { categoryLabel, tagLabel } from '../../shared/labels.js'
 import { translator } from '../../shared/i18n/index.js'
 import { fromDisplayAmount, toDisplayAmount, toUsd } from '../../shared/currency.js'
@@ -42,6 +42,9 @@ export function activeChips(filters, { lang = 'es', currency = 'PEN', rate } = {
   }
   if (filters.era) {
     chips.push({ key: 'era', label: t(filters.era === 'retro' ? 'filters.retro' : 'filters.modern'), clear: (f) => ({ ...f, era: undefined }) })
+  }
+  if (filters.year != null) {
+    chips.push({ key: 'year', label: t('filters.yearChip', { year: filters.year }), clear: (f) => ({ ...f, year: undefined }) })
   }
   for (const tag of filters.tags ?? []) {
     chips.push({ key: `tag-${tag}`, label: tagLabel(t, tag), clear: (f) => ({ ...f, tags: toggle(f.tags, tag) }) })
@@ -118,6 +121,7 @@ export function FilterFields({ filters, onChange, products }) {
   const cats = Object.keys(CATEGORIES).filter((c) => count({ cat: [c] }) > 0)
   const tags = STATE_TAGS.filter((t) => count({ tags: [t] }) > 0)
   const name = useId()
+  const years = availableYears(products)
   const { t, currency, lang } = useLocale()
   const set = (patch) => onChange({ ...filters, ...patch })
   const subsOf = Object.fromEntries(useCategoryList().map((c) => [c.slug, c.subcategories ?? []]))
@@ -163,6 +167,20 @@ export function FilterFields({ filters, onChange, products }) {
         <Radio name={`${name}-era`} checked={filters.era === 'retro'} onChange={() => set({ era: 'retro' })}>{t('filters.retro')}</Radio>
         <Radio name={`${name}-era`} checked={filters.era === 'moderna'} onChange={() => set({ era: 'moderna' })}>{t('filters.modern')}</Radio>
       </Group>
+      {years.length > 0 && (
+        <Group title={t('filters.year')}>
+          <label htmlFor={`${name}-year`} className="sr-only">{t('filters.year')}</label>
+          <select
+            id={`${name}-year`}
+            value={filters.year ?? ''}
+            onChange={(e) => set({ year: e.target.value ? Number(e.target.value) : undefined })}
+            className="vv-input min-h-[44px] font-mono"
+          >
+            <option value="">{t('filters.allYears')}</option>
+            {years.map((y) => <option key={y} value={y}>{y} ({count({ year: y })})</option>)}
+          </select>
+        </Group>
+      )}
       {tags.length > 0 && (
         <Group title={t('filters.state')}>
           {tags.map((tag) => (

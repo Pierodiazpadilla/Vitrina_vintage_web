@@ -30,7 +30,7 @@ export const warningLabel = (w) => WARNING_LABELS[w] ?? w
 const CompactContext = createContext(false)
 
 // Clases completas (Tailwind no ve clases armadas con plantillas).
-const SPAN = { 3: 'sm:col-span-3', 4: 'sm:col-span-4', 6: 'sm:col-span-6', 8: 'sm:col-span-8', 12: 'sm:col-span-12' }
+const SPAN = { 2: 'sm:col-span-2', 3: 'sm:col-span-3', 4: 'sm:col-span-4', 6: 'sm:col-span-6', 8: 'sm:col-span-8', 12: 'sm:col-span-12' }
 
 /** span: columnas que ocupa en la grilla de 12 (3 = un cuarto, 4 = un tercio, 6 = mitad, 12 = toda la fila). */
 function Field({ label, children, span = 6, wide = false, hint, className = '' }) {
@@ -257,13 +257,14 @@ export default function ProductForm({ value, onChange, errors = [], compact = fa
         </Field>
         <MostRequestedToggle checked={value.is_most_requested} onChange={(on) => set({ is_most_requested: on })} />
 
-        {/* Fila 3: precio, descuento, stock, año */}
+        {/* Fila 3: precio, descuento, stock, año y peso */}
         <Field label="Precio (S/)" span={3} hint={value.is_preorder ? 'En preventa puede quedar vacío' : undefined}>
           {input('price', { type: 'number', inputMode: 'decimal', min: 0, step: '0.01', className: 'font-mono' })}
         </Field>
-        <Field label="Descuento (%)" span={3}>{input('discount_percent', { type: 'number', min: 0, max: 90, className: 'font-mono' })}</Field>
-        <Field label="Stock" span={3}>{input('stock', { type: 'number', min: 0, className: 'font-mono' })}</Field>
-        <Field label="Año" span={3}>{input('year', { type: 'number', className: 'font-mono' })}</Field>
+        <Field label="Descuento (%)" span={2}>{input('discount_percent', { type: 'number', min: 0, max: 90, className: 'font-mono' })}</Field>
+        <Field label="Stock" span={2}>{input('stock', { type: 'number', min: 0, className: 'font-mono' })}</Field>
+        <Field label="Año" span={2}>{input('year', { type: 'number', className: 'font-mono' })}</Field>
+        <Field label="Peso" span={3}>{input('weight', { type: 'text', placeholder: '350 g', className: 'font-mono' })}</Field>
 
         {/* Fila 4: licencia, época, editorial */}
         <Field label={t('admin.license.label')} span={4}>
