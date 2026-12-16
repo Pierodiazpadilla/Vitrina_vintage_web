@@ -10,7 +10,8 @@ import CheckoutForm, { INITIAL_CHECKOUT, missingFields, updateCheckout } from '.
 import OrderSummary, { orderTotals } from './OrderSummary.jsx'
 import CouponBox, { useCoupon } from './CouponBox.jsx'
 import { useDhlRates } from '../../lib/dhlRates.js'
-import { OTHER_COUNTRY, dhlShipping } from '../../shared/dhl.js'
+import { OTHER_COUNTRY, dhlQuote } from '../../shared/dhl.js'
+import { useSettings } from '../../lib/storeSettings.js'
 import { useCustomer } from '../../lib/customer.jsx'
 import { subtotal } from '../../shared/pricing.js'
 import ProductImage from '../catalog/ProductImage.jsx'
@@ -54,7 +55,8 @@ export default function CartPanel() {
   const { t, money, total: totalText, text, options } = useLocale()
   const [notices, setNotices] = useState([])
   const [rawForm, setForm] = useState(loadDraft)
-  const { rates, loading: ratesLoading } = useDhlRates()
+  const { rates, zoneRates, loading: ratesLoading } = useDhlRates()
+  const settings = useSettings()
   // Un país guardado que ya no está activo se vuelve a pedir.
   const form = useMemo(() => (
     rates.length && rawForm.country && rawForm.country !== OTHER_COUNTRY && !rates.some((r) => r.country_code === rawForm.country)
@@ -118,7 +120,10 @@ export default function CartPanel() {
   const missing = items.length ? missingFields(form, t) : [t('missing.items')]
   if (items.length && couponState.status === 'checking') missing.push(t('missing.coupon'))
   if (items.length && form.location === 'extranjero' && ratesLoading) missing.push(t('missing.dhl'))
-  const shipping = dhlShipping(rates, form)
+  // DHL Emprende: peso del paquete × zona del país + Fuel + IGV (misma función que cobra la Edge Function)
+  const shipping = dhlQuote({ rates, zoneRates, settings, exchangeRate: options.rate, lines: items, ...form })
+  // más de 25 kg: carga pesada, se coordina por WhatsApp (sin cobro automático)
+  if (items.length && shipping?.exceedsMaxWeight && isOnlinePayment(form.paymentId)) missing.push(t('missing.dhlHeavy'))
   const ready = missing.length === 0
   const totals = orderTotals(items, form.paymentId, form.country, coupon, shipping?.pricePen)
   const online = isOnlinePayment(form.paymentId)
@@ -279,7 +284,7 @@ export default function CartPanel() {
               </ul>
 
               <hr className="vv-divider" />
-              <CheckoutForm value={form} onChange={setForm} hasPreorder={hasPreorder} rates={rates} />
+              <CheckoutForm value={form} onChange={setForm} hasPreorder={hasPreorder} rates={rates} shipping={shipping} />
               <CouponBox state={couponState} onNavigateAway={closePanel} />
               <div className="vv-box p-4">
                 <h3 className="mb-2 font-title text-base font-bold">{t('cart.summary')}</h3>
@@ -292,7 +297,7 @@ export default function CartPanel() {
         {!sent && !receipt && pay.phase !== 'form' && items.length > 0 && (
           <footer className="space-y-3 bg-card px-4 pb-4 pt-3" style={{ borderTop: 'var(--divider)' }}>
             <div className="flex items-baseline justify-between gap-4">
-              <span className="font-bold">{t(shipping ? 'summary.totalWithShipping' : 'summary.total')}</span>
+              <span className="font-bold">{t(shipping?.pricePen != null ? 'summary.totalWithShipping' : 'summary.total')}</span>
               <span className="whitespace-nowrap font-mono text-xl font-bold">
                 <span className="notranslate" translate="no">{options.currency === 'USD' ? totalText(totals.total, totals.surcharge.fixedUsd) : money(totals.total)}</span>
                 {options.currency !== 'USD' && totals.surcharge.fixedUsd > 0 && <span className="text-sm"> + ${totals.surcharge.fixedUsd} USD</span>}

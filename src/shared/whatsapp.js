@@ -67,16 +67,29 @@ const plainText = (s) => String(s ?? '').replace(/(https?:\/\/|www\.)\S+/gi, '')
 /** País del envío DHL ({ name_es, name_en }) en el idioma pedido. */
 export const shippingCountry = (shipping, lang = 'es') => plainText((lang === 'en' && shipping?.name_en) || shipping?.name_es)
 
+/** Envío DHL con monto (los de carga pesada, sobre 25 kg, no tienen y se coordinan). */
+const pricedShipping = (shipping) => shipping != null && shipping.pricePen != null && !shipping.exceedsMaxWeight
+
+/** "0.70 kg → tramo 1.0 kg". */
+export const dhlWeightText = (t, shipping) => t('wa.dhlWeight', {
+  weight: `${Number(shipping.totalWeightKg).toFixed(2)} kg`,
+  billed: `${Number(shipping.billedWeightKg).toFixed(1)} kg`,
+})
+
 function deliveryText(c, order) {
   const delivery = deliveryById(order.deliveryId)
   if (!delivery) return c.t('wa.toCoordinate')
   const label = deliveryLabel(c.t, delivery)
-  const note = order.shipping ? c.t('wa.shippingIncluded') : deliveryMessageNote(c.t, delivery)
+  const note = pricedShipping(order.shipping)
+    ? c.t('wa.shippingIncluded')
+    : order.shipping?.exceedsMaxWeight
+      ? c.t('wa.dhlHeavy', { weight: `${Number(order.shipping.totalWeightKg).toFixed(2)} kg` })
+      : deliveryMessageNote(c.t, delivery)
   if (delivery.id === 'punto-lima') {
     return `${label} — ${order.pickupPoint || c.t('wa.pointToCoordinate')} (${note})`
   }
   const place = order.location === 'extranjero'
-    ? [order.city, order.shipping ? shippingCountry(order.shipping, c.lang) : countryLabel(c.t, order.country)].filter(Boolean).join(', ')
+    ? [order.city, order.shipping?.name_es ? shippingCountry(order.shipping, c.lang) : countryLabel(c.t, order.country)].filter(Boolean).join(', ')
     : order.city
   return `${label} — ${place || c.t('wa.toIndicate')} (${note})`
 }
@@ -91,20 +104,23 @@ function amountLines(c, order, sub) {
   const method = paymentById(order.paymentId)
   const label = method ? paymentLabel(c.t, method) : c.t('wa.toCoordinate')
   const discount = couponDiscount(order.coupon, sub)
-  const shipping = order.shipping ? round2(Number(order.shipping.pricePen) || 0) : 0
+  const priced = pricedShipping(order.shipping)
+  const shipping = priced ? round2(Number(order.shipping.pricePen) || 0) : 0
   // la pasarela cobra sobre todo el depósito: productos menos cupón más envío DHL
   const base = round2(sub - discount + shipping)
   const s = surchargeFor(order.paymentId, base, order.country)
   const total = round2(base + s.amount)
   const bold = (key) => `*${c.t(key)}:*`
   const lines = []
-  if (order.shipping || discount > 0 || s.percent > 0 || s.fixedUsd > 0) lines.push(`${bold('wa.subtotal')} ${c.money(sub)}`)
+  if (priced || discount > 0 || s.percent > 0 || s.fixedUsd > 0) lines.push(`${bold('wa.subtotal')} ${c.money(sub)}`)
   if (discount > 0) {
     // en dólares se deja el descuento en soles como referencia, igual que el total
     const ref = c.opts.currency === 'USD' ? ` (-${formatPen(discount)})` : ''
     lines.push(`${bold('wa.coupon')} ${normalizeCode(order.coupon.code)} — -${c.money(discount)}${ref}`)
   }
-  if (order.shipping) lines.push(`${bold('wa.dhl')} ${shippingCountry(order.shipping, c.lang)} — ${c.money(shipping)}`)
+  if (priced) {
+    lines.push(`${bold('wa.dhl')} ${shippingCountry(order.shipping, c.lang)} — ${c.money(shipping)} (${dhlWeightText(c.t, order.shipping)})`)
+  }
   if (s.percent > 0 || s.fixedUsd > 0) {
     const parts = []
     if (s.percent > 0) parts.push(`${c.money(s.amount)} (${label} +${s.percent}%)`)

@@ -40,9 +40,11 @@ const CHECKOUT = {
 }
 
 const RATES = [
-  { country_code: 'US', country_name_es: 'Estados Unidos', country_name_en: 'United States', price_pen: '240.00', is_active: true },
-  { country_code: 'CL', country_name_es: 'Chile', country_name_en: 'Chile', price_pen: 180, is_active: false },
+  { country_code: 'US', country_name_es: 'Estados Unidos', country_name_en: 'United States', zone: 1, is_active: true },
+  { country_code: 'CL', country_name_es: 'Chile', country_name_en: 'Chile', zone: 1, is_active: false },
 ]
+// tramo 1.0 kg del tarifario oficial (numeric llega como texto)
+const ZONE_RATES = [{ weight_kg: '1.0', zone_1_usd: '49.88', zone_2_usd: '58.20', zone_3_usd: '67.01', zone_4_usd: '77.37' }]
 
 describe('montos para Izipay', () => {
   it('toCents redondea a céntimos enteros sin errores de coma flotante', () => {
@@ -165,14 +167,28 @@ describe('orderAmounts: mismas reglas que el carrito', () => {
     expect(a).toMatchObject({ subtotal_pen: 350, shipping_pen: 0, discount_pen: 0, total_pen: 350, total_charged: 350, amount_cents: 35000, currency: 'PEN', coupon_code: null })
   })
 
-  it('cupón y DHL publicado: igual que orderTotals del carrito', () => {
+  it('cupón y DHL Emprende (peso × zona + Fuel + IGV): igual que orderTotals del carrito', () => {
     const checkout = { ...CHECKOUT, location: 'extranjero', country: 'US', deliveryId: 'dhl', pickupPoint: '', city: 'Miami' }
     const coupon = { code: 'FIJO20', discountPen: 20 }
-    const a = orderAmounts({ lines, checkout, rateRows: RATES, usdRate: 3.75, coupon, currency: 'PEN' })
-    const cart = orderTotals(lines, 'izipay', 'US', coupon, 240)
+    // 3 álbumes sin peso cargado × 0.35 kg = 1.05 kg → tramo 1.5 kg; solo hay tramo 1.0 → sin tarifa
+    expect(orderAmounts({ lines, checkout, rateRows: RATES, zoneRateRows: ZONE_RATES, usdRate: 3.75 }).shipping).toBe(null)
+    const light = lines.map((l) => ({ ...l, product: { ...l.product, weight: '300 g' } })) // 0.90 kg → tramo 1.0
+    const a = orderAmounts({ lines: light, checkout, rateRows: RATES, zoneRateRows: ZONE_RATES, usdRate: 3.75, coupon, currency: 'PEN' })
+    // 49.88 × 1.43 × 1.18 = 84.17 USD → × 3.75 = S/ 315.64
+    const cart = orderTotals(light, 'izipay', 'US', coupon, 315.64)
     expect(a.total_pen).toBe(cart.total)
-    expect(a).toMatchObject({ subtotal_pen: 350, discount_pen: 20, shipping_pen: 240, total_pen: 570, amount_cents: 57000, coupon_code: 'FIJO20' })
-    expect(a.shipping).toMatchObject({ code: 'US', pricePen: 240 })
+    expect(a).toMatchObject({ subtotal_pen: 350, discount_pen: 20, shipping_pen: 315.64, total_pen: 645.64, amount_cents: 64564, coupon_code: 'FIJO20' })
+    expect(a.shipping).toMatchObject({ code: 'US', zone: 1, totalWeightKg: 0.9, billedWeightKg: 1, totalUsd: 84.17, pricePen: 315.64 })
+    expect(deliveryDetails(checkout, a.shipping).dhl).toMatchObject({ country: 'US', zone: 1, billed_weight_kg: 1, total_usd: 84.17, price_pen: 315.64 })
+  })
+
+  it('más de 25 kg: marca carga pesada y no suma envío (la Edge Function no cobra)', () => {
+    const checkout = { ...CHECKOUT, location: 'extranjero', country: 'US', deliveryId: 'dhl', pickupPoint: '', city: 'Miami' }
+    const heavy = [{ product: product({ price: 250, weight: '26 kg' }), variant: null, qty: 1 }]
+    const a = orderAmounts({ lines: heavy, checkout, rateRows: RATES, zoneRateRows: ZONE_RATES, usdRate: 3.75 })
+    expect(a.shipping).toMatchObject({ exceedsMaxWeight: true, totalWeightKg: 26, pricePen: null })
+    expect(a.shipping_pen).toBe(0)
+    expect(deliveryDetails(checkout, a.shipping).dhl).toBeUndefined()
   })
 
   it('en USD cobra el total convertido con el tipo de cambio de la tienda', () => {
@@ -182,7 +198,7 @@ describe('orderAmounts: mismas reglas que el carrito', () => {
 
   it('un destino DHL inactivo u "Otro país" no suma envío (se cotiza aparte)', () => {
     const checkout = { ...CHECKOUT, location: 'extranjero', country: 'CL', deliveryId: 'dhl', pickupPoint: '', city: 'Santiago' }
-    expect(orderAmounts({ lines, checkout, rateRows: RATES, usdRate: 3.75 }).shipping_pen).toBe(0)
+    expect(orderAmounts({ lines, checkout, rateRows: RATES, zoneRateRows: ZONE_RATES, usdRate: 3.75 }).shipping_pen).toBe(0)
   })
 
   it('el cupón nunca deja el total negativo ni se registra si no descuenta', () => {

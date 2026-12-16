@@ -15,7 +15,7 @@ import {
 } from '../../shared/checkoutRules.js'
 import { translator } from '../../shared/i18n/index.js'
 import { countryLabel, deliveryLabel, deliveryNote, locationLabel, paymentLabel, paymentNote } from '../../shared/labels.js'
-import { OTHER_COUNTRY, dhlCountryOptions, dhlShipping } from '../../shared/dhl.js'
+import { OTHER_COUNTRY, dhlCountryOptions, formatKg } from '../../shared/dhl.js'
 import { useLocale } from '../../lib/locale.jsx'
 
 export { NAME_MAX, CITY_MAX }
@@ -81,14 +81,27 @@ function Step({ title, children }) {
   )
 }
 
-export default function CheckoutForm({ value, onChange, hasPreorder, rates = [] }) {
+/** Texto de ayuda bajo el país: peso estimado, tramo y costo, carga pesada o "a cotizar". */
+export function dhlHelpText(t, money, shipping, country) {
+  if (shipping?.exceedsMaxWeight) return t('dhl.heavy', { weight: formatKg(shipping.totalWeightKg) })
+  if (shipping) {
+    return t('dhl.estimate', {
+      weight: formatKg(shipping.totalWeightKg),
+      billed: formatKg(shipping.billedWeightKg, 1),
+      amount: money(shipping.pricePen),
+    })
+  }
+  return t(country === OTHER_COUNTRY ? 'dhl.quote' : 'dhl.choose')
+}
+
+/** `shipping`: el envío DHL ya calculado por el panel (dhlQuote), para no repetir el cálculo aquí. */
+export default function CheckoutForm({ value, onChange, hasPreorder, rates = [], shipping = null }) {
   const id = useId()
   const { t, money, lang } = useLocale()
   // Sin tarifas cargadas se ofrecen todos los países con el envío a cotizar.
   const countries = rates.length
     ? dhlCountryOptions(rates, lang)
-    : COUNTRIES.map((c) => ({ code: c.code, name: countryLabel(t, c.code), pricePen: null }))
-  const shipping = dhlShipping(rates, value)
+    : COUNTRIES.map((c) => ({ code: c.code, name: countryLabel(t, c.code), zone: null }))
   const set = (patch) => onChange(updateCheckout(value, patch))
   const deliveries = deliveryOptionsFor(value.location)
   const payments = paymentMethodsFor(value.location, value.deliveryId)
@@ -126,16 +139,19 @@ export default function CheckoutForm({ value, onChange, hasPreorder, rates = [] 
               <option value="">{t('checkout.chooseCountry')}</option>
               {countries.map((c) => (
                 <option key={c.code} value={c.code}>
-                  {c.name ?? t('dhl.otherCountry')}{c.pricePen != null ? ` — ${money(c.pricePen)}` : ''}
+                  {c.name ?? t('dhl.otherCountry')}{c.zone ? ` — ${t('dhl.zoneShort', { zone: c.zone })}` : ''}
                 </option>
               ))}
             </select>
           </label>
             {rates.length > 0 && (
-              <span id={`${id}-dhl-help`} className="mt-1 block text-sm text-muted" aria-live="polite">
-                {shipping
-                  ? t('dhl.added', { amount: money(shipping.pricePen) })
-                  : t(value.country === OTHER_COUNTRY ? 'dhl.quote' : 'dhl.choose')}
+              <span
+                id={`${id}-dhl-help`}
+                className={`mt-1 block text-sm ${shipping?.exceedsMaxWeight ? 'font-bold' : 'text-muted'}`}
+                aria-live="polite"
+                data-testid="dhl-help"
+              >
+                {dhlHelpText(t, money, shipping, value.country)}
               </span>
             )}
           </div>
@@ -184,6 +200,9 @@ export default function CheckoutForm({ value, onChange, hasPreorder, rates = [] 
             badge={t('izipay.badge')}
           />
         ))}
+        {isOnline && shipping?.exceedsMaxWeight && (
+          <p className="text-sm font-bold" role="note" data-testid="izipay-heavy-note">{t('izipay.heavy')}</p>
+        )}
         {isOnline && value.deliveryId !== 'punto-lima' && !shipping && (
           <p className="text-sm text-muted" data-testid="izipay-shipping-note">{t('izipay.shippingApart')}</p>
         )}

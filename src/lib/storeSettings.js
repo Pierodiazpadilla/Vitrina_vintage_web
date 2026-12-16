@@ -5,12 +5,14 @@ import { createContext, createElement, useContext, useEffect, useState } from 'r
 import { safeStorage } from './storage.js'
 import { DEFAULT_USD_RATE, isValidRate } from '../shared/currency.js'
 import { DEFAULT_MASCOT_VARIANT, MASCOT_VARIANTS } from '../shared/taxonomy.js'
+import { DHL_DEFAULTS, dhlParams } from '../shared/orderTotals.js'
 
-export const SETTINGS_CACHE_KEY = 'vv:settings:v2'
+export const SETTINGS_CACHE_KEY = 'vv:settings:v3'
 export const DEFAULT_SETTINGS = Object.freeze({
   usd_exchange_rate: DEFAULT_USD_RATE,
   mascot_variant: DEFAULT_MASCOT_VARIANT,
   background_image_url: null,
+  ...DHL_DEFAULTS,
 })
 
 /** Normaliza una fila (numeric llega como texto); un valor inválido cae al default. */
@@ -21,6 +23,12 @@ export function normalizeSettings(row) {
     usd_exchange_rate: isValidRate(rate) ? rate : DEFAULT_USD_RATE,
     mascot_variant: MASCOT_VARIANTS.includes(row?.mascot_variant) ? row.mascot_variant : DEFAULT_MASCOT_VARIANT,
     background_image_url: /^(https?:\/\/|\/)/.test(bg) ? bg : null,
+    // tarifario DHL Emprende: Fuel %, IGV % y peso por producto sin dato (inválido → default)
+    ...(({ fuelPct, igvPct, defaultItemKg }) => ({
+      dhl_fuel_surcharge_pct: fuelPct,
+      dhl_igv_pct: igvPct,
+      dhl_default_item_weight_kg: defaultItemKg,
+    }))(dhlParams(row ?? {})),
   }
 }
 
@@ -29,7 +37,7 @@ export async function fetchStoreSettings(client) {
   if (client === undefined) client = (await import('./supabase.js')).supabase
   if (!client) return { ...DEFAULT_SETTINGS }
   const [settings, background] = await Promise.all([
-    client.from('store_settings').select('usd_exchange_rate, mascot_variant').eq('id', 1).maybeSingle(),
+    client.from('store_settings').select('usd_exchange_rate, mascot_variant, dhl_fuel_surcharge_pct, dhl_igv_pct, dhl_default_item_weight_kg').eq('id', 1).maybeSingle(),
     // La RLS solo deja ver el activo; si la tabla falla, la tienda sigue con el fondo base.
     client.from('site_backgrounds').select('image_url').eq('is_active', true).limit(1).maybeSingle(),
   ])

@@ -19,7 +19,8 @@ import {
 import { normalizeValidation } from '../../../src/shared/coupons.js'
 import { cancelTokenFor, safeEqual } from '../../../src/shared/izipayHash.js'
 
-const PRODUCT_COLUMNS = 'id, code, title, price, discount_percent, variants, stock, is_preorder, status'
+const PRODUCT_COLUMNS = 'id, code, title, price, discount_percent, variants, stock, is_preorder, status, weight'
+const SETTINGS_COLUMNS = 'usd_exchange_rate, dhl_fuel_surcharge_pct, dhl_igv_pct, dhl_default_item_weight_kg'
 
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
@@ -66,13 +67,14 @@ Deno.serve(async (req: Request) => {
   await admin.rpc('release_expired_reservations')
 
   const codes = [...new Set(lines.map((l) => l.code))]
-  const [productsRes, ratesRes, settingsRes] = await Promise.all([
+  const [productsRes, ratesRes, zonesRes, settingsRes] = await Promise.all([
     admin.from('products').select(PRODUCT_COLUMNS).in('code', codes),
-    admin.from('dhl_shipping_rates').select('country_code, country_name_es, country_name_en, price_pen, is_active').eq('is_active', true),
-    admin.from('store_settings').select('usd_exchange_rate').eq('id', 1).maybeSingle(),
+    admin.from('dhl_shipping_rates').select('country_code, country_name_es, country_name_en, zone, is_active').eq('is_active', true),
+    admin.from('dhl_zone_rates').select('weight_kg, zone_1_usd, zone_2_usd, zone_3_usd, zone_4_usd'),
+    admin.from('store_settings').select(SETTINGS_COLUMNS).eq('id', 1).maybeSingle(),
   ])
-  if (productsRes.error || ratesRes.error || settingsRes.error) {
-    console.error('izipay-create-payment: lectura', productsRes.error ?? ratesRes.error ?? settingsRes.error)
+  if (productsRes.error || ratesRes.error || zonesRes.error || settingsRes.error) {
+    console.error('izipay-create-payment: lectura', productsRes.error ?? ratesRes.error ?? zonesRes.error ?? settingsRes.error)
     return json({ error: 'server_error' }, 500)
   }
 
@@ -100,10 +102,14 @@ Deno.serve(async (req: Request) => {
     lines: priced.lines,
     checkout,
     rateRows: ratesRes.data,
+    zoneRateRows: zonesRes.data,
+    settings: settingsRes.data ?? {},
     usdRate: settingsRes.data?.usd_exchange_rate,
     coupon,
     currency,
   })
+  // Más de 25 kg: DHL Emprende no lo cubre; se coordina por WhatsApp como carga pesada.
+  if (amounts.shipping?.exceedsMaxWeight) return json({ error: 'dhl_too_heavy', total_weight_kg: amounts.shipping.totalWeightKg }, 422)
   if (!(amounts.amount_cents > 0)) return json({ error: 'zero_total' }, 422)
 
   const { data: order, error: insertError } = await admin

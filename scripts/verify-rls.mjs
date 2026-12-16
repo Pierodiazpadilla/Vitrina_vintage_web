@@ -78,7 +78,7 @@ else if (validation.data?.valid !== false || validation.data?.reason !== 'not_fo
 }
 
 // ─────────────── dhl_shipping_rates ───────────────
-const dhlActive = await supabase.from('dhl_shipping_rates').select('country_code, price_pen').limit(1)
+const dhlActive = await supabase.from('dhl_shipping_rates').select('country_code, zone').limit(1)
 if (dhlActive.error) failures.push(`select de dhl_shipping_rates devolvió error: ${dhlActive.error.message}`)
 else if (!dhlActive.data.length) failures.push('anon no ve ningún destino DHL activo')
 
@@ -86,18 +86,32 @@ const dhlHidden = await supabase.from('dhl_shipping_rates').select('id').eq('is_
 if (dhlHidden.error) failures.push(`select de destinos DHL inactivos devolvió error: ${dhlHidden.error.message}`)
 else if (dhlHidden.data.length) failures.push(`anon ve ${dhlHidden.data.length} destinos DHL inactivos`)
 
-const dhlRow = { country_code: 'RLS-TEST', country_name_es: 'rls', country_name_en: 'rls', price_pen: 1 }
+const dhlRow = { country_code: 'RLS-TEST', country_name_es: 'rls', country_name_en: 'rls', zone: 1 }
 /** Intenta escribir sin permiso, sin arriesgar las tarifas reales. */
 async function checkDhlWrites(client, who) {
   const insert = await client.from('dhl_shipping_rates').insert(dhlRow)
   if (!insert.error) failures.push(`${who} pudo insertar en dhl_shipping_rates`)
-  const sample = await client.from('dhl_shipping_rates').select('country_code, price_pen').limit(1).maybeSingle()
+  const sample = await client.from('dhl_shipping_rates').select('country_code, zone').limit(1).maybeSingle()
   if (!sample.data) return
-  // mismo precio: si la RLS fallara, la tarifa real no cambia
-  const update = await client.from('dhl_shipping_rates').update({ price_pen: sample.data.price_pen }).eq('country_code', sample.data.country_code).select('id')
+  // misma zona: si la RLS fallara, el destino real no cambia
+  const update = await client.from('dhl_shipping_rates').update({ zone: sample.data.zone }).eq('country_code', sample.data.country_code).select('id')
   if (!update.error && update.data?.length) failures.push(`${who} pudo editar dhl_shipping_rates`)
   const del = await client.from('dhl_shipping_rates').delete().eq('country_code', 'RLS-TEST').select('id')
   if (who === 'anon' ? !del.error : del.data?.length) failures.push(`${who} pudo borrar en dhl_shipping_rates`)
+
+  // dhl_zone_rates: lectura pública, escritura solo admin (mismo valor: si la RLS fallara, la tarifa no cambia)
+  const zones = await client.from('dhl_zone_rates').select('weight_kg, zone_1_usd')
+  if (zones.error) failures.push(`${who}: select de dhl_zone_rates devolvió error: ${zones.error.message}`)
+  else if (zones.data.length !== 50) failures.push(`${who} ve ${zones.data.length} tramos de dhl_zone_rates (se esperaban 50)`)
+  const zInsert = await client.from('dhl_zone_rates').insert({ weight_kg: 25.5, zone_1_usd: 1, zone_2_usd: 1, zone_3_usd: 1, zone_4_usd: 1 })
+  if (!zInsert.error) failures.push(`${who} pudo insertar en dhl_zone_rates`)
+  const first = zones.data?.[0]
+  if (first) {
+    const zUpdate = await client.from('dhl_zone_rates').update({ zone_1_usd: first.zone_1_usd }).eq('weight_kg', first.weight_kg).select('weight_kg')
+    if (!zUpdate.error && zUpdate.data?.length) failures.push(`${who} pudo editar dhl_zone_rates`)
+  }
+  const zDelete = await client.from('dhl_zone_rates').delete().eq('weight_kg', 25.5).select('weight_kg')
+  if (who === 'anon' ? !zDelete.error : zDelete.data?.length) failures.push(`${who} pudo borrar en dhl_zone_rates`)
 }
 await checkDhlWrites(supabase, 'anon')
 

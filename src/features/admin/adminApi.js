@@ -5,7 +5,8 @@ import { validateForPublish } from '../../shared/validation.js'
 import { removedImages, storagePathsOf } from '../../shared/imageList.js'
 import { BANNER_EDGE_STYLES, DEFAULT_EDGE_STYLE, normalizeLink, storagePathFromUrl } from '../../shared/banners.js'
 import { parseRate } from '../../shared/currency.js'
-import { parseDhlForm, parsePrice } from '../../shared/dhl.js'
+import { parseDhlForm, parseDhlParams, parseUsd } from '../../shared/dhl.js'
+import { DHL_ZONES } from '../../shared/orderTotals.js'
 import { parseCouponForm } from '../../shared/coupons.js'
 import { licenseFromBool } from '../../shared/license.js'
 import { DEFAULT_PRODUCT_TYPE, MASCOT_VARIANTS, PRODUCT_TYPES, TAXON_TABLES, parseTaxonForm } from '../../shared/taxonomy.js'
@@ -528,16 +529,36 @@ export function createAdminApi(client = supabase, deps = {}) {
       return data
     },
 
-    /** Cambios puntuales: precio (en soles) y activar/desactivar. */
+    /** Cambios puntuales: zona DHL (1–4) y activar/desactivar. */
     async updateDhlRate(id, patch) {
       const allowed = {}
       if ('is_active' in patch) allowed.is_active = !!patch.is_active
-      if ('price_pen' in patch) {
-        const parsed = parsePrice(patch.price_pen)
-        if (!parsed.ok) throw new Error(parsed.error)
-        allowed.price_pen = parsed.value
+      if ('zone' in patch) {
+        const zone = Number(patch.zone)
+        if (!DHL_ZONES.includes(zone)) throw new Error('La zona debe ser 1, 2, 3 o 4.')
+        allowed.zone = zone
       }
       return must(await client.from('dhl_shipping_rates').update(allowed).eq('id', id).select('*').single())
+    },
+
+    /** Los 50 tramos de peso × zona (USD) de DHL Emprende. */
+    listZoneRates() {
+      return client.from('dhl_zone_rates').select('*').order('weight_kg', { ascending: true }).then(must)
+    },
+
+    /** Cambia la tarifa base en USD de un tramo y zona. */
+    async updateZoneRate(weightKg, zone, input) {
+      if (!DHL_ZONES.includes(Number(zone))) throw new Error('La zona debe ser 1, 2, 3 o 4.')
+      const parsed = parseUsd(input)
+      if (!parsed.ok) throw new Error(parsed.error)
+      return must(await client.from('dhl_zone_rates').update({ [`zone_${zone}_usd`]: parsed.value }).eq('weight_kg', weightKg).select('*').single())
+    },
+
+    /** Fuel %, IGV % y peso por defecto (kg) del tarifario DHL. */
+    async updateDhlParams(form) {
+      const parsed = parseDhlParams(form)
+      if (!parsed.ok) throw new ValidationError(parsed.errors)
+      return must(await client.from('store_settings').update(parsed.value).eq('id', 1).select('*').single())
     },
 
     async deleteDhlRate(id) {

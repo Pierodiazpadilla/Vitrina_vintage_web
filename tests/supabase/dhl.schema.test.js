@@ -19,10 +19,50 @@ describe('dhl_shipping_rates', () => {
       expect(migration).toMatch(new RegExp(`for ${op} to authenticated (using|with check) \\(public\\.is_admin\\(\\)\\)`))
     }
   })
-  it('precarga destinos sin pisar ediciones y es igual a schema.sql', () => {
-    for (const c of ['us', 'mx', 'cl', 'co', 'ar', 'es', 'it', 'jp', 'ca', 'gb']) expect(migration).toContain(`('${c}',`)
-    expect(migration).toContain('on conflict (country_code) do nothing')
-    expect(flat).toContain(migration)
+  it('schema.sql lleva la tabla original; la precarga de precios la reemplaza DHL Emprende', () => {
+    expect(flat).toContain(migration.slice(0, migration.indexOf('insert into public.dhl_shipping_rates')).trim())
+    expect(flat).not.toContain("('us', 'estados unidos', 'united states', 'norteamérica', 240")
   })
   it('verify-rls revisa la tabla', () => expect(verify).toContain("from('dhl_shipping_rates')"))
+})
+
+const emprende = flatten(readFileSync('supabase/migrations/20261216130000_dhl_emprende_zones.sql', 'utf8')).trim()
+
+describe('DHL Emprende: tarifas por peso y zona', () => {
+  it('dhl_zone_rates: 4 zonas en USD, tramos de 0.5 kg entre 0.5 y 25', () => {
+    expect(emprende).toContain('create table if not exists public.dhl_zone_rates')
+    expect(emprende).toContain('weight_kg numeric(4,1) primary key check (weight_kg >= 0.5 and weight_kg <= 25.0)')
+    for (const z of [1, 2, 3, 4]) expect(emprende).toContain(`zone_${z}_usd numeric(10,2) not null check (zone_${z}_usd >= 0)`)
+    expect(emprende).toContain('check (weight_kg * 2 = trunc(weight_kg * 2))')
+  })
+  it('RLS: lectura pública, escritura solo is_admin()', () => {
+    expect(emprende).toContain('alter table public.dhl_zone_rates enable row level security')
+    expect(emprende).toContain('for select to anon, authenticated using (true)')
+    expect(emprende).toContain('for insert to authenticated with check (public.is_admin())')
+    expect(emprende).toContain('for update to authenticated using (public.is_admin()) with check (public.is_admin())')
+    expect(emprende).toContain('for delete to authenticated using (public.is_admin())')
+  })
+  it('precarga los 50 tramos oficiales (0.5 → 25.0 kg)', () => {
+    const tramos = emprende.match(/\((\d+\.\d), \d+\.\d{2}, \d+\.\d{2}, \d+\.\d{2}, \d+\.\d{2}\)/g)
+    expect(tramos).toHaveLength(50)
+    expect(emprende).toContain('(0.5, 49.63, 58.20, 67.01, 76.60)')
+    expect(emprende).toContain('(25.0, 281.02, 276.51, 286.00, 332.54)')
+  })
+  it('países con zona entera 1–4 y precio por país opcional', () => {
+    expect(emprende).toContain('check (zone in (1, 2, 3, 4))')
+    expect(emprende).toContain('alter column price_pen drop not null')
+    for (const [c, z] of [['us', 1], ['mx', 1], ['es', 2], ['gb', 2], ['jp', 3], ['cn', 3], ['au', 4], ['ae', 4]]) {
+      expect(emprende).toMatch(new RegExp(`\\('${c}', '[^']+', '[^']+', ${z}, true\\)`))
+    }
+    expect(emprende).toContain('on conflict (country_code) do update set')
+  })
+  it('store_settings: Fuel 43 %, IGV 18 % y peso por defecto 0.35 kg', () => {
+    expect(emprende).toContain('add column if not exists dhl_fuel_surcharge_pct numeric(6,2) not null default 43.00')
+    expect(emprende).toContain('add column if not exists dhl_igv_pct numeric(6,2) not null default 18.00')
+    expect(emprende).toContain('add column if not exists dhl_default_item_weight_kg numeric(6,3) not null default 0.35')
+  })
+  it('está en schema.sql y verify-rls revisa dhl_zone_rates', () => {
+    expect(flat).toContain(emprende)
+    expect(verify).toContain("from('dhl_zone_rates')")
+  })
 })

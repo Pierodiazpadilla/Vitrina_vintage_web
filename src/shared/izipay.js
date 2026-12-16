@@ -3,7 +3,7 @@
 // del carrito (pricing.js, orderTotals.js, dhl.js, checkoutRules.js) y el navegador para mostrar montos.
 import { maxQty, round2, unitPrice } from './pricing.js'
 import { orderTotals } from './orderTotals.js'
-import { dhlShipping, normalizeRates } from './dhl.js'
+import { dhlQuote, normalizeRates, normalizeZoneRates } from './dhl.js'
 import {
   CITY_MAX,
   IZIPAY_PAYMENT_ID,
@@ -128,14 +128,22 @@ export function priceLines(lines, products) {
 }
 
 /**
- * Montos finales del pedido: mismas reglas que el carrito (cupón sobre el subtotal, envío DHL publicado sumado,
- * sin recargo para Izipay) y el total convertido a la moneda que se cobra.
- * @param {{ lines, checkout, rateRows, usdRate, coupon: {code, discountPen}|null, currency }} input
+ * Montos finales del pedido: mismas reglas que el carrito (cupón sobre el subtotal, envío DHL Emprende por peso y
+ * zona con Fuel + IGV, sin recargo para Izipay) y el total convertido a la moneda que se cobra.
+ * Si el paquete pasa de 25 kg, `shipping.exceedsMaxWeight` es true: la Edge Function no cobra (carga pesada).
+ * @param {{ lines, checkout, rateRows, zoneRateRows, settings, usdRate, coupon: {code, discountPen}|null, currency }} input
  */
-export function orderAmounts({ lines, checkout, rateRows = [], usdRate, coupon = null, currency = 'PEN' }) {
+export function orderAmounts({ lines, checkout, rateRows = [], zoneRateRows = [], settings = {}, usdRate, coupon = null, currency = 'PEN' }) {
   const rate = safeRate(usdRate)
-  const shipping = dhlShipping(normalizeRates(rateRows), checkout)
-  const totals = orderTotals(lines, IZIPAY_PAYMENT_ID, checkout.country, coupon, shipping?.pricePen ?? 0)
+  const shipping = dhlQuote({
+    rates: normalizeRates(rateRows),
+    zoneRates: normalizeZoneRates(zoneRateRows),
+    settings,
+    exchangeRate: rate,
+    lines,
+    ...checkout,
+  })
+  const totals = orderTotals(lines, IZIPAY_PAYMENT_ID, checkout.country, coupon, shipping?.exceedsMaxWeight ? 0 : shipping?.pricePen ?? 0)
   const totalCharged = chargedAmount(totals.total, currency, rate)
   return {
     shipping,
@@ -157,7 +165,21 @@ export function deliveryDetails(checkout, shipping) {
   if (checkout.pickupPoint) out.pickup_point = checkout.pickupPoint
   if (checkout.city) out.city = checkout.city
   if (checkout.country) out.country = checkout.country
-  if (shipping) out.dhl = { country: shipping.code, name_es: shipping.name_es, price_pen: shipping.pricePen }
+  if (shipping && !shipping.exceedsMaxWeight) {
+    out.dhl = {
+      country: shipping.code,
+      name_es: shipping.name_es,
+      zone: shipping.zone,
+      total_weight_kg: shipping.totalWeightKg,
+      billed_weight_kg: shipping.billedWeightKg,
+      base_usd: shipping.baseUsd,
+      fuel_pct: shipping.fuelPct,
+      igv_pct: shipping.igvPct,
+      total_usd: shipping.totalUsd,
+      price_pen: shipping.pricePen,
+      exchange_rate: shipping.exchangeRate,
+    }
+  }
   return out
 }
 
