@@ -167,6 +167,29 @@ if (!wishInsert.error) failures.push('anon pudo insertar en wishlist_items')
 const wishDelete = await supabase.from('wishlist_items').delete().neq('id', '00000000-0000-0000-0000-000000000000').select('id')
 if (!wishDelete.error && wishDelete.data?.length) failures.push('anon pudo borrar favoritos')
 
+// ─────────────── Pagos Izipay: pedidos (orders) y RPC de stock ───────────────
+const ordersRead = await supabase.from('orders').select('id, customer_email').limit(1)
+if (!blocked(ordersRead)) failures.push('anon puede leer orders (datos de compradores expuestos)')
+const orderInsert = await supabase.from('orders').insert({
+  customer_name: 'rls', customer_email: 'rls@example.com', customer_phone: '999999999', delivery_method: 'punto-lima',
+  items: [{ product_id: anyProduct.data?.id ?? null, code: 'RLS', qty: 1 }], currency: 'PEN', exchange_rate: 3.75,
+  subtotal_pen: 1, shipping_pen: 0, discount_pen: 0, total_pen: 1, total_charged: 1,
+})
+if (!orderInsert.error) failures.push('anon pudo crear un pedido (solo las Edge Functions con service role)')
+const orderUpdate = await supabase.from('orders').update({ status: 'paid' }).neq('id', '00000000-0000-0000-0000-000000000000').select('id')
+if (!orderUpdate.error && orderUpdate.data?.length) failures.push('anon pudo marcar pedidos como pagados')
+const orderDelete = await supabase.from('orders').delete().neq('id', '00000000-0000-0000-0000-000000000000').select('id')
+if (!orderDelete.error && orderDelete.data?.length) failures.push('anon pudo borrar pedidos')
+for (const [fn, args] of [
+  ['confirm_izipay_order_paid', { p_order_code: 'VV-0000-0000', p_amount_cents: 1, p_currency: 'PEN', p_transaction_id: 'x', p_uuid: 'x', p_raw_status: 'x' }],
+  ['reserve_order_stock', { p_order_id: '00000000-0000-0000-0000-000000000000', p_minutes: 15 }],
+  ['release_order_reservation', { p_order_code: 'VV-0000-0000', p_status: 'cancelled', p_raw_status: 'x' }],
+  ['release_expired_reservations', {}],
+]) {
+  const r = await supabase.rpc(fn, args)
+  if (!r.error) failures.push(`anon pudo ejecutar ${fn} (debe ser solo service_role)`)
+}
+
 // Opcional: con una cuenta de cliente de prueba (NO admin) se revisan las políticas de authenticated.
 //   VERIFY_CUSTOMER_EMAIL=... VERIFY_CUSTOMER_PASSWORD=... node scripts/verify-rls.mjs
 const customerEmail = process.env.VERIFY_CUSTOMER_EMAIL
@@ -244,6 +267,10 @@ if (customerEmail && customerPassword) {
         if (undo.error || !undo.data?.length) failures.push('el cliente no pudo quitar su propio favorito')
       }
     }
+    const customerOrders = await client.from('orders').select('id').limit(1)
+    if (!customerOrders.error && customerOrders.data?.length) failures.push('un cliente (no admin) puede leer pedidos')
+    const customerDelete = await client.from('orders').delete().neq('id', '00000000-0000-0000-0000-000000000000').select('id')
+    if (!customerDelete.error && customerDelete.data?.length) failures.push('un cliente (no admin) pudo borrar pedidos')
     await client.auth.signOut()
   }
 } else {

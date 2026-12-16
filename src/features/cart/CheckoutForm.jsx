@@ -6,14 +6,19 @@ import {
   deliveryOptionsFor,
   paymentMethodsFor,
   deliveryById,
+  checkoutProblems,
+  isOnlinePayment,
+  NAME_MAX,
+  CITY_MAX,
+  EMAIL_MAX,
+  PHONE_MAX,
 } from '../../shared/checkoutRules.js'
 import { translator } from '../../shared/i18n/index.js'
 import { countryLabel, deliveryLabel, deliveryNote, locationLabel, paymentLabel, paymentNote } from '../../shared/labels.js'
 import { OTHER_COUNTRY, dhlCountryOptions, dhlShipping } from '../../shared/dhl.js'
 import { useLocale } from '../../lib/locale.jsx'
 
-export const NAME_MAX = 60
-export const CITY_MAX = 60
+export { NAME_MAX, CITY_MAX }
 
 export const INITIAL_CHECKOUT = {
   location: 'lima',
@@ -22,6 +27,8 @@ export const INITIAL_CHECKOUT = {
   pickupPoint: '',
   paymentId: '',
   name: '',
+  email: '',
+  phone: '',
   city: '',
   acceptedPolicies: false,
 }
@@ -40,29 +47,24 @@ export function updateCheckout(state, patch) {
   return next
 }
 
-/** Lo que falta para poder enviar (vacío = listo). `t` traduce (por defecto español). */
+/** Lo que falta para poder enviar o pagar (vacío = listo). `t` traduce (por defecto español). */
 export function missingFields(state, t = translator('es')) {
-  const missing = []
-  if (!state.deliveryId) missing.push(t('missing.delivery'))
-  if (state.deliveryId === 'punto-lima' && !state.pickupPoint) missing.push(t('missing.pickup'))
-  if (state.location === 'extranjero' && !state.country) missing.push(t('missing.country'))
-  if (!state.paymentId) missing.push(t('missing.payment'))
-  if (!state.name.trim()) missing.push(t('missing.name'))
-  if (state.deliveryId !== 'punto-lima' && !state.city.trim()) {
-    missing.push(t(state.location === 'lima' ? 'missing.district' : 'missing.city'))
-  }
-  if (!state.acceptedPolicies) missing.push(t('missing.policies'))
-  return missing
+  return checkoutProblems(state).map((key) => t(key))
 }
 
-function Option({ name, checked, onChange, title, detail }) {
+function Option({ name, checked, onChange, title, detail, badge = null }) {
   return (
     <label
       className={`flex min-h-[48px] cursor-pointer items-start gap-3 rounded-brand p-3 ${checked ? 'bg-[var(--color-primary-tint)]' : 'bg-card'}`}
-      style={{ border: 'var(--border-hard)' }}
+      style={{ border: 'var(--border-hard)', boxShadow: badge ? 'var(--shadow-hard-sm)' : undefined }}
     >
       <input type="radio" name={name} checked={checked} onChange={onChange} className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--color-primary-dark)]" />
       <span>
+        {badge && (
+          <span className="vv-sticker vv-sticker-cyan mb-1 inline-block px-1.5 py-0.5 text-[11px]" style={{ transform: 'rotate(-2deg)' }} aria-hidden="true">
+            {badge}
+          </span>
+        )}
         <span className="block font-bold">{title}</span>
         {detail && <span className="block text-sm text-muted">{detail}</span>}
       </span>
@@ -92,6 +94,9 @@ export default function CheckoutForm({ value, onChange, hasPreorder, rates = [] 
   const payments = paymentMethodsFor(value.location, value.deliveryId)
   const delivery = deliveryById(value.deliveryId)
   const cityLabel = value.location === 'lima' ? t('checkout.district') : t('checkout.city')
+  const online = payments.filter((m) => m.online)
+  const coordinated = payments.filter((m) => !m.online)
+  const isOnline = isOnlinePayment(value.paymentId)
 
   return (
     <div className="space-y-6">
@@ -168,7 +173,24 @@ export default function CheckoutForm({ value, onChange, hasPreorder, rates = [] 
       </Step>
 
       <Step title={t('checkout.payment')}>
-        {payments.map((m) => (
+        {online.map((m) => (
+          <Option
+            key={m.id}
+            name={`${id}-pay`}
+            checked={value.paymentId === m.id}
+            onChange={() => set({ paymentId: m.id })}
+            title={paymentLabel(t, m)}
+            detail={paymentNote(t, m)}
+            badge={t('izipay.badge')}
+          />
+        ))}
+        {isOnline && value.deliveryId !== 'punto-lima' && !shipping && (
+          <p className="text-sm text-muted" data-testid="izipay-shipping-note">{t('izipay.shippingApart')}</p>
+        )}
+        {coordinated.length > 0 && (
+          <p className="pt-2 text-sm font-bold text-muted">{t('checkout.orWhatsApp')}</p>
+        )}
+        {coordinated.map((m) => (
           <Option
             key={m.id}
             name={`${id}-pay`}
@@ -192,6 +214,37 @@ export default function CheckoutForm({ value, onChange, hasPreorder, rates = [] 
             className="vv-input"
           />
         </label>
+        {isOnline && (
+          <>
+            <label className="block">
+              <span className="mb-1 block text-sm font-bold">{t('checkout.email')}</span>
+              <input
+                type="email"
+                inputMode="email"
+                autoComplete="email"
+                maxLength={EMAIL_MAX}
+                value={value.email}
+                onChange={(e) => set({ email: e.target.value.trim().slice(0, EMAIL_MAX) })}
+                aria-describedby={`${id}-email-help`}
+                className="vv-input"
+              />
+            </label>
+            <p id={`${id}-email-help`} className="-mt-1 text-sm text-muted">{t('checkout.emailHelp')}</p>
+            <label className="block">
+              <span className="mb-1 block text-sm font-bold">{t('checkout.phone')}</span>
+              <input
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel"
+                maxLength={PHONE_MAX + 6}
+                value={value.phone}
+                onChange={(e) => set({ phone: e.target.value.replace(/[^\d+\s()-]/g, '').slice(0, PHONE_MAX + 6) })}
+                placeholder="+51 999 999 999"
+                className="vv-input font-mono"
+              />
+            </label>
+          </>
+        )}
         {value.deliveryId !== 'punto-lima' && (
           <label className="block">
             <span className="mb-1 block text-sm font-bold">{cityLabel}</span>

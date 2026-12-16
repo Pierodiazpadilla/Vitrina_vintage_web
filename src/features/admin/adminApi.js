@@ -11,6 +11,8 @@ import { licenseFromBool } from '../../shared/license.js'
 import { DEFAULT_PRODUCT_TYPE, MASCOT_VARIANTS, PRODUCT_TYPES, TAXON_TABLES, parseTaxonForm } from '../../shared/taxonomy.js'
 
 export const BUCKET = 'catalog'
+/** Pedidos que el dueño puede borrar (mismo filtro que la política orders_admin_delete_closed). */
+export const CLOSED_ORDER_STATUSES = ['cancelled', 'failed', 'expired']
 /** Lado mayor de la imagen de banner: cualquier proporción se muestra entera; 1920×720 llena el ancho sin bordes. */
 export const BANNER_MAX = 1920
 /** Lado mayor de la imagen de fondo global (se muestra con background-size: cover). */
@@ -540,6 +542,27 @@ export function createAdminApi(client = supabase, deps = {}) {
 
     async deleteDhlRate(id) {
       must(await client.from('dhl_shipping_rates').delete().eq('id', id))
+    },
+
+    // ─────────────── Pedidos pagados en línea (public.orders, solo lectura: los escribe izipay-*) ───────────────
+
+    /** Últimos pedidos, opcionalmente de un estado. */
+    listOrders({ status = null, limit = 200 } = {}) {
+      let q = client.from('orders').select('*').order('created_at', { ascending: false }).limit(limit)
+      if (status) q = q.eq('status', status)
+      return q.then(must)
+    },
+
+    /** Borra un pedido cerrado. La RLS solo deja borrar 'cancelled' / 'failed' / 'expired'. */
+    async deleteOrder(id) {
+      const rows = must(await client.from('orders').delete().eq('id', id).in('status', CLOSED_ORDER_STATUSES).select('id'))
+      if (!rows.length) throw new Error('Solo se pueden borrar pedidos rechazados, cancelados o vencidos.')
+      return rows[0].id
+    },
+
+    /** Borra todos los pedidos cerrados; devuelve los ids borrados. */
+    async deleteClosedOrders() {
+      return must(await client.from('orders').delete().in('status', CLOSED_ORDER_STATUSES).select('id')).map((r) => r.id)
     },
 
     // ─────────────── Cupones (public.coupons) y clientes (public.customer_profiles) ───────────────

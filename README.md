@@ -61,6 +61,29 @@ el panel lee su ficha y prellena el formulario con el nombre, el código, la edi
 queda revisar y publicar. Las fotos se optimizan automáticamente para que la tienda cargue rápido incluso con
 datos móviles.
 
+### Pagos en línea con Izipay
+En "Mis colecciones" el cliente puede pagar al instante con tarjeta, Yape o Plin (Izipay, API REST V4 + Krypton)
+o seguir coordinando por WhatsApp. El navegador solo envía qué compra; la Edge Function `izipay-create-payment`
+recalcula precios, envío DHL, cupón y tipo de cambio en el servidor con las mismas reglas del carrito
+(`src/shared/izipay.js`, `orderTotals.js`), crea la orden `VV-AAAA-NNNN` en `public.orders` y separa el stock
+15 minutos. `izipay-webhook` verifica la firma HMAC-SHA-256 de cada respuesta (navegador e IPN) y, si está pagada,
+descuenta el stock de forma idempotente. El dueño ve los pedidos en `/admin/pedidos`.
+
+Configuración (una vez):
+
+```bash
+# Secretos de las Edge Functions (Back Office Izipay → Configuración → Tienda → Claves de API REST)
+supabase secrets set IZIPAY_SHOP_ID=... IZIPAY_REST_PASSWORD=testpassword_... IZIPAY_HMAC_KEY=... \
+  IZIPAY_API_URL=https://api.micuentaweb.pe
+supabase functions deploy izipay-create-payment --use-api
+supabase functions deploy izipay-webhook --no-verify-jwt --use-api   # Izipay llama sin token: la firma es su auth
+```
+
+En `.env.local` va solo la clave pública: `VITE_IZIPAY_PUBLIC_KEY=<shopId>:testpublickey_...`. La URL de IPN se envía
+en cada pago (`ipnTargetUrl` → `https://<proyecto>.supabase.co/functions/v1/izipay-webhook`). Ojo: la respuesta del
+navegador se firma con la **clave HMAC-SHA-256** y la IPN con la **contraseña REST**; el webhook elige la correcta
+según `kr-hash-key`.
+
 ### Las tecnologías detrás
 - **React**, para construir una interfaz ágil e interactiva.
 - **Vite**, para que la web se cargue rápido y pese poco.

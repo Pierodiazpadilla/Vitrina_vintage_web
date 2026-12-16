@@ -1,0 +1,183 @@
+// POST { lines: [{ code, variant, qty }], checkout: {...}, couponCode?, currency: 'PEN'|'USD', lang? }
+// → { formToken, orderCode, amountCharged, currency, cancelToken }
+// POST { action: 'cancel', orderCode, cancelToken } → libera la reserva de un pedido aún sin pagar
+// (el comprador volvió atrás). cancelToken = HMAC del código: solo quien creó el pedido puede cancelarlo.
+//
+// Nunca confía en montos del navegador: recalcula precios desde public.products, envío DHL, cupón y tipo de cambio
+// con las mismas reglas del carrito (src/shared/*), crea la orden 'pending_payment', separa el stock 15 minutos
+// (reserve_order_stock) y pide el formToken a Izipay (Basic Auth con la contraseña REST, solo en el servidor).
+import { createClient } from 'npm:@supabase/supabase-js@2'
+import { corsHeaders, env, izipayApiUrl, json } from '../_shared/http.ts'
+import {
+  RESERVATION_MINUTES,
+  createPaymentBody,
+  deliveryDetails,
+  orderAmounts,
+  priceLines,
+  sanitizePaymentRequest,
+} from '../../../src/shared/izipay.js'
+import { normalizeValidation } from '../../../src/shared/coupons.js'
+import { cancelTokenFor, safeEqual } from '../../../src/shared/izipayHash.js'
+
+const PRODUCT_COLUMNS = 'id, code, title, price, discount_percent, variants, stock, is_preorder, status'
+
+Deno.serve(async (req: Request) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
+  if (req.method !== 'POST') return json({ error: 'method_not_allowed' }, 405)
+
+  const shopId = env('IZIPAY_SHOP_ID')
+  const restPassword = env('IZIPAY_REST_PASSWORD')
+  const supabaseUrl = env('SUPABASE_URL')
+  const serviceKey = env('SUPABASE_SERVICE_ROLE_KEY')
+  const anonKey = env('SUPABASE_ANON_KEY')
+  if (!shopId || !restPassword || !supabaseUrl || !serviceKey) {
+    console.error('izipay-create-payment: faltan secretos (IZIPAY_SHOP_ID / IZIPAY_REST_PASSWORD)')
+    return json({ error: 'not_configured' }, 503)
+  }
+
+  let body: unknown
+  try {
+    body = await req.json()
+  } catch {
+    return json({ error: 'bad_request' }, 400)
+  }
+  if ((body as { action?: string })?.action === 'cancel') {
+    const { orderCode, cancelToken } = body as { orderCode?: unknown; cancelToken?: unknown }
+    const secret = env('IZIPAY_HMAC_KEY') || restPassword
+    if (typeof orderCode !== 'string' || typeof cancelToken !== 'string' ||
+        !safeEqual(await cancelTokenFor(secret, orderCode), cancelToken)) {
+      return json({ error: 'forbidden' }, 403)
+    }
+    const admin = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false } })
+    const { data, error } = await admin.rpc('release_order_reservation', {
+      p_order_code: orderCode, p_status: 'cancelled', p_raw_status: 'CANCELLED_BY_BUYER',
+    })
+    if (error) return json({ error: 'server_error' }, 500)
+    return json({ ok: true, orderCode, status: data?.status ?? 'cancelled' })
+  }
+
+  const parsed = sanitizePaymentRequest(body)
+  if (!parsed.ok) return json({ error: 'invalid_checkout', missing: parsed.errors }, 422)
+  const { lines, checkout, currency, couponCode, lang } = parsed.value
+
+  const admin = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false } })
+
+  // Pedidos abandonados ya no separan stock.
+  await admin.rpc('release_expired_reservations')
+
+  const codes = [...new Set(lines.map((l) => l.code))]
+  const [productsRes, ratesRes, settingsRes] = await Promise.all([
+    admin.from('products').select(PRODUCT_COLUMNS).in('code', codes),
+    admin.from('dhl_shipping_rates').select('country_code, country_name_es, country_name_en, price_pen, is_active').eq('is_active', true),
+    admin.from('store_settings').select('usd_exchange_rate').eq('id', 1).maybeSingle(),
+  ])
+  if (productsRes.error || ratesRes.error || settingsRes.error) {
+    console.error('izipay-create-payment: lectura', productsRes.error ?? ratesRes.error ?? settingsRes.error)
+    return json({ error: 'server_error' }, 500)
+  }
+
+  const priced = priceLines(lines, productsRes.data)
+  if (!priced.ok) return json({ error: 'items_unavailable', items: priced.problems }, 409)
+
+  // Cupón: el mismo RPC del carrito, con la sesión del comprador (requires_login usa auth.uid()).
+  let coupon: { code: string; discountPen: number } | null = null
+  if (couponCode) {
+    const userClient = createClient(supabaseUrl, anonKey || serviceKey, {
+      auth: { persistSession: false },
+      global: { headers: { Authorization: req.headers.get('Authorization') ?? `Bearer ${anonKey}` } },
+    })
+    const { data, error } = await userClient.rpc('validate_coupon', { p_code: couponCode, p_subtotal_pen: priced.subtotalPen })
+    if (error) {
+      console.error('izipay-create-payment: cupón', error)
+      return json({ error: 'server_error' }, 500)
+    }
+    const result = normalizeValidation(data)
+    if (!result.valid) return json({ error: 'coupon_invalid', reason: result.reason, min_purchase_pen: result.min_purchase_pen ?? null }, 409)
+    coupon = { code: result.code, discountPen: result.discount_pen }
+  }
+
+  const amounts = orderAmounts({
+    lines: priced.lines,
+    checkout,
+    rateRows: ratesRes.data,
+    usdRate: settingsRes.data?.usd_exchange_rate,
+    coupon,
+    currency,
+  })
+  if (!(amounts.amount_cents > 0)) return json({ error: 'zero_total' }, 422)
+
+  const { data: order, error: insertError } = await admin
+    .from('orders')
+    .insert({
+      customer_name: checkout.name,
+      customer_email: checkout.email,
+      customer_phone: checkout.phone,
+      delivery_method: checkout.deliveryId,
+      delivery_details: deliveryDetails(checkout, amounts.shipping),
+      items: priced.snapshot,
+      currency: amounts.currency,
+      exchange_rate: amounts.exchange_rate,
+      subtotal_pen: amounts.subtotal_pen,
+      shipping_pen: amounts.shipping_pen,
+      discount_pen: amounts.discount_pen,
+      total_pen: amounts.total_pen,
+      total_charged: amounts.total_charged,
+      coupon_code: amounts.coupon_code,
+    })
+    .select('id, order_code')
+    .single()
+  if (insertError || !order) {
+    console.error('izipay-create-payment: insert', insertError)
+    return json({ error: 'server_error' }, 500)
+  }
+
+  const { data: reservation, error: reserveError } = await admin.rpc('reserve_order_stock', {
+    p_order_id: order.id,
+    p_minutes: RESERVATION_MINUTES,
+  })
+  if (reserveError) {
+    console.error('izipay-create-payment: reserva', reserveError)
+    await admin.from('orders').update({ status: 'failed' }).eq('id', order.id)
+    return json({ error: 'server_error' }, 500)
+  }
+  if (!reservation?.ok) {
+    const items = (reservation?.items ?? []).map((i: { code: string | null; available: number }) => ({
+      code: i.code, reason: 'stock', available: i.available,
+    }))
+    return json({ error: 'items_unavailable', items }, 409)
+  }
+
+  const ipnTargetUrl = `${supabaseUrl.replace(/\/+$/, '')}/functions/v1/izipay-webhook`
+  let formToken: string | null = null
+  try {
+    const res = await fetch(`${izipayApiUrl()}/api-payment/V4/Charge/CreatePayment`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Basic ${btoa(`${shopId}:${restPassword}`)}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(createPaymentBody({ amounts, orderCode: order.order_code, checkout, ipnTargetUrl, lang })),
+    })
+    const payload = await res.json().catch(() => null)
+    if (res.ok && payload?.status === 'SUCCESS' && payload.answer?.formToken) {
+      formToken = payload.answer.formToken
+    } else {
+      console.error('izipay-create-payment: Izipay', res.status, payload?.answer?.errorCode, payload?.answer?.errorMessage)
+    }
+  } catch (err) {
+    console.error('izipay-create-payment: fetch', err)
+  }
+
+  if (!formToken) {
+    await admin.rpc('release_order_reservation', { p_order_code: order.order_code, p_status: 'failed', p_raw_status: 'CREATE_PAYMENT_ERROR' })
+    return json({ error: 'gateway_error' }, 502)
+  }
+
+  return json({
+    formToken,
+    orderCode: order.order_code,
+    amountCharged: amounts.total_charged,
+    currency: amounts.currency,
+    cancelToken: await cancelTokenFor(env('IZIPAY_HMAC_KEY') || restPassword, order.order_code),
+  })
+})

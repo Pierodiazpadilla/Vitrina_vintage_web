@@ -1,23 +1,12 @@
-import { round2, subtotal, surchargeFor } from '../../shared/pricing.js'
+import { orderTotals } from '../../shared/orderTotals.js'
 import { paymentById } from '../../shared/checkoutRules.js'
 import { formatPen, formatUsd, toUsd } from '../../shared/currency.js'
-import { couponDiscount, shippingCountry } from '../../shared/whatsapp.js'
+import { shippingCountry } from '../../shared/whatsapp.js'
 import { paymentLabel, shippingLabel, surchargeNote } from '../../shared/labels.js'
 import { useLocale } from '../../lib/locale.jsx'
 
-/**
- * Montos del pedido con las mismas reglas que el mensaje (pricing.js / whatsapp.js):
- * el cupón ({ code, discountPen }) se descuenta del subtotal y el envío DHL se suma antes del recargo:
- * la pasarela cobra sobre todo el depósito (políticas §4B).
- */
-export function orderTotals(items, paymentId, country, coupon = null, shippingPen = 0) {
-  const shipping = round2(Number(shippingPen) || 0)
-  const sub = subtotal(items)
-  const discount = couponDiscount(coupon, sub)
-  const base = round2(sub - discount + shipping)
-  const s = surchargeFor(paymentId, base, country)
-  return { sub, discount, shipping, base, surcharge: s, total: round2(base + s.amount) }
-}
+/** Montos del pedido: mismas reglas que el mensaje y que el cobro con Izipay (shared/orderTotals.js). */
+export { orderTotals }
 
 export default function OrderSummary({ items, paymentId, country, deliveryId, coupon = null, shipping = null }) {
   const { t, money, total: totalText, currency, rate, lang } = useLocale()

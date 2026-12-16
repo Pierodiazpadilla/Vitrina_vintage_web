@@ -44,6 +44,17 @@ describe('translate / translator', () => {
     expect(translate('en', 'admin.split.done', { code: 'DB0106' })).toBe('Photo split into draft DB0106.')
   })
 
+  it('las claves de Izipay y de Pedidos tienen paridad exacta ES/EN', () => {
+    const izipay = (k) => /^(izipay\.|admin\.orders\.)/.test(k) ||
+      ['payment.izipay.label', 'payment.izipay.note', 'checkout.orWhatsApp', 'checkout.email', 'checkout.emailHelp', 'checkout.phone',
+        'missing.email', 'missing.phone', 'missing.location', 'wa.paid', 'admin.nav.orders'].includes(k)
+    const es = Object.keys(MESSAGES.es).filter(izipay).sort()
+    expect(es.length).toBeGreaterThan(60)
+    expect(Object.keys(MESSAGES.en).filter(izipay).sort()).toEqual(es)
+    for (const k of es) expect(typeof MESSAGES.en[k]).toBe(typeof MESSAGES.es[k])
+    expect(translate('en', 'izipay.pay', { amount: '$ 10.00 USD' })).toBe('Pay $ 10.00 USD')
+  })
+
   it('un idioma desconocido usa español', () => {
     expect(translator('fr')('cart.title')).toBe('MIS COLECCIONES')
     expect(translator()('cart.title')).toBe('MIS COLECCIONES')

@@ -164,7 +164,7 @@ describe('Lista de pedido y checkout', () => {
     seed([{ code: byCode('VR1111').code, variant: null, qty: 1 }])
     renderApp('/')
     const dialog = await openPanel()
-    await userEvent.click(within(dialog).getByRole('radio', { name: /Yape/ }))
+    await userEvent.click(within(dialog).getByRole('radio', { name: /^Yape/ }))
     await userEvent.type(within(dialog).getByRole('textbox', { name: 'Nombre' }), 'Ana')
     await userEvent.click(within(dialog).getByRole('checkbox', { name: /acepto las Políticas/ }))
     expect(within(dialog).getByText(/Falta: punto de encuentro/)).toBeInTheDocument()

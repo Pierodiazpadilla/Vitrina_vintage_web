@@ -32,11 +32,11 @@ describe('checkout rules', () => {
   })
 
   it('Peru methods for national orders', () => {
-    expect(paymentMethodsFor('provincias', 'olva').map((m) => m.id)).toEqual(['yape-plin', 'transferencia', 'mercadopago'])
+    expect(paymentMethodsFor('provincias', 'olva').map((m) => m.id)).toEqual(['izipay', 'yape-plin', 'transferencia', 'mercadopago'])
   })
 
-  it('only WU/MG and PayPal abroad', () => {
-    expect(paymentMethodsFor('extranjero', 'dhl').map((m) => m.id)).toEqual(['wu-mg', 'paypal'])
+  it('Izipay plus only WU/MG and PayPal abroad', () => {
+    expect(paymentMethodsFor('extranjero', 'dhl').map((m) => m.id)).toEqual(['izipay', 'wu-mg', 'paypal'])
   })
 
   it('every payment method has a label', () => {

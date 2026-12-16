@@ -7,6 +7,7 @@ import { useLocale } from '../../lib/locale.jsx'
 const LINKS = [
   { to: '/admin/revision', label: 'Revisión rápida' },
   { to: '/admin/nuevo', label: 'Nuevo producto' },
+  { to: '/admin/pedidos', labelKey: 'admin.nav.orders' },
   { to: '/admin/productos', label: 'Productos' },
   { to: '/admin/taxonomia', labelKey: 'admin.nav.taxonomy' },
   { to: '/admin/banners', label: 'Banners' },

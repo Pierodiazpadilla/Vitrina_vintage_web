@@ -626,3 +626,89 @@ body {
   background: none !important;
   box-shadow: none !important;
 }
+
+/* ───────── Formulario de pago Izipay (Krypton V4, tema clásico) con la paleta de la vitrina ─────────
+   El cajón tiene overflow-y: auto; aquí nada recorta ni deja en 0 px los iframes de los campos. */
+#izipay-form-host {
+  display: block;
+  min-height: 240px;
+  overflow: visible;
+}
+#izipay-form-host .kr-embedded {
+  display: block !important;
+  width: 100% !important;
+  max-width: none !important;
+  font-family: 'DM Sans', system-ui, sans-serif;
+  color: var(--color-text);
+}
+#izipay-form-host .kr-pan,
+#izipay-form-host .kr-expiry,
+#izipay-form-host .kr-security-code {
+  display: block !important;
+  position: relative;
+  width: 100% !important;
+  min-height: 44px;
+  margin-bottom: 10px;
+  overflow: visible;
+  background: var(--color-brand-white);
+  border: var(--border-hard);
+  border-radius: var(--radius);
+}
+#izipay-form-host .kr-pan iframe,
+#izipay-form-host .kr-expiry iframe,
+#izipay-form-host .kr-security-code iframe {
+  display: block !important;
+  visibility: visible !important;
+  width: 100% !important;
+  min-height: 40px;
+  opacity: 1 !important;
+}
+#izipay-form-host .kr-field-wrapper,
+#izipay-form-host .kr-field {
+  border: 0 !important;
+  background: transparent !important;
+}
+#izipay-form-host .kr-pan:focus-within,
+#izipay-form-host .kr-expiry:focus-within,
+#izipay-form-host .kr-security-code:focus-within,
+#izipay-form-host .kr-field.kr-focus {
+  outline: 3px solid var(--color-primary);
+  outline-offset: 1px;
+}
+#izipay-form-host .kr-payment-button {
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  width: 100% !important;
+  min-height: 48px !important;
+  margin-top: 4px;
+  padding: 0 16px;
+  background: var(--color-primary-dark) !important;
+  color: var(--color-brand-white) !important;
+  border: var(--border-hard) !important;
+  border-radius: var(--radius) !important;
+  box-shadow: var(--shadow-hard) !important;
+  font-family: 'DM Sans', system-ui, sans-serif !important;
+  font-size: 16px !important;
+  font-weight: 700 !important;
+  cursor: pointer;
+  transition: transform 100ms ease, box-shadow 100ms ease !important;
+}
+#izipay-form-host .kr-payment-button span {
+  color: var(--color-brand-white) !important;
+}
+#izipay-form-host .kr-payment-button:active {
+  transform: translate(2px, 2px);
+  box-shadow: var(--shadow-hard-sm) !important;
+}
+#izipay-form-host .kr-form-error {
+  margin-top: 8px;
+  color: var(--color-text) !important;
+  font-weight: 700;
+}
+#izipay-form-host .kr-form-error:empty {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  #izipay-form-host .kr-payment-button { transition: none !important; }
+}

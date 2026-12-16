@@ -1,0 +1,262 @@
+import {
+  MAX_QTY_PER_LINE,
+  actionForStatus,
+  chargedAmount,
+  createPaymentBody,
+  deliveryDetails,
+  orderAmounts,
+  parseKrAnswer,
+  priceLines,
+  sanitizePaymentRequest,
+  toCents,
+} from '../../src/shared/izipay.js'
+import { orderTotals } from '../../src/shared/orderTotals.js'
+import { checkoutProblems, isValidEmail, isValidPhone, normalizePhone, paymentMethodsFor } from '../../src/shared/checkoutRules.js'
+import { couponDiscount } from '../../src/shared/whatsapp.js'
+
+const product = (over = {}) => ({
+  id: `id-${over.code ?? 'DB1082'}`,
+  code: 'DB1082',
+  title: 'Dragon Ball Z 3 álbum',
+  price: 250,
+  discount_percent: 0,
+  variants: [],
+  stock: 1,
+  is_preorder: false,
+  status: 'published',
+  ...over,
+})
+
+const CHECKOUT = {
+  location: 'lima',
+  country: '',
+  deliveryId: 'punto-lima',
+  pickupPoint: 'Real Plaza Centro Cívico',
+  name: 'Ana Torres',
+  email: 'ana@example.com',
+  phone: '+51 999 888 777',
+  city: '',
+  acceptedPolicies: true,
+}
+
+const RATES = [
+  { country_code: 'US', country_name_es: 'Estados Unidos', country_name_en: 'United States', price_pen: '240.00', is_active: true },
+  { country_code: 'CL', country_name_es: 'Chile', country_name_en: 'Chile', price_pen: 180, is_active: false },
+]
+
+describe('montos para Izipay', () => {
+  it('toCents redondea a céntimos enteros sin errores de coma flotante', () => {
+    expect(toCents(0.1 + 0.2)).toBe(30)
+    expect(toCents(19.99)).toBe(1999)
+    expect(toCents(1.005)).toBe(101)
+    expect(toCents(250)).toBe(25000)
+  })
+
+  it('chargedAmount convierte a USD con el tipo de cambio y deja PEN igual', () => {
+    expect(chargedAmount(100, 'PEN', 3.75)).toBe(100)
+    expect(chargedAmount(100, 'USD', 3.75)).toBe(26.67)
+    // tipo de cambio inválido → el default de la tienda (3.75)
+    expect(chargedAmount(375, 'USD', 0)).toBe(100)
+  })
+})
+
+describe('sanitizePaymentRequest', () => {
+  const valid = { lines: [{ code: 'DB1082', variant: null, qty: 1 }], checkout: CHECKOUT, currency: 'PEN' }
+
+  it('acepta un pedido completo, fuerza Izipay y normaliza el contacto', () => {
+    const r = sanitizePaymentRequest({ ...valid, checkout: { ...CHECKOUT, email: '  ANA@Example.com ', paymentId: 'efectivo' } })
+    expect(r.ok).toBe(true)
+    expect(r.value.checkout.paymentId).toBe('izipay')
+    expect(r.value.checkout.email).toBe('ana@example.com')
+    expect(r.value.checkout.phone).toBe('+51999888777')
+    expect(r.value.currency).toBe('PEN')
+  })
+
+  it('ignora cualquier monto que mande el navegador', () => {
+    const r = sanitizePaymentRequest({ ...valid, total: 1, amount: 1, lines: [{ code: 'DB1082', qty: 1, price: 0.01 }] })
+    expect(r.ok).toBe(true)
+    expect(r.value).not.toHaveProperty('total')
+    expect(r.value.lines).toEqual([{ code: 'DB1082', variant: null, qty: 1 }])
+  })
+
+  it('une líneas repetidas y descarta cantidades inválidas', () => {
+    const r = sanitizePaymentRequest({
+      ...valid,
+      lines: [{ code: 'A', qty: 1 }, { code: 'A', qty: 2 }, { code: 'B', qty: 0 }, { code: 'C', qty: 1.5 }, { code: 'D', qty: 500 }],
+    })
+    expect(r.value.lines).toEqual([{ code: 'A', variant: null, qty: 3 }])
+    expect(MAX_QTY_PER_LINE).toBe(99)
+  })
+
+  it('rechaza datos faltantes con las mismas claves del formulario', () => {
+    const r = sanitizePaymentRequest({ lines: [], checkout: { ...CHECKOUT, email: 'no', phone: '12', acceptedPolicies: false } })
+    expect(r.ok).toBe(false)
+    expect(r.errors).toEqual(expect.arrayContaining(['missing.items', 'missing.email', 'missing.phone', 'missing.policies']))
+  })
+
+  it('rechaza entregas que no corresponden a la ubicación y puntos inventados', () => {
+    expect(sanitizePaymentRequest({ ...valid, checkout: { ...CHECKOUT, deliveryId: 'dhl' } }).errors).toContain('missing.delivery')
+    expect(sanitizePaymentRequest({ ...valid, checkout: { ...CHECKOUT, pickupPoint: 'Mi casa' } }).errors).toContain('missing.pickup')
+    expect(sanitizePaymentRequest({ ...valid, checkout: { ...CHECKOUT, location: 'marte' } }).errors).toContain('missing.location')
+  })
+
+  it('una moneda desconocida cae a PEN y el cupón se normaliza', () => {
+    const r = sanitizePaymentRequest({ ...valid, currency: 'EUR', couponCode: ' fijo 20 ' })
+    expect(r.value.currency).toBe('PEN')
+    expect(r.value.couponCode).toBe('FIJO20')
+  })
+})
+
+describe('priceLines: precios reales desde public.products', () => {
+  it('usa el precio de la base con descuento y versión, y arma el snapshot', () => {
+    const products = [
+      product({ code: 'DB1082', price: 250, discount_percent: 10 }),
+      product({ code: 'VR1111', price: 50, stock: 5, variants: [{ label: 'Tapa dura', price: 80 }] }),
+    ]
+    const r = priceLines([{ code: 'DB1082', variant: null, qty: 1 }, { code: 'VR1111', variant: 'Tapa dura', qty: 2 }], products)
+    expect(r.ok).toBe(true)
+    expect(r.subtotalPen).toBe(225 + 160)
+    expect(r.snapshot).toEqual([
+      { product_id: 'id-DB1082', code: 'DB1082', title: 'Dragon Ball Z 3 álbum', version: null, qty: 1, unit_price_pen: 225, is_preorder: false },
+      { product_id: 'id-VR1111', code: 'VR1111', title: 'Dragon Ball Z 3 álbum', version: 'Tapa dura', qty: 2, unit_price_pen: 80, is_preorder: false },
+    ])
+  })
+
+  it('rechaza vendidos, ocultos, borradores, sin precio y cantidades sobre el stock', () => {
+    const products = [
+      product({ code: 'S', status: 'sold' }),
+      product({ code: 'H', status: 'hidden' }),
+      product({ code: 'D', status: 'draft' }),
+      product({ code: 'P', is_preorder: true, price: null }),
+      product({ code: 'K', stock: 2 }),
+    ]
+    const r = priceLines([
+      { code: 'S', qty: 1 }, { code: 'H', qty: 1 }, { code: 'D', qty: 1 }, { code: 'P', qty: 1 }, { code: 'K', qty: 3 }, { code: 'X', qty: 1 },
+    ], products)
+    expect(r.ok).toBe(false)
+    expect(r.problems).toEqual([
+      { code: 'S', reason: 'sold' },
+      { code: 'H', reason: 'unavailable' },
+      { code: 'D', reason: 'unavailable' },
+      { code: 'P', reason: 'no_price' },
+      { code: 'X', reason: 'unavailable' },
+      { code: 'K', reason: 'stock', available: 2 },
+    ])
+  })
+
+  it('suma las versiones del mismo producto contra un solo stock', () => {
+    const products = [product({ code: 'V', stock: 2, variants: [{ label: 'A', price: 10 }, { label: 'B', price: 12 }] })]
+    const r = priceLines([{ code: 'V', variant: 'A', qty: 1 }, { code: 'V', variant: 'B', qty: 2 }], products)
+    expect(r).toEqual({ ok: false, problems: [{ code: 'V', reason: 'stock', available: 2 }] })
+  })
+
+  it('las preventas con precio no tienen tope de stock', () => {
+    const r = priceLines([{ code: 'P', qty: 7 }], [product({ code: 'P', is_preorder: true, price: 100, stock: 1 })])
+    expect(r.ok).toBe(true)
+    expect(r.snapshot[0].is_preorder).toBe(true)
+  })
+})
+
+describe('orderAmounts: mismas reglas que el carrito', () => {
+  const lines = [{ product: product({ price: 250 }), variant: null, qty: 1 }, { product: product({ code: 'B', price: 50, stock: 3 }), variant: null, qty: 2 }]
+
+  it('sin cupón ni envío: el total es el subtotal y no hay recargo de pasarela', () => {
+    const a = orderAmounts({ lines, checkout: CHECKOUT, usdRate: 3.75 })
+    expect(a).toMatchObject({ subtotal_pen: 350, shipping_pen: 0, discount_pen: 0, total_pen: 350, total_charged: 350, amount_cents: 35000, currency: 'PEN', coupon_code: null })
+  })
+
+  it('cupón y DHL publicado: igual que orderTotals del carrito', () => {
+    const checkout = { ...CHECKOUT, location: 'extranjero', country: 'US', deliveryId: 'dhl', pickupPoint: '', city: 'Miami' }
+    const coupon = { code: 'FIJO20', discountPen: 20 }
+    const a = orderAmounts({ lines, checkout, rateRows: RATES, usdRate: 3.75, coupon, currency: 'PEN' })
+    const cart = orderTotals(lines, 'izipay', 'US', coupon, 240)
+    expect(a.total_pen).toBe(cart.total)
+    expect(a).toMatchObject({ subtotal_pen: 350, discount_pen: 20, shipping_pen: 240, total_pen: 570, amount_cents: 57000, coupon_code: 'FIJO20' })
+    expect(a.shipping).toMatchObject({ code: 'US', pricePen: 240 })
+  })
+
+  it('en USD cobra el total convertido con el tipo de cambio de la tienda', () => {
+    const a = orderAmounts({ lines, checkout: CHECKOUT, usdRate: '3.5000', currency: 'USD' })
+    expect(a).toMatchObject({ total_pen: 350, total_charged: 100, amount_cents: 10000, currency: 'USD', exchange_rate: 3.5 })
+  })
+
+  it('un destino DHL inactivo u "Otro país" no suma envío (se cotiza aparte)', () => {
+    const checkout = { ...CHECKOUT, location: 'extranjero', country: 'CL', deliveryId: 'dhl', pickupPoint: '', city: 'Santiago' }
+    expect(orderAmounts({ lines, checkout, rateRows: RATES, usdRate: 3.75 }).shipping_pen).toBe(0)
+  })
+
+  it('el cupón nunca deja el total negativo ni se registra si no descuenta', () => {
+    const a = orderAmounts({ lines, checkout: CHECKOUT, usdRate: 3.75, coupon: { code: 'TODO', discountPen: 9999 } })
+    expect(a.discount_pen).toBe(350)
+    expect(a.total_pen).toBe(0)
+    expect(a.amount_cents).toBe(0)
+    expect(orderAmounts({ lines, checkout: CHECKOUT, usdRate: 3.75, coupon: { code: 'CERO', discountPen: 0 } }).coupon_code).toBe(null)
+  })
+
+  it('couponDiscount sigue disponible desde whatsapp.js (mismo módulo compartido)', () => {
+    expect(couponDiscount({ code: 'X', discountPen: 30 }, 20)).toBe(20)
+  })
+})
+
+describe('CreatePayment y respuesta de Izipay', () => {
+  it('arma el cuerpo con céntimos, moneda, orderId y correo', () => {
+    const amounts = orderAmounts({ lines: [{ product: product(), variant: null, qty: 1 }], checkout: CHECKOUT, usdRate: 3.75 })
+    const body = createPaymentBody({ amounts, orderCode: 'VV-2026-0001', checkout: { ...CHECKOUT, phone: '+51999888777' }, ipnTargetUrl: 'https://x.supabase.co/functions/v1/izipay-webhook' })
+    expect(body).toMatchObject({
+      amount: 25000,
+      currency: 'PEN',
+      orderId: 'VV-2026-0001',
+      customer: { email: 'ana@example.com', billingDetails: { firstName: 'Ana Torres', cellPhoneNumber: '+51999888777' } },
+      ipnTargetUrl: 'https://x.supabase.co/functions/v1/izipay-webhook',
+    })
+    expect(Number.isInteger(body.amount)).toBe(true)
+  })
+
+  it('deliveryDetails guarda punto, ciudad, país y tarifa DHL', () => {
+    expect(deliveryDetails(CHECKOUT, null)).toEqual({ location: 'lima', pickup_point: 'Real Plaza Centro Cívico' })
+    expect(deliveryDetails({ location: 'extranjero', country: 'US', city: 'Miami' }, { code: 'US', name_es: 'Estados Unidos', pricePen: 240 }))
+      .toEqual({ location: 'extranjero', city: 'Miami', country: 'US', dhl: { country: 'US', name_es: 'Estados Unidos', price_pen: 240 } })
+  })
+
+  it('parseKrAnswer lee pedido, monto, moneda y transacción', () => {
+    const info = parseKrAnswer(JSON.stringify({
+      orderStatus: 'PAID',
+      orderDetails: { orderId: 'VV-2026-0007', orderTotalAmount: 25000, orderCurrency: 'PEN' },
+      transactions: [{ uuid: 'abc123', detailedStatus: 'AUTHORISED', transactionDetails: { cardDetails: { legacyTransId: '912345' } } }],
+    }))
+    expect(info).toEqual({ orderStatus: 'PAID', orderCode: 'VV-2026-0007', amountCents: 25000, currency: 'PEN', transactionId: '912345', uuid: 'abc123', rawStatus: 'AUTHORISED' })
+  })
+
+  it('actionForStatus: PAID confirma, UNPAID/ABANDONED liberan, el resto espera', () => {
+    expect(actionForStatus('PAID')).toBe('confirm')
+    expect(actionForStatus('UNPAID')).toBe('failed')
+    expect(actionForStatus('ABANDONED')).toBe('cancelled')
+    expect(actionForStatus('RUNNING')).toBe('wait')
+    expect(actionForStatus('PARTIALLY_PAID')).toBe('wait')
+  })
+})
+
+describe('checkout con Izipay', () => {
+  it('Izipay se ofrece primero en todas las ubicaciones', () => {
+    for (const [loc, del] of [['lima', 'punto-lima'], ['provincias', 'olva'], ['extranjero', 'dhl']]) {
+      expect(paymentMethodsFor(loc, del)[0].id).toBe('izipay')
+    }
+  })
+
+  it('pide correo y teléfono válidos solo al pagar en línea', () => {
+    const base = { ...CHECKOUT, email: '', phone: '' }
+    expect(checkoutProblems({ ...base, paymentId: 'yape-plin' })).toEqual([])
+    expect(checkoutProblems({ ...base, paymentId: 'izipay' })).toEqual(['missing.email', 'missing.phone'])
+    expect(checkoutProblems({ ...base, paymentId: 'izipay', email: 'a@b.pe', phone: '987654321' })).toEqual([])
+  })
+
+  it('valida correos y teléfonos', () => {
+    expect(isValidEmail('ana@example.com')).toBe(true)
+    expect(isValidEmail('ana@example')).toBe(false)
+    expect(isValidEmail('a b@c.pe')).toBe(false)
+    expect(normalizePhone(' +51 (999) 888-777 ')).toBe('+51999888777')
+    expect(isValidPhone('987 654 321')).toBe(true)
+    expect(isValidPhone('12345')).toBe(false)
+    expect(isValidPhone('+1234567890123456789012')).toBe(false)
+  })
+})

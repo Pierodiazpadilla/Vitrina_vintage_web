@@ -199,7 +199,7 @@ describe('Cupón en Mi lista', () => {
     const row = within(dialog).getByTestId('summary-coupon')
     expect(row).toHaveTextContent('-$ 5.33 USD')
     expect(row).toHaveTextContent('≈ -S/ 20.00')
-    await userEvent.click(within(dialog).getByRole('radio', { name: /Yape/ }))
+    await userEvent.click(within(dialog).getByRole('radio', { name: /^Yape/ }))
     await userEvent.type(within(dialog).getByRole('textbox', { name: 'Name' }), 'Ana')
     await userEvent.selectOptions(within(dialog).getByRole('combobox', { name: /meeting point/i }), within(dialog).getAllByRole('option')[1].value)
     await userEvent.click(within(dialog).getByRole('checkbox', { name: /policies/i }))

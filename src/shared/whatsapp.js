@@ -6,6 +6,7 @@ import { formatMoney, formatPen, formatTotal } from './currency.js'
 import { localized, translator } from './i18n/index.js'
 import { countryLabel, deliveryLabel, deliveryMessageNote, paymentLabel, surchargeNote } from './labels.js'
 import { normalizeCode } from './coupons.js'
+import { couponDiscount } from './orderTotals.js'
 
 const envNumber =
   (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_WHATSAPP_NUMBER) ||
@@ -80,11 +81,7 @@ function deliveryText(c, order) {
   return `${label} — ${place || c.t('wa.toIndicate')} (${note})`
 }
 
-/** Descuento del cupón en soles ({ code, discountPen }), nunca mayor que el subtotal. */
-export function couponDiscount(coupon, sub) {
-  const d = round2(Number(coupon?.discountPen) || 0)
-  return coupon?.code && d > 0 ? Math.min(d, round2(Number(sub) || 0)) : 0
-}
+export { couponDiscount }
 
 /**
  * Subtotal y comisión solo cuando hay recargo (Mercado Pago, PayPal) o cupón; si no, directo el total.
@@ -171,4 +168,10 @@ export function buildOrderMessage(order, locale) {
     used += line.length + 1
   }
   return assemble([...kept, c.t('wa.more', { n: compact.length - kept.length })])
+}
+
+/** Tras pagar con Izipay: avisa el código del pedido para coordinar la entrega. */
+export function buildPaidMessage({ orderCode, name }, locale) {
+  const c = context(locale)
+  return c.t('wa.paid', { brand: BRAND, code: plainText(orderCode), name: plainText(name) })
 }
