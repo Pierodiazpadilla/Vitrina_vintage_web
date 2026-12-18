@@ -37,11 +37,26 @@ describe('ProductCard', () => {
     expect(within(card).getByText('-35%')).toBeInTheDocument()
   })
 
-  it('preventa: "LLEGA: …" en MAYÚSCULAS, en una insignia de una sola línea', () => {
+  it('preventa: "PREVENTA · Llega …" en una insignia; sin fecha, solo "PREVENTA"', () => {
     const card = renderCard({ ...byCode('PV0002'), preorder_eta: '12 de diciembre' })
-    const eta = within(card).getByTestId('eta-badge')
-    expect(eta).toHaveTextContent('LLEGA: 12 DE DICIEMBRE')
+    const eta = within(card).getByTestId('price-badge')
+    expect(eta).toHaveTextContent('PREVENTA · Llega 12 de diciembre')
     expect(eta).toHaveClass('vv-eta')
+    expect(within(renderCard({ ...byCode('PV0001'), preorder_eta: null })).getByTestId('price-badge')).toHaveTextContent(/^PREVENTA$/)
+  })
+
+  it.each([
+    ['auto', {}, 'Quedan 5'],
+    ['preorder', { preorder_eta: '15 ene' }, 'PREVENTA · Llega 15 ene'],
+    ['custom', { badge_label: 'Último lote' }, 'Último lote'],
+    ['custom', { badge_label: 'Un texto propio larguísimo que no entra' }, 'Un texto propio larguísimo que no entra'],
+    ['none', {}, ''],
+  ])('etiqueta en modo %s %o: la fila conserva su alto fijo', (badge_mode, extra, text) => {
+    const row = within(renderCard({ ...byCode('VR1111'), badge_mode, ...extra })).getByTestId('badge-row')
+    expect(row.textContent).toBe(text)
+    expect(row).toHaveClass('h-[26px]', 'min-w-0')
+    // recortada si no cabe: nunca estira la tarjeta
+    if (row.querySelector('[data-testid=price-badge]')) expect(row.querySelector('span')).toHaveTextContent(text)
   })
 
   it('stock 5 → "Quedan 5"', () => {

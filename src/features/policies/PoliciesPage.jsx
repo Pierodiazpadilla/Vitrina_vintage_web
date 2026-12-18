@@ -3,13 +3,15 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { generalMessage, waLink } from '../../shared/whatsapp.js'
 import { BRAND } from '../../shared/brand.js'
 import { policyTabs } from './content.js'
+import CourtesyList from './CourtesyList.jsx'
 import { useLocale } from '../../lib/locale.jsx'
 import { IconWhatsApp } from '../layout/icons.jsx'
 
 export default function PoliciesPage() {
-  const { hash } = useLocation()
+  const { hash, state, key } = useLocation()
   const navigate = useNavigate()
   const tabRefs = useRef([])
+  const tabList = useRef(null)
   const { t, lang } = useLocale()
   const POLICY_TABS = policyTabs(lang)
   const fromHash = POLICY_TABS.findIndex((t) => `#${t.id}` === hash)
@@ -28,8 +30,17 @@ export default function PoliciesPage() {
     tabRefs.current[active]?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
   }, [active])
 
+  // Al llegar con un enlace (#cortesias, #preventas…) la página baja a las pestañas; al elegir una aquí, no se mueve.
+  // Un cuadro después: Layout sube la página al cambiar de ruta.
+  const picked = !!state?.policyTab
+  useEffect(() => {
+    if (fromHash < 0 || picked) return undefined
+    const frame = requestAnimationFrame(() => tabList.current?.scrollIntoView?.({ block: 'start' }))
+    return () => cancelAnimationFrame(frame)
+  }, [key, fromHash, picked])
+
   const select = (i, focus = false) => {
-    navigate({ hash: POLICY_TABS[i].id }, { replace: true })
+    navigate({ hash: POLICY_TABS[i].id }, { replace: true, state: { policyTab: true } })
     if (focus) tabRefs.current[i]?.focus()
   }
 
@@ -51,9 +62,10 @@ export default function PoliciesPage() {
       </p>
 
       <div
+        ref={tabList}
         role="tablist"
         aria-label={t('policies.tabs')}
-        className="vv-scroll-x -mx-4 mt-6 flex gap-2 overflow-x-auto px-4 pb-3 sm:mx-0 sm:flex-wrap sm:px-0"
+        className="vv-scroll-x -mx-4 mt-6 flex scroll-mt-36 gap-2 overflow-x-auto px-4 pb-3 sm:mx-0 sm:flex-wrap sm:px-0"
         onKeyDown={onKeyDown}
       >
         {POLICY_TABS.map((t, i) => {
@@ -89,6 +101,7 @@ export default function PoliciesPage() {
       >
         <h2 className="font-title text-2xl font-bold">{tab.label}</h2>
         <p className="mt-2 max-w-prose text-[16px] leading-relaxed">{tab.intro}</p>
+        {tab.id === 'cortesias' && <CourtesyList />}
         <div className="mt-6 space-y-6">
           {tab.blocks.map((b) => (
             <div key={b.title} className="max-w-prose">

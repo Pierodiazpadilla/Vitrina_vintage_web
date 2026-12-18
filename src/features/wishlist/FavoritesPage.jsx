@@ -14,7 +14,7 @@ import { buyState, hasVariants } from '../catalog/productActions.js'
 import { QtyStepper, useLineQty } from '../catalog/CartButton.jsx'
 import Price from '../catalog/Price.jsx'
 import ProductImage from '../catalog/ProductImage.jsx'
-import { EtaBadge, Sticker } from '../catalog/Badges.jsx'
+import { PriceBadge, Sticker } from '../catalog/Badges.jsx'
 import LoadingFace from '../catalog/LoadingFace.jsx'
 import FavoriteButton from './FavoriteButton.jsx'
 
@@ -80,7 +80,7 @@ function FavoriteRow({ product, selected, onSelect, variant, onVariant }) {
             {product.is_preorder && <Sticker tone="cyan">{t('product.preorder')}</Sticker>}
             {state === 'pending' && <Sticker>{t('card.pricePending')}</Sticker>}
           </div>
-          <EtaBadge product={product} />
+          {product.is_preorder && <PriceBadge product={product} />}
           {hasVariants(product) && state !== 'sold' && (
             <div className="pt-1">
               <label htmlFor={`${id}-v`} className="mb-1 block text-xs font-bold text-muted">{t('fav.version')}</label>

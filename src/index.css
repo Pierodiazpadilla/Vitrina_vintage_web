@@ -37,7 +37,7 @@
   --color-brand-navy: #1D2B58;   /* azul marino fijo (no se invierte en oscuro): globito y botón de la mascota */
   --color-brand-white: #FFFFFF;
   --dots-opacity: 0.75; /* patrón de puntos bajo el header */
-  --color-eta-red: #D7263D; /* filete de la insignia "LLEGA:" (preventas) */
+  --color-eta-red: #D7263D; /* filete de la insignia "PREVENTA · Llega …" */
 
   /* Derivados de interfaz (mezclas de los tokens de marca) */
   --color-primary-tint: color-mix(in srgb, var(--color-primary) 12%, var(--color-card));
@@ -374,7 +374,7 @@ body {
   .vv-sticker-warm { background: var(--color-accent-warm); color: var(--color-ink); border-color: var(--color-ink); }
   .vv-sticker-mono { @apply font-mono font-medium; }
 
-  /* "LLEGA: …" de las preventas: insignia ámbar con filete rojo, siempre en una sola línea */
+  /* "PREVENTA · Llega …": insignia ámbar con filete rojo, en una línea (o dos muy cortas en tarjetas angostas) */
   .vv-eta {
     @apply flex w-fit max-w-full items-center gap-1.5 whitespace-nowrap px-2 py-1 font-mono text-[11px] font-bold leading-none sm:text-xs;
     background: var(--color-accent-warm);
@@ -386,6 +386,13 @@ body {
   }
   .vv-eta > span { @apply min-w-0 truncate; }
   .vv-eta-lg { @apply px-2.5 py-1.5 text-sm; }
+  /* Fila de la etiqueta en la tarjeta: si es angosta, "PREVENTA" arriba y "Llega …" abajo, en los mismos 26 px */
+  .vv-badge-row { container-type: inline-size; }
+  @container (max-width: 250px) {
+    .vv-eta { @apply h-[26px] px-1.5 py-0 font-body text-[10px] leading-[11px]; }
+    .vv-eta > span > span { @apply block truncate; }
+    .vv-eta > span > .vv-eta-sep { display: none; }
+  }
 
   /* Divisor grueso: eco de la barra del logo */
   .vv-divider {
@@ -433,7 +440,7 @@ body {
   .vv-cards-row {
     @apply -mx-4 flex overflow-x-auto px-4 pb-4 pt-2 md:-mx-6 md:px-6 lg:-mx-8 lg:px-8;
   }
-  .vv-cards > li { min-width: 0; } /* un texto que no se parte ("LLEGA: …") no ensancha su tarjeta */
+  .vv-cards > li { min-width: 0; } /* un texto que no se parte ("PREVENTA · Llega …") no ensancha su tarjeta */
   .vv-cards-row > li { flex: 0 0 var(--card-w); }
   /* Celular: 8 px menos por tarjeta para que asome la tercera e invite a deslizar */
   @media (max-width: 639.98px) {

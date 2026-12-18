@@ -3,6 +3,7 @@
 import { useLocale } from '../../lib/locale.jsx'
 import { LICENSE_LABEL_KEYS, licenseOf } from '../../shared/license.js'
 import { tagLabel } from '../../shared/labels.js'
+import { priceBadge } from '../../shared/priceBadge.js'
 
 export { TAG_LABELS } from '../../shared/labels.js'
 
@@ -21,15 +22,35 @@ export function Sticker({ children, tone = 'plain', mono = false, tilt = 0, clas
   )
 }
 
-/** Fecha de llegada de una preventa ("LLEGA: 12 DE DICIEMBRE"), en una sola línea. */
-export function EtaBadge({ product, large = false, className = '' }) {
-  const { t } = useLocale()
-  if (!product.is_preorder || !product.preorder_eta) return null
-  const label = t('product.eta', { eta: product.preorder_eta })
+/** Etiqueta bajo el precio según el modo elegido en /admin, en una línea (si no cabe, se recorta).
+ *  La de preventa, en tarjetas angostas, parte en dos líneas cortas dentro del mismo alto (.vv-badge-row). */
+export function PriceBadge({ product, large = false, className = '' }) {
+  const { t, lang } = useLocale()
+  const badge = priceBadge(product, lang)
+  if (!badge) return null
+  if (badge.kind === 'preorder') {
+    const label = badge.eta ? t('product.preorderEta', { eta: badge.eta }) : t('product.preorderTag')
+    return (
+      <p data-testid="price-badge" title={label} className={`vv-eta ${large ? 'vv-eta-lg' : ''} ${className}`}>
+        <span>
+          <span>{t('product.preorderTag')}</span>
+          {badge.eta && <><span className="vv-eta-sep"> · </span><span>{t('product.arrives', { eta: badge.eta })}</span></>}
+        </span>
+      </p>
+    )
+  }
+  if (badge.kind === 'custom') {
+    return (
+      <p data-testid="price-badge" title={badge.text} className={`vv-sticker vv-sticker-cyan max-w-full ${large ? 'text-sm' : ''} ${className}`}>
+        <span className="min-w-0 truncate leading-tight">{badge.text}</span>
+      </p>
+    )
+  }
+  const warm = badge.tone === 'warm'
   return (
-    <p data-testid="eta-badge" title={label} className={`vv-eta ${large ? 'vv-eta-lg' : ''} ${className}`}>
-      <span>{label}</span>
-    </p>
+    <Sticker tone={warm ? 'warm' : 'plain'} mono className={className}>
+      {warm ? t('stock.last') : t('stock.left', { n: Number(product.stock) })}
+    </Sticker>
   )
 }
 

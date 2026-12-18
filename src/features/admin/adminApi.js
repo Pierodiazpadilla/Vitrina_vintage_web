@@ -7,6 +7,8 @@ import { BANNER_EDGE_STYLES, DEFAULT_EDGE_STYLE, normalizeLink, storagePathFromU
 import { parseRate } from '../../shared/currency.js'
 import { parseDhlForm, parseDhlParams, parseUsd } from '../../shared/dhl.js'
 import { DHL_ZONES } from '../../shared/orderTotals.js'
+import { courtesyForm, courtesyPatch, isOwnCourtesyImage, toCourtesyPatch } from '../../shared/courtesies.js'
+import { BADGE_MODES, DEFAULT_BADGE_MODE } from '../../shared/priceBadge.js'
 import { parseCouponForm } from '../../shared/coupons.js'
 import { licenseFromBool } from '../../shared/license.js'
 import { DEFAULT_PRODUCT_TYPE, MASCOT_VARIANTS, PRODUCT_TYPES, TAXON_TABLES, parseTaxonForm } from '../../shared/taxonomy.js'
@@ -18,6 +20,8 @@ export const CLOSED_ORDER_STATUSES = ['cancelled', 'failed', 'expired']
 export const BANNER_MAX = 1920
 /** Lado mayor de la imagen de fondo global (se muestra con background-size: cover). */
 export const BACKGROUND_MAX = 1920
+/** Lado mayor de la foto propia de una cortesía (se muestra en una tarjeta). */
+export const COURTESY_MAX = 1000
 
 /** Estados válidos (mismo check que supabase/schema.sql). */
 export const STATUSES = ['published', 'draft', 'sold', 'hidden']
@@ -44,7 +48,7 @@ export const EDITABLE = [
   'code', 'code_is_temp', 'title', 'price', 'discount_percent', 'category', 'is_original', 'license_type', 'era', 'condition',
   'tags', 'variants', 'editorial', 'year', 'weight', 'extras', 'stock', 'is_preorder', 'preorder_eta', 'images', 'image_url',
   'featured_rank', 'file_hashes', 'title_en', 'extras_en', 'condition_en', 'complementary_product_ids',
-  'subcategory_id', 'filter_ids', 'product_type', 'is_most_requested',
+  'subcategory_id', 'filter_ids', 'product_type', 'is_most_requested', 'badge_mode', 'badge_label', 'badge_label_en',
 ]
 
 /** Columnas editables de un banner. */
@@ -82,7 +86,7 @@ export function toPatch(form) {
     const prices = patch.variants.map((v) => v.price).filter((n) => n > 0)
     if (prices.length) patch.price = Math.min(...prices)
   }
-  for (const k of ['title', 'condition', 'editorial', 'weight', 'extras', 'preorder_eta', 'era', 'title_en', 'extras_en', 'condition_en']) {
+  for (const k of ['title', 'condition', 'editorial', 'weight', 'extras', 'preorder_eta', 'era', 'title_en', 'extras_en', 'condition_en', 'badge_label', 'badge_label_en']) {
     if (k in patch && typeof patch[k] === 'string') patch[k] = patch[k].trim() || null
   }
   if ('images' in patch) patch.image_url = patch.images?.[0]?.full ?? null
@@ -93,6 +97,10 @@ export function toPatch(form) {
   if ('filter_ids' in patch) patch.filter_ids = [...new Set((patch.filter_ids ?? []).filter(Boolean))]
   if ('product_type' in patch) patch.product_type = PRODUCT_TYPES.includes(patch.product_type) ? patch.product_type : DEFAULT_PRODUCT_TYPE
   if ('is_most_requested' in patch) patch.is_most_requested = !!patch.is_most_requested
+  if ('badge_mode' in patch) {
+    const empty = patch.badge_mode === 'custom' && 'badge_label' in patch && !patch.badge_label
+    patch.badge_mode = BADGE_MODES.includes(patch.badge_mode) && !empty ? patch.badge_mode : DEFAULT_BADGE_MODE
+  }
   return patch
 }
 
@@ -136,9 +144,71 @@ export function createAdminApi(client = supabase, deps = {}) {
     }
   }
 
+  const courtesies = () => client.from('courtesies')
+
+  const mustCourtesy = ({ data, error }) => {
+    if (error) throw new Error(error.code === '23505' ? 'Ese producto ya tiene una cortesía.' : error.message)
+    return data
+  }
+
+  /** Suma a cada producto su cortesía (`courtesy`). Si no se pueden leer, quedan sin ella y el formulario no la ofrece. */
+  async function withCourtesies(rows) {
+    if (!rows.length) return rows
+    const { data, error } = await courtesies().select('*').not('product_id', 'is', null)
+    if (error) {
+      console.warn('No se pudieron leer las cortesías:', error.message)
+      return rows
+    }
+    const byProduct = new Map((data ?? []).map((c) => [c.product_id, c]))
+    return rows.map((r) => ({ ...r, courtesy: courtesyForm(byProduct.get(r.id)) }))
+  }
+
+  async function nextCourtesyOrder() {
+    const last = mustCourtesy(await courtesies().select('sort_order').order('sort_order', { ascending: false }).limit(1))
+    return (last?.[0]?.sort_order ?? -1) + 1
+  }
+
+  /**
+   * Después de guardar el producto, deja su cortesía como pide el formulario (`form.courtesy`).
+   * El producto ya está guardado: si esto falla, no se lanza; vuelve con `courtesy_error` para avisar.
+   */
+  async function syncCourtesy(saved, form, before) {
+    const wanted = form.courtesy ?? before?.courtesy
+    if (!wanted) return saved
+    if (!wanted.enabled && !before?.courtesy?.enabled) return { ...saved, courtesy: wanted }
+    try {
+      const row = mustCourtesy(await courtesies().select('*').eq('product_id', saved.id).maybeSingle())
+      const patch = courtesyPatch(saved, wanted, row, before)
+      let result = row
+      if (patch && row) result = mustCourtesy(await courtesies().update(patch).eq('id', row.id).select('*').single())
+      else if (patch) result = mustCourtesy(await courtesies().insert({ ...patch, product_id: saved.id, sort_order: await nextCourtesyOrder() }).select('*').single())
+      return { ...saved, courtesy: courtesyForm(result) }
+    } catch (e) {
+      return { ...saved, courtesy: before?.courtesy ?? courtesyForm(null), courtesy_error: `El producto se guardó, pero su cortesía no: ${e.message}` }
+    }
+  }
+
+  /** Sube la foto propia de una cortesía a catalog/courtesies/. */
+  async function uploadCourtesyImage(file) {
+    const convert = deps.toWebpVariants ?? (await import('./browserImages.js')).toWebpVariants
+    const { full } = await convert(file, {}, { fullMax: COURTESY_MAX })
+    const path = `courtesies/${deps.randomId?.() ?? globalThis.crypto.randomUUID()}.webp`
+    const up = await client.storage.from(BUCKET).upload(path, full, { contentType: full?.type || 'image/webp', upsert: false })
+    if (up.error) throw new Error(`No se pudo subir la imagen: ${up.error.message}`)
+    return { path, image_url: client.storage.from(BUCKET).getPublicUrl(path).data.publicUrl }
+  }
+
+  /** Borra una foto propia (catalog/courtesies/); las del producto nunca se tocan desde aquí. */
+  async function removeCourtesyImage(url) {
+    const path = isOwnCourtesyImage(url) ? storagePathFromUrl(url, BUCKET) : null
+    if (!path?.startsWith('courtesies/')) return
+    const { error } = await client.storage.from(BUCKET).remove([path])
+    if (error) console.warn('No se pudo borrar la imagen de la cortesía:', error.message)
+  }
+
   const api = {
     async listDrafts({ category, folder, warningsOnly, cleanOnly } = {}) {
-      const rows = await listRows((q) => q.eq('status', 'draft').order('created_at', { ascending: true }))
+      const rows = await withCourtesies(await listRows((q) => q.eq('status', 'draft').order('created_at', { ascending: true })))
       return rows.filter((r) => {
         if (category && r.category !== category) return false
         if (folder && folderOf(r) !== folder) return false
@@ -149,8 +219,8 @@ export function createAdminApi(client = supabase, deps = {}) {
       })
     },
 
-    listAll() {
-      return listRows((q) => q.order('updated_at', { ascending: false }))
+    async listAll() {
+      return withCourtesies(await listRows((q) => q.order('updated_at', { ascending: false })))
     },
 
     /**
@@ -180,7 +250,7 @@ export function createAdminApi(client = supabase, deps = {}) {
           console.warn('No se pudieron borrar fotos quitadas de Storage:', e.message)
         })
       }
-      return saved
+      return syncCourtesy(saved, patch, current)
     },
 
     /** Borra de Storage los archivos (full + thumb) de estas fotos. */
@@ -207,7 +277,7 @@ export function createAdminApi(client = supabase, deps = {}) {
         source_files: [],
         ...(status === 'published' ? { published_at: new Date().toISOString() } : {}),
       }
-      return must(await table().insert(row).select('*').single())
+      return syncCourtesy(must(await table().insert(row).select('*').single()), form)
     },
 
     /**
@@ -229,7 +299,7 @@ export function createAdminApi(client = supabase, deps = {}) {
           console.warn('No se pudieron borrar fotos quitadas de Storage:', e.message)
         })
       }
-      return saved
+      return syncCourtesy(saved, product, current ?? product)
     },
 
     async hide(id) {
@@ -271,6 +341,12 @@ export function createAdminApi(client = supabase, deps = {}) {
     async deleteProduct(product) {
       await api.removeImageFiles(product.images)
       must(await table().delete().eq('id', product.id))
+      // la cortesía ligada queda independiente (on delete set null): se le quita la foto que ya no existe
+      const urls = (product.images ?? []).map((i) => i.full).filter(Boolean)
+      if (urls.length) {
+        const { error } = await courtesies().update({ image_url: null }).in('image_url', urls)
+        if (error) console.warn('No se pudo quitar la foto de la cortesía:', error.message)
+      }
     },
 
     /** Sube cada foto como full + thumb webp. items: { file, md5 }[] */
@@ -411,6 +487,51 @@ export function createAdminApi(client = supabase, deps = {}) {
         const { error } = await client.storage.from(BUCKET).remove([path])
         if (error) console.warn('No se pudo borrar la imagen del banner:', error.message)
       }
+    },
+
+    // ─────────────── Cortesías (public.courtesies + catalog/courtesies/) ───────────────
+
+    /** Todas, activas e inactivas, con el producto ligado (si lo hay). */
+    listCourtesies() {
+      return courtesies().select('*, product:products(id, code, title)').order('sort_order', { ascending: true }).order('created_at', { ascending: true }).then(mustCourtesy)
+    },
+
+    /** Cortesía independiente. La imagen es opcional; si la fila falla, se borra la subida. */
+    async createCourtesy(form, file) {
+      const patch = toCourtesyPatch(form)
+      const image = file ? await uploadCourtesyImage(file) : null
+      try {
+        return mustCourtesy(await courtesies().insert({ ...patch, image_url: image?.image_url ?? null }).select('*').single())
+      } catch (e) {
+        if (image) await client.storage.from(BUCKET).remove([image.path])
+        throw e
+      }
+    },
+
+    /** Edita textos, estado o imagen. La foto propia anterior se borra solo después de guardar bien. */
+    async updateCourtesy(courtesy, form, file) {
+      const patch = toCourtesyPatch(form)
+      const image = file ? await uploadCourtesyImage(file) : null
+      let saved
+      try {
+        saved = mustCourtesy(await courtesies().update({ ...patch, ...(image ? { image_url: image.image_url } : {}) }).eq('id', courtesy.id).select('*').single())
+      } catch (e) {
+        if (image) await client.storage.from(BUCKET).remove([image.path])
+        throw e
+      }
+      if (image) await removeCourtesyImage(courtesy.image_url)
+      return { ...saved, product: courtesy.product ?? null }
+    },
+
+    /** Borra la cortesía y su foto propia. El producto ligado no se toca. */
+    async deleteCourtesy(courtesy) {
+      mustCourtesy(await courtesies().delete().eq('id', courtesy.id))
+      await removeCourtesyImage(courtesy.image_url)
+    },
+
+    /** changes = [{ id, sort_order }] (solo las filas que cambiaron). */
+    async reorderCourtesies(changes) {
+      for (const { id, sort_order } of changes) mustCourtesy(await courtesies().update({ sort_order }).eq('id', id))
     },
 
     // ─────────────── Configuración (public.store_settings, fila id = 1) ───────────────

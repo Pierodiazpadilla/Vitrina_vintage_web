@@ -7,7 +7,7 @@ import { Link } from 'react-router-dom'
 import ProductImage from './ProductImage.jsx'
 import Price from './Price.jsx'
 import CartButton from './CartButton.jsx'
-import { EtaBadge } from './Badges.jsx'
+import { PriceBadge } from './Badges.jsx'
 import ImageViewer from '../product/ImageViewer.jsx'
 import FavoriteButton from '../wishlist/FavoriteButton.jsx'
 import { IconArrow, IconMenu, IconZoomIn } from '../layout/icons.jsx'
@@ -155,7 +155,7 @@ export default function Hero({ products, className = '' }) {
         <div className="mt-2.5 space-y-1.5 px-0.5 text-card">
           <p className="line-clamp-2 min-h-[2.5em] break-words font-title text-base font-bold leading-tight sm:text-[17px]">{title}</p>
           <div className="[&_*]:!text-card [&_s]:opacity-75"><Price product={current} /></div>
-          <EtaBadge product={current} />
+          {current.is_preorder && <PriceBadge product={current} />}
         </div>
       </div>
 

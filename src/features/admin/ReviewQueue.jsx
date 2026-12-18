@@ -13,6 +13,7 @@ import { useReviewShortcuts } from './useReviewShortcuts.js'
 import LoadingFace from '../catalog/LoadingFace.jsx'
 import { IconArrow } from '../layout/icons.jsx'
 import { useTaxonomy } from './taxonomy.jsx'
+import { courtesyForm } from '../../shared/courtesies.js'
 import { categoryOptions, taxonName } from '../../shared/taxonomy.js'
 
 const toForm = (row) => ({
@@ -45,6 +46,7 @@ export default function ReviewQueue() {
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState(null)
   const [notice, setNotice] = useState(null)
+  const [warning, setWarning] = useState(null) // sigue a la vista al pasar al siguiente borrador
   // Fotos subidas en este borrador que todavía no están guardadas en la base: si se sale sin
   // guardarlas (ocultar, filtro, salir del panel), se borran de Storage para no dejar huérfanas.
   const sessionUploads = useRef([])
@@ -107,9 +109,10 @@ export default function ReviewQueue() {
     setBusy(true)
     try {
       // publish borra de Storage las fotos que se quitaron respecto de la fila guardada
-      await api.publish(form.id, form, current)
+      const saved = await api.publish(form.id, form, current)
       dropUnsavedUploads(form.images)
       removeCurrent(form.id)
+      setWarning(saved?.courtesy_error ? `${form.code}: ${saved.courtesy_error}` : null)
     } catch (e) {
       setMessage(e.message)
     } finally {
@@ -172,7 +175,7 @@ export default function ReviewQueue() {
       const prefix = String(image.path).split('/').pop()
       const ocrForm = formFromOcr(await ocrOfUploaded(image), [prefix])
       const { original, created } = await api.splitImage(current, image, ocrForm)
-      setDrafts((list) => [...list.map((r) => (r.id === original.id ? { ...r, ...original } : r)), created])
+      setDrafts((list) => [...list.map((r) => (r.id === original.id ? { ...r, ...original } : r)), { courtesy: courtesyForm(null), ...created }])
       setForm((f) => ({
         ...f,
         images: (f.images ?? []).filter((x) => x.path !== image.path),
@@ -223,6 +226,7 @@ export default function ReviewQueue() {
 
   const filterBar = (
     <div className="flex flex-wrap items-end gap-2">
+      {warning && <p role="alert" className="w-full font-bold">{warning}</p>}
       <label className="text-sm">
         <span className="mb-1 block font-bold">Carpeta</span>
         <select aria-label="Carpeta" value={filters.folder} onChange={(e) => { setFilters({ ...filters, folder: e.target.value }); setIndex(0) }} className="vv-input w-auto text-sm">

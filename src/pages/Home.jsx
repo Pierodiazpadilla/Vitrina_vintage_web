@@ -19,6 +19,7 @@ import { safeSession } from '../lib/storage.js'
 import Hero, { HeroSkeleton } from '../features/catalog/Hero.jsx'
 import BannerCarousel from '../features/catalog/BannerCarousel.jsx'
 import CategoryTiles from '../features/catalog/CategoryTiles.jsx'
+import CourtesyStrip from '../features/catalog/CourtesyStrip.jsx'
 import ProductGrid from '../features/catalog/ProductGrid.jsx'
 import ProductShelf from '../features/catalog/ProductShelf.jsx'
 import Pagination from '../features/catalog/Pagination.jsx'
@@ -153,6 +154,9 @@ export default function Home() {
         )}
         <CategoryTiles products={products} />
       </div>}
+
+      {/* Franja de cortesías (solo si hay alguna activa), justo debajo de "Explora tu vitrina" */}
+      {!searching && <CourtesyStrip className={`${PAGE_X} pb-2`} />}
 
       {/* 4. Catálogo general */}
       <section id="catalogo" aria-labelledby="catalogo-title" className={`${PAGE_X} scroll-mt-36 py-8`}>

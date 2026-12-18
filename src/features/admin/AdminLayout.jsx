@@ -11,6 +11,7 @@ const LINKS = [
   { to: '/admin/productos', label: 'Productos' },
   { to: '/admin/taxonomia', labelKey: 'admin.nav.taxonomy' },
   { to: '/admin/banners', label: 'Banners' },
+  { to: '/admin/cortesias', labelKey: 'admin.nav.courtesies' },
   { to: '/admin/cupones', label: 'Cupones y Clientes' },
   { to: '/admin/envios', label: 'Envíos DHL' },
   { to: '/admin/configuracion', label: 'Configuración' },

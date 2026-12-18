@@ -4,11 +4,12 @@
 // Etiquetas, licencia y época sincronizan en segundo plano sus filtros de catalog_filters (grupos estado,
 // licencia y epoca); en "Filtros adicionales" solo se eligen los demás.
 import { createContext, useContext, useEffect, useState } from 'react'
-import { TAG_LABELS } from '../catalog/Badges.jsx'
+import { PriceBadge, TAG_LABELS } from '../catalog/Badges.jsx'
 import { LICENSE_LABEL_KEYS, LICENSE_TYPES, isOriginalFor, licenseOf } from '../../shared/license.js'
 import { useLocale } from '../../lib/locale.jsx'
 import ComplementarySelector from './ComplementarySelector.jsx'
 import { useTaxonomy } from './taxonomy.jsx'
+import { BADGE_LABEL_MAX, BADGE_MODES, badgeModeOf, priceBadge } from '../../shared/priceBadge.js'
 import {
   DEFAULT_PRODUCT_TYPE, PRODUCT_TYPES, PRODUCT_TYPE_KEYS, categoryOptions, groupFilters, isBuiltinFilter,
   subcategoryOptions, syncBuiltinFilters, taxonName,
@@ -164,6 +165,79 @@ function MostRequestedToggle({ checked, onChange }) {
   )
 }
 
+/** Etiqueta bajo el precio: modo, su dato (fecha o texto) y cómo se verá en la tarjeta. */
+function BadgePicker({ value, set, input, inputClass }) {
+  const { t } = useLocale()
+  const mode = badgeModeOf(value)
+  const preview = { ...value, status: 'published' }
+  return (
+    <div className="grid gap-3 rounded-brand bg-card p-3 sm:grid-cols-12" style={{ border: 'var(--border-hard)' }} data-testid="badge-picker">
+      <Field label={t('admin.badge.label')} span={6}>
+        <select value={mode} onChange={(e) => set({ badge_mode: e.target.value })} className={inputClass}>
+          {BADGE_MODES.map((m) => <option key={m} value={m}>{t(`admin.badge.mode.${m}`)}</option>)}
+        </select>
+      </Field>
+      {(value.is_preorder || mode === 'preorder') && (
+        <Field label={t('admin.badge.eta')} span={6} hint={t('admin.badge.etaHint')}>
+          {input('preorder_eta', { type: 'text', placeholder: '15 ene' })}
+        </Field>
+      )}
+      {mode === 'custom' && (
+        <>
+          <Field label={t('admin.badge.text')} span={6} hint={t('admin.badge.textHint', { n: BADGE_LABEL_MAX })}>
+            {input('badge_label', { type: 'text', maxLength: BADGE_LABEL_MAX, placeholder: t('admin.badge.placeholder') })}
+          </Field>
+          <Field label={t('admin.badge.textEn')} span={6}>
+            {input('badge_label_en', { type: 'text', maxLength: BADGE_LABEL_MAX, placeholder: t('admin.badge.placeholderEn') })}
+          </Field>
+        </>
+      )}
+      <div className="sm:col-span-12" data-testid="badge-preview">
+        <span className="mb-1 block text-xs text-muted">{t('admin.badge.preview')}</span>
+        {/* mismo ancho útil que una tarjeta a 360 px */}
+        <div className="vv-badge-row flex h-[26px] w-[134px] items-center">
+          {priceBadge(preview) ? <PriceBadge product={preview} /> : <span className="text-xs text-muted">{t('admin.badge.empty')}</span>}
+        </div>
+        {mode === 'preorder' && !value.is_preorder && <p className="mt-1 text-xs font-bold">{t('admin.badge.notPreorder')}</p>}
+      </div>
+    </div>
+  )
+}
+
+/** "Mostrar en Cortesías": crea o reactiva la cortesía ligada al guardar; apagarla solo la oculta. */
+function CourtesyToggle({ value, onChange, inputClass }) {
+  const { t } = useLocale()
+  const compact = useContext(CompactContext)
+  const on = !!value.enabled
+  const area = (key, label) => (
+    <Field label={label} span={6}>
+      <textarea value={value[key] ?? ''} onChange={(e) => onChange({ ...value, [key]: e.target.value })} rows={2} className={`${inputClass} py-2`} />
+    </Field>
+  )
+  return (
+    <div className="rounded-brand bg-card px-3 py-1" style={{ border: 'var(--border-hard)' }} data-testid="courtesy-toggle">
+      <label className={`flex cursor-pointer items-center gap-3 font-bold ${compact ? 'min-h-[36px] text-sm' : 'min-h-[44px]'}`}>
+        <input
+          type="checkbox"
+          role="switch"
+          aria-checked={on}
+          checked={on}
+          onChange={(e) => onChange({ ...value, enabled: e.target.checked })}
+          className="h-5 w-5 accent-[var(--color-primary-dark)]"
+        />
+        {t('admin.courtesies.toggle')}
+      </label>
+      {on && (
+        <div className="grid gap-3 pb-2 sm:grid-cols-12">
+          <p className="text-xs text-muted sm:col-span-12">{t('admin.courtesies.toggleHint')}</p>
+          {area('conditions_es', t('admin.courtesies.conditionsOptional'))}
+          {area('conditions_en', t('admin.courtesies.conditionsEn'))}
+        </div>
+      )}
+    </div>
+  )
+}
+
 export default function ProductForm({ value, onChange, errors = [], compact = false }) {
   const { t } = useLocale()
   const taxonomy = useTaxonomy()
@@ -289,13 +363,15 @@ export default function ProductForm({ value, onChange, errors = [], compact = fa
         </Field>
         <Field label="Editorial" span={4}>{input('editorial', { type: 'text' })}</Field>
 
-        {/* Preventa: casilla en línea; la fecha aparece solo si aplica */}
+        {/* Preventa: casilla en línea; la fecha de llegada va con la etiqueta, justo debajo */}
         <label className={`flex items-center gap-3 font-bold sm:col-span-4 ${compact ? 'min-h-[36px] text-sm' : 'min-h-[44px]'}`}>
           <input type="checkbox" checked={!!value.is_preorder} onChange={(e) => set({ is_preorder: e.target.checked })} className="h-5 w-5 accent-[var(--color-primary-dark)]" />
           Preventa
         </label>
-        {value.is_preorder && <Field label="Llega (fecha estimada)" span={8}>{input('preorder_eta', { type: 'text', placeholder: 'Diciembre 2026' })}</Field>}
       </div>
+
+      <BadgePicker value={value} set={set} input={input} inputClass={inputClass} />
+      {value.courtesy && <CourtesyToggle value={value.courtesy} onChange={(courtesy) => set({ courtesy })} inputClass={inputClass} />}
 
       <Accordion title={t('admin.form.tagsState')} summary={tagSummary || t('admin.form.none')} testId="tags-accordion">
         <Field label="Estado" wide>{input('condition', { type: 'text', placeholder: 'Sellado, Set completo a pegar…' })}</Field>

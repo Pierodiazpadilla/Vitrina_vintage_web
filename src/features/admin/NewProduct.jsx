@@ -11,6 +11,7 @@ import * as browserOcr from './browserOcr.js'
 import ProductForm from './ProductForm.jsx'
 import PhotoEditor from './PhotoEditor.jsx'
 import { licenseFromBool } from '../../shared/license.js'
+import { courtesyForm } from '../../shared/courtesies.js'
 
 const isImage = (f) => f.type.startsWith('image/') || /\.(jpe?g|png|webp|heic)$/i.test(f.name)
 
@@ -40,6 +41,10 @@ export function formFromOcr(reads, md5s) {
     stock: 1,
     is_preorder: false,
     preorder_eta: '',
+    badge_mode: 'auto',
+    badge_label: '',
+    badge_label_en: '',
+    courtesy: courtesyForm(null),
     raw_ocr_text: raw,
     ocr_warnings: parsed.warnings ?? [],
     file_hashes: md5s,
@@ -139,7 +144,7 @@ export default function NewProduct() {
     try {
       const images = await api.uploadImages(form.code, items, (i, n) => setBusy(`Subiendo foto ${i + 1} de ${n}…`))
       const row = await api.createProduct({ ...form, images }, status)
-      setDone({ code: row.code, status })
+      setDone({ code: row.code, status, warning: row.courtesy_error })
     } catch (e) {
       if (e instanceof ValidationError) setErrors(e.errors)
       else setMessage(e.message)
@@ -176,6 +181,7 @@ export default function NewProduct() {
       <main className="mx-auto max-w-md px-4 py-12 text-center">
         <p className="font-display text-4xl" aria-hidden="true">^ ^</p>
         <h1 className="mt-3 font-title text-2xl font-bold">{text} {done.code}</h1>
+        {done.warning && <p role="alert" className="mt-3 font-bold">{done.warning}</p>}
         <div className="mt-6 flex flex-col gap-2">
           <button type="button" onClick={reset} className="vv-btn vv-btn-primary">Subir otro producto</button>
           <Link to="/admin/productos" className="vv-btn vv-btn-ghost">Ver productos</Link>

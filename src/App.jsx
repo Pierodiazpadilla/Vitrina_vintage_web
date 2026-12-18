@@ -8,6 +8,7 @@ import { CategoriesProvider, defaultCategories } from './lib/categories.js'
 import { LocaleProvider } from './lib/locale.jsx'
 import { ThemeProvider } from './lib/theme.jsx'
 import { DhlRatesProvider } from './lib/dhlRates.js'
+import { CourtesiesProvider } from './lib/courtesies.js'
 import { CustomerProvider, staticCustomer } from './lib/customer.jsx'
 import { WishlistProvider } from './lib/wishlist.jsx'
 import Layout from './features/layout/Layout.jsx'
@@ -39,11 +40,11 @@ function WithCart({ children }) {
 }
 
 /**
- * `catalog` / `banners` / `settings` / `categories` / `customer` / `dhlRates` / `wishlist` inyectan datos en pruebas; en la app se cargan de Supabase.
+ * `catalog` / `banners` / `settings` / `categories` / `customer` / `dhlRates` / `wishlist` / `courtesies` inyectan datos en pruebas; en la app se cargan de Supabase.
  * Con catálogo inyectado y sin el resto, no hay banners, el tipo de cambio es el default y no hay sesión de cliente
  * (las pruebas nunca tocan la red).
  */
-export default function App({ catalog, banners, settings, categories, customer, dhlRates, wishlist }) {
+export default function App({ catalog, banners, settings, categories, customer, dhlRates, wishlist, courtesies }) {
   const location = useLocation()
   // Con la vista rápida abierta, las rutas siguen mostrando la página de fondo (catálogo, filtros, scroll)
   const background = location.state?.background
@@ -58,6 +59,7 @@ export default function App({ catalog, banners, settings, categories, customer, 
       {/* favoritos: con catálogo inyectado y sin API, se guardan solo en el navegador (sin red) */}
       <WishlistProvider api={wishlist !== undefined ? wishlist : catalog ? null : undefined}>
       <DhlRatesProvider value={dhlRates ?? (catalog ? [] : undefined)}>
+      <CourtesiesProvider value={courtesies ?? (catalog ? [] : undefined)}>
       <WithCart>
         <Routes location={background ?? location}>
             <Route path="/admin/*" element={<Suspense fallback={<LoadingFace />}><AdminRoot /></Suspense>} />
@@ -72,6 +74,7 @@ export default function App({ catalog, banners, settings, categories, customer, 
           </Routes>
         <QuickViewHost />
       </WithCart>
+      </CourtesiesProvider>
       </DhlRatesProvider>
       </WishlistProvider>
       </CustomerProvider>

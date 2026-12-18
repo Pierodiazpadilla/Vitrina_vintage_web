@@ -204,6 +204,25 @@ for (const [fn, args] of [
   if (!r.error) failures.push(`anon pudo ejecutar ${fn} (debe ser solo service_role)`)
 }
 
+// ─────────────── courtesies: lectura pública solo de activas, escritura solo is_admin() ───────────────
+async function checkCourtesies(client, who) {
+  const read = await client.from('courtesies').select('id, is_active, sort_order')
+  if (read.error) return failures.push(`${who}: select de courtesies devolvió error: ${read.error.message}`)
+  if (read.data.some((c) => !c.is_active)) failures.push(`${who} ve cortesías inactivas`)
+  // inactiva: si la RLS fallara, no llegaría a verse en la tienda
+  const insert = await client.from('courtesies').insert({ title_es: 'RLS-TEST', is_active: false })
+  if (!insert.error) failures.push(`${who} pudo insertar en courtesies`)
+  const sample = read.data[0]
+  if (sample) {
+    // mismo valor: si la RLS fallara, la cortesía real no cambia
+    const update = await client.from('courtesies').update({ sort_order: sample.sort_order }).eq('id', sample.id).select('id')
+    if (!update.error && update.data?.length) failures.push(`${who} pudo editar courtesies`)
+  }
+  const del = await client.from('courtesies').delete().eq('title_es', 'RLS-TEST').select('id')
+  if (who === 'anon' ? !del.error : del.data?.length) failures.push(`${who} pudo borrar en courtesies`)
+}
+await checkCourtesies(supabase, 'anon')
+
 // Opcional: con una cuenta de cliente de prueba (NO admin) se revisan las políticas de authenticated.
 //   VERIFY_CUSTOMER_EMAIL=... VERIFY_CUSTOMER_PASSWORD=... node scripts/verify-rls.mjs
 const customerEmail = process.env.VERIFY_CUSTOMER_EMAIL
@@ -261,6 +280,7 @@ if (customerEmail && customerPassword) {
     if (!blocked(custDhl)) failures.push('un cliente ve destinos DHL inactivos')
     await checkDhlWrites(client, 'un cliente')
     await checkTaxonomy(client, 'un cliente')
+    await checkCourtesies(client, 'un cliente')
 
     // Favoritos: solo los propios; no puede escribir a nombre de otro ni editar filas (sin UPDATE)
     const ownWish = await client.from('wishlist_items').select('user_id')

@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { stockBadge } from '../../shared/pricing.js'
 import { BRAND } from '../../shared/brand.js'
 import { useCart } from '../cart/cartStore.js'
-import Badges, { EtaBadge, OverlayBadges, Sticker } from '../catalog/Badges.jsx'
+import Badges, { OverlayBadges, PriceBadge } from '../catalog/Badges.jsx'
 import FavoriteButton from '../wishlist/FavoriteButton.jsx'
 import Price from '../catalog/Price.jsx'
 import { buyState, hasVariants } from '../catalog/productActions.js'
@@ -13,7 +12,6 @@ import Gallery from './Gallery.jsx'
 import VariantPicker from './VariantPicker.jsx'
 import { useLocale } from '../../lib/locale.jsx'
 import { categoryLabel } from '../../shared/labels.js'
-import { stockText } from '../catalog/ProductCard.jsx'
 import { LICENSE_LABEL_KEYS, licenseOf } from '../../shared/license.js'
 import RelatedProducts from './RelatedProducts.jsx'
 
@@ -100,7 +98,6 @@ export default function ProductDetail({ product, modal = false, titleId, onLeave
   const Title = modal ? 'h2' : 'h1'
   const multi = hasVariants(product)
   const needsVariant = multi && !variant
-  const stock = stockBadge(product)
   const sold = product.status === 'sold'
   const includes = splitExtras(text(product, 'extras'))
   const license = licenseOf(product)
@@ -113,6 +110,7 @@ export default function ProductDetail({ product, modal = false, titleId, onLeave
     [t('fact.year'), product.year],
     [t('fact.weight'), product.weight],
     [t('fact.condition'), text(product, 'condition')],
+    [t('fact.eta'), product.is_preorder ? product.preorder_eta : null],
   ].filter(([, v]) => v != null && v !== '')
 
   // Barra de compra: fija abajo en móvil, en línea en escritorio; en la vista rápida, siempre al pie
@@ -148,9 +146,8 @@ export default function ProductDetail({ product, modal = false, titleId, onLeave
 
           <div className="space-y-2">
             <Price product={product} variant={variant} size="lg" />
-            <EtaBadge product={product} large />
+            <PriceBadge product={product} large />
             <FavoriteButton product={product} withLabel className="mt-1" />
-            {stock && !sold && <Sticker tone={stock.tone === 'warm' ? 'warm' : 'plain'} mono>{stockText(t, stock, product)}</Sticker>}
             {sold && <p className="font-bold">{t('detail.soldNote')}</p>}
           </div>
 

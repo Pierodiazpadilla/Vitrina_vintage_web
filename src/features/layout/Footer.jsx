@@ -43,6 +43,7 @@ export default function Footer() {
             <li><Link className={link} to="/politicas">{t('footer.guide')}</Link></li>
             <li><Link className={link} to="/politicas#preventas">{t('footer.preorders')}</Link></li>
             <li><Link className={link} to="/politicas#garantia">{t('footer.claims', { days: BRAND.claimDays })}</Link></li>
+            <li><Link className={link} to="/politicas#cortesias">{t('footer.courtesies')}</Link></li>
           </ul>
         </div>
 

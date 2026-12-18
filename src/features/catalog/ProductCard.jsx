@@ -1,7 +1,6 @@
 import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { stockBadge } from '../../shared/pricing.js'
-import { EtaBadge, OverlayBadges, Sticker } from './Badges.jsx'
+import { OverlayBadges, PriceBadge } from './Badges.jsx'
 import Price from './Price.jsx'
 import ProductImage, { ProtectLayer } from './ProductImage.jsx'
 import CartButton from './CartButton.jsx'
@@ -11,10 +10,6 @@ import { IconArrow, IconMenu, IconZoomIn } from '../layout/icons.jsx'
 import { useLocale } from '../../lib/locale.jsx'
 import { useQuickViewLink } from '../../lib/quickView.js'
 import { SWIPE_MIN } from '../product/Gallery.jsx'
-
-/** Texto del aviso de stock en el idioma activo. */
-export const stockText = (t, badge, product) =>
-  (badge.tone === 'warm' ? t('stock.last') : t('stock.left', { n: Number(product.stock) }))
 
 /** Con más fotos que esto, en vez de puntos se muestra "2/6" (deja sitio a la lupa y al menú). */
 export const MAX_DOTS = 4
@@ -57,7 +52,6 @@ function PhotoControls({ count, index, onPick }) {
 export default function ProductCard({ product, priority = false, testIdPrefix = 'card' }) {
   const { t, text } = useLocale()
   const href = `/p/${product.code.toLowerCase()}`
-  const stock = stockBadge(product)
   const sold = product.status === 'sold'
   const onSale = !sold && Number(product.discount_percent) > 0
   const images = product.images ?? []
@@ -160,11 +154,8 @@ export default function ProductCard({ product, priority = false, testIdPrefix = 
           <div className="flex h-[52px] flex-col justify-end">
             <Price product={product} stacked />
           </div>
-          <div className="flex h-[26px] items-center">
-            <EtaBadge product={product} />
-            {stock && !sold && (
-              <Sticker tone={stock.tone === 'warm' ? 'warm' : 'plain'} mono>{stockText(t, stock, product)}</Sticker>
-            )}
+          <div className="vv-badge-row flex h-[26px] min-w-0 items-center" data-testid="badge-row">
+            <PriceBadge product={product} />
           </div>
         </div>
 

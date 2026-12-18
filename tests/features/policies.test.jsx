@@ -12,10 +12,10 @@ import { TERMS_VERSION } from '../../src/shared/legal.js'
 const ORIGINAL_DOC_LENGTH = 9168
 
 describe('Guía de compra y envíos', () => {
-  it('tiene las cinco pestañas originales y, al final, "Términos legales"', async () => {
+  it('tiene las cinco pestañas originales, "Cortesías" y, al final, "Términos legales"', async () => {
     renderApp('/politicas')
     const tabs = await screen.findAllByRole('tab', {}, { timeout: 5000 })
-    expect(tabs.map((t) => t.textContent)).toEqual(['Lima gratis', 'Envíos Perú', 'Internacional DHL', 'Preventas', 'Garantía y reclamos', 'Términos legales'])
+    expect(tabs.map((t) => t.textContent)).toEqual(['Lima gratis', 'Envíos Perú', 'Internacional DHL', 'Preventas', 'Garantía y reclamos', 'Cortesías', 'Términos legales'])
     expect(tabs[0]).toHaveAttribute('aria-selected', 'true')
   })
 
@@ -70,6 +70,7 @@ describe('Integridad de las políticas existentes (no se borra ni se reescribe n
     expect(sha(JSON.stringify(POLICY_TABS.slice(0, 5)))).toBe('410fb3f21e5bace94475365775fddfd7f2d605e93b159f923b11225256bc887e')
     expect(sha(JSON.stringify(POLICY_TABS_EN.slice(0, 5)))).toBe('6abb9da096d279819ad84d162afd98f2c1c77a84a7d986383562cbcdfa7bd6b5')
     expect(POLICY_TABS.at(-1).id).toBe('legal')
+    expect(POLICY_TABS[5].id).toBe('cortesias')
     const lima = (tabs) => JSON.stringify(tabs[0])
     expect(lima(POLICY_TABS)).toContain('Yape y Plin: se paga al 981 753 926 (solo pagos); la constancia se envía al WhatsApp 941 392 619.')
     expect(lima(POLICY_TABS)).toContain(`recargo de ${IZIPAY_FEE_PCT} % por comisión`)
@@ -78,12 +79,13 @@ describe('Integridad de las políticas existentes (no se borra ni se reescribe n
     expect(POLICY_TABS_EN.map((t) => t.id)).toEqual(POLICY_TABS.map((t) => t.id))
   })
 
-  it('el documento conserva intactas las secciones 1 a 6 y solo agrega al final las 7 a 11', () => {
+  it('el documento conserva intactas las secciones 1 a 6 y solo agrega al final las 7 a 11 y Cortesías (12)', () => {
     const doc = readFileSync(resolve(process.cwd(), 'docs/politicas_y_condiciones_de_vitrina_vintage.md'), 'utf8')
     expect(sha(doc.slice(0, ORIGINAL_DOC_LENGTH))).toBe('5d19a7df1c6da12359170a783727a54d0935621601909bf0c379c703161683b0')
     const added = doc.slice(ORIGINAL_DOC_LENGTH)
     const sections = [...added.matchAll(/^## (\d+)\./gm)].map((m) => Number(m[1]))
-    expect(sections).toEqual([7, 8, 9, 10, 11])
+    expect(sections).toEqual([7, 8, 9, 10, 11, 12])
     expect(added).toContain(TERMS_VERSION)
+    expect(added).toMatch(/## 12\. Cortesías/)
   })
 })

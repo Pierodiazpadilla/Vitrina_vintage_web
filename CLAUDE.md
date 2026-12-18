@@ -49,7 +49,7 @@ Nunca escribir colores hex sueltos en componentes; usar siempre estas variables.
   --color-header: #17A3C0;       /* Turquesa del header y del botón circular de WhatsApp */
   --color-brand-navy: #1D2B58;   /* Azul marino que no se invierte: globito, bordes de la mascota y de WhatsApp */
   --color-brand-white: #FFFFFF;
-  --color-eta-red: #D7263D;      /* Filete de la insignia "LLEGA:" de preventas */
+  --color-eta-red: #D7263D;      /* Filete de la insignia "PREVENTA · Llega …" */
 }
 ```
 
@@ -77,7 +77,7 @@ Prohibido usar `Inter`, `Roboto` o `Arial` (ni como fallback explícito; usar `s
 ## Tarjetas de producto (componente clave)
 - Fondo `var(--color-card)`, borde `var(--border-hard)`, sombra `var(--shadow-hard)`, radio `var(--radius)`.
 - **Hover/active con sensación táctil de botón:** `transform: translate(2px, 2px)` + sombra a `var(--shadow-hard-sm)`; transición rápida (≤120 ms).
-- **Tarjeta compacta del catálogo** (estructura): foto real → nombre → precio → aviso de stock → CTA **"COLECCIONAR"**.
+- **Tarjeta compacta del catálogo** (estructura): foto real → nombre → precio → etiqueta bajo el precio (stock, preventa, texto propio o ninguna; se elige en `/admin`) → CTA **"COLECCIONAR"**.
   - Sobre la foto solo van avisos comerciales cortos: Preventa, Vendido, −% / OFERTA, y abajo a la derecha los botones de ícono **lupa** (visor ampliado) y **3 rayitas** (modal de detalles).
   - Al coleccionar, el CTA se vuelve un contador inline `− | n | +` topado al stock; en 0 vuelve "COLECCIONAR".
   - **No** se muestran en la tarjeta las etiquetas largas ni los filtros: estado (Sellado, Completo, Para pegar, Tapa dura…), licencia (Original / Licenciado / Réplica), editorial y año.

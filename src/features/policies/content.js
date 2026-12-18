@@ -135,6 +135,22 @@ export const POLICY_TABS = [
     ],
   },
   {
+    // Las cortesías activas se cargan de la base (/admin → Cortesías); aquí solo van las condiciones generales.
+    id: 'cortesias',
+    label: 'Cortesías',
+    intro: 'Regalos de la tienda para coleccionistas. Estas son las cortesías disponibles ahora; cada una indica sus condiciones.',
+    blocks: [
+      {
+        title: 'Condiciones generales',
+        items: [
+          'Las cortesías no tienen costo. Se entregan mientras haya stock y según las condiciones de cada una.',
+          'Para pedir la tuya, escríbenos por WhatsApp al +51 941 392 619 e indica cuál te interesa; te confirmamos si está disponible.',
+          'No se cambian por dinero ni por descuentos.',
+        ],
+      },
+    ],
+  },
+  {
     id: 'legal',
     label: 'Términos legales',
     intro: 'Cláusulas 7 a 11, que se suman a las anteriores (no reemplazan ninguna). Versión de términos 2026-12-v1, vigente desde el 8 de diciembre de 2026. Al crear tu cuenta las aceptas y guardamos la fecha de tu aceptación.',
@@ -316,6 +332,21 @@ export const POLICY_TABS_EN = [
       {
         title: 'Ratings',
         text: 'You can see recent ratings from buyers in Lima, the provinces and abroad in the "Ratings" section of our Facebook page, as well as on Instagram and TikTok.',
+      },
+    ],
+  },
+  {
+    id: 'cortesias',
+    label: 'Courtesy gifts',
+    intro: 'Gifts from the store for collectors. These are the ones available right now; each one lists its conditions.',
+    blocks: [
+      {
+        title: 'General conditions',
+        items: [
+          'Courtesy gifts are free of charge. They are given while stock lasts and under the conditions of each one.',
+          'To request yours, message us on WhatsApp at +51 941 392 619 and tell us which one you want; we will confirm availability.',
+          'They cannot be exchanged for money or discounts.',
+        ],
       },
     ],
   },

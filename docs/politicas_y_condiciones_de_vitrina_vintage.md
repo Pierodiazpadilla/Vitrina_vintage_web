@@ -125,3 +125,8 @@ Solo se trabaja con **Olva Courier** y **Shalom** (no otras agencias):
 * **Contenido propio:** Las fotografías y videos del catálogo tomados por la tienda, los textos de las publicaciones, el diseño de la web, el logotipo, la mascota y la marca **Vitrina Vintage — Coleccionistas como tú** son propiedad de la tienda.
 * **Uso no autorizado:** Queda **prohibido copiar, descargar, reproducir o usar con fines comerciales** el catálogo fotográfico propio de la tienda (por ejemplo, para revender los mismos artículos o publicarlos en otras tiendas o redes) sin autorización escrita. Compartir el enlace de una publicación para recomendarla sí está permitido.
 * **Canal oficial de atención y reclamos:** Las consultas, quejas y reclamos se atienden por el **WhatsApp oficial (+51 941 392 619)**, indicando el número o detalle del pedido, el problema y fotos o videos del producto recibido. Se aplica el plazo de reclamos de la sección 2 (05 días calendario desde la entrega o envío), sin perjuicio de los derechos que reconoce al consumidor el **Código de Protección y Defensa del Consumidor (Ley N° 29571)**.
+
+## 12. Cortesías
+* **Sin costo:** Las cortesías son regalos de la tienda. Se entregan **mientras haya stock** y según las condiciones de cada una, publicadas en la pestaña **Cortesías** de la web.
+* **Cómo pedirla:** El cliente escribe por **WhatsApp (+51 941 392 619)** indicando cuál le interesa y la tienda confirma la disponibilidad.
+* **No canjeables:** No se cambian por dinero ni por descuentos.

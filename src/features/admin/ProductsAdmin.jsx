@@ -8,6 +8,8 @@ import { formFromOcr } from './NewProduct.jsx'
 import { ocrOfUploaded, uploadExtra } from './photoActions.js'
 import { useLocale } from '../../lib/locale.jsx'
 import ProductForm from './ProductForm.jsx'
+import { Sticker } from '../catalog/Badges.jsx'
+import { courtesyForm } from '../../shared/courtesies.js'
 import LoadingFace from '../catalog/LoadingFace.jsx'
 import { money } from '../catalog/productActions.js'
 
@@ -27,6 +29,7 @@ function Row({ row, api, onUpdated, onDeleted, onCreated }) {
     try {
       const updated = await fn()
       if (updated) onUpdated(updated)
+      if (updated?.courtesy_error) setNotice(updated.courtesy_error)
       return true
     } catch (e) {
       setError(e.message)
@@ -107,6 +110,7 @@ function Row({ row, api, onUpdated, onDeleted, onCreated }) {
   }
 
   async function save() {
+    setNotice(null)
     if (!(await run(() => api.saveProduct(row.id, editing, row)))) return
     const orphans = removedImages(sessionUploads.current, editing.images ?? [])
     sessionUploads.current = []
@@ -131,6 +135,7 @@ function Row({ row, api, onUpdated, onDeleted, onCreated }) {
           <p className="font-mono text-xs text-muted">
             {row.code} · {STATUS[row.status] ?? row.status}
             {row.featured_rank != null && ` · destacado #${row.featured_rank}`}
+            {row.courtesy?.enabled && <Sticker className="ml-2">{t('admin.courtesies.badge')}</Sticker>}
           </p>
           <p className="font-title font-semibold leading-snug">{row.title}</p>
           <p className="font-mono text-sm">
@@ -275,9 +280,9 @@ export default function ProductsAdmin() {
             key={row.id}
             row={row}
             api={api}
-            onUpdated={(u) => setRows((list) => list.map((r) => (r.id === u.id ? u : r)))}
+            onUpdated={(u) => setRows((list) => list.map((r) => (r.id === u.id ? { courtesy: r.courtesy, ...u } : r)))}
             onDeleted={(id) => setRows((list) => list.filter((r) => r.id !== id))}
-            onCreated={(c) => setRows((list) => [c, ...list])}
+            onCreated={(c) => setRows((list) => [{ courtesy: courtesyForm(null), ...c }, ...list])}
           />
         ))}
       </ul>
