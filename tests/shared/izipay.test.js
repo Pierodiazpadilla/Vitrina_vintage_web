@@ -5,6 +5,7 @@ import {
   createPaymentBody,
   deliveryDetails,
   orderAmounts,
+  paymentFeeDetails,
   parseKrAnswer,
   priceLines,
   sanitizePaymentRequest,
@@ -162,9 +163,9 @@ describe('priceLines: precios reales desde public.products', () => {
 describe('orderAmounts: mismas reglas que el carrito', () => {
   const lines = [{ product: product({ price: 250 }), variant: null, qty: 1 }, { product: product({ code: 'B', price: 50, stock: 3 }), variant: null, qty: 2 }]
 
-  it('sin cupón ni envío: el total es el subtotal y no hay recargo de pasarela', () => {
+  it('sin cupón ni envío: el total es el subtotal más la comisión de tarjeta', () => {
     const a = orderAmounts({ lines, checkout: CHECKOUT, usdRate: 3.75 })
-    expect(a).toMatchObject({ subtotal_pen: 350, shipping_pen: 0, discount_pen: 0, total_pen: 350, total_charged: 350, amount_cents: 35000, currency: 'PEN', coupon_code: null })
+    expect(a).toMatchObject({ subtotal_pen: 350, shipping_pen: 0, discount_pen: 0, payment_fee: 17.5, payment_fee_pct: 5, total_pen: 367.5, total_charged: 367.5, amount_cents: 36750, currency: 'PEN', coupon_code: null })
   })
 
   it('cupón y DHL Emprende (peso × zona + Fuel + IGV): igual que orderTotals del carrito', () => {
@@ -177,7 +178,7 @@ describe('orderAmounts: mismas reglas que el carrito', () => {
     // 49.88 × 1.43 × 1.18 = 84.17 USD → × 3.75 = S/ 315.64
     const cart = orderTotals(light, 'izipay', 'US', coupon, 315.64)
     expect(a.total_pen).toBe(cart.total)
-    expect(a).toMatchObject({ subtotal_pen: 350, discount_pen: 20, shipping_pen: 315.64, total_pen: 645.64, amount_cents: 64564, coupon_code: 'FIJO20' })
+    expect(a).toMatchObject({ subtotal_pen: 350, discount_pen: 20, shipping_pen: 315.64, payment_fee: 32.28, total_pen: 677.92, amount_cents: 67792, coupon_code: 'FIJO20' })
     expect(a.shipping).toMatchObject({ code: 'US', zone: 1, totalWeightKg: 0.9, billedWeightKg: 1, totalUsd: 84.17, pricePen: 315.64 })
     expect(deliveryDetails(checkout, a.shipping).dhl).toMatchObject({ country: 'US', zone: 1, billed_weight_kg: 1, total_usd: 84.17, price_pen: 315.64 })
   })
@@ -193,7 +194,7 @@ describe('orderAmounts: mismas reglas que el carrito', () => {
 
   it('en USD cobra el total convertido con el tipo de cambio de la tienda', () => {
     const a = orderAmounts({ lines, checkout: CHECKOUT, usdRate: '3.5000', currency: 'USD' })
-    expect(a).toMatchObject({ total_pen: 350, total_charged: 100, amount_cents: 10000, currency: 'USD', exchange_rate: 3.5 })
+    expect(a).toMatchObject({ payment_fee: 17.5, total_pen: 367.5, total_charged: 105, amount_cents: 10500, currency: 'USD', exchange_rate: 3.5 })
   })
 
   it('un destino DHL inactivo u "Otro país" no suma envío (se cotiza aparte)', () => {
@@ -219,13 +220,18 @@ describe('CreatePayment y respuesta de Izipay', () => {
     const amounts = orderAmounts({ lines: [{ product: product(), variant: null, qty: 1 }], checkout: CHECKOUT, usdRate: 3.75 })
     const body = createPaymentBody({ amounts, orderCode: 'VV-2026-0001', checkout: { ...CHECKOUT, phone: '+51999888777' }, ipnTargetUrl: 'https://x.supabase.co/functions/v1/izipay-webhook' })
     expect(body).toMatchObject({
-      amount: 25000,
+      amount: 26250,
       currency: 'PEN',
       orderId: 'VV-2026-0001',
       customer: { email: 'ana@example.com', billingDetails: { firstName: 'Ana Torres', cellPhoneNumber: '+51999888777' } },
       ipnTargetUrl: 'https://x.supabase.co/functions/v1/izipay-webhook',
     })
     expect(Number.isInteger(body.amount)).toBe(true)
+  })
+
+  it('paymentFeeDetails guarda monto y porcentaje, o nada si no hubo comisión', () => {
+    expect(paymentFeeDetails({ payment_fee: 30.36, payment_fee_pct: 5 })).toEqual({ payment_fee: 30.36, payment_fee_pct: 5 })
+    expect(paymentFeeDetails({ payment_fee: 0, payment_fee_pct: 0 })).toEqual({})
   })
 
   it('deliveryDetails guarda punto, ciudad, país y tarifa DHL', () => {
@@ -306,6 +312,21 @@ describe('checkout con Izipay', () => {
     const ok = sanitizePaymentRequest({ lines, checkout: { ...checkout, agencyMode: 'agencia' } })
     expect(deliveryDetails(ok.value.checkout, null)).toEqual({
       location: 'provincias', city: 'Cusco / Cusco / Wanchaq', agency_mode: 'agencia', agency: 'Shalom Av. Sol', dni: '45678912',
+    })
+  })
+
+  it('Shalom en Lima: el servidor rechaza domicilio y guarda distrito, agencia y DNI', () => {
+    const lines = [{ code: 'DB1082', qty: 1 }]
+    const checkout = {
+      name: 'Ana', email: 'ana@example.com', phone: '987654321', acceptedPolicies: true, location: 'lima', deliveryId: 'shalom',
+      city: 'Los Olivos', agency: 'Shalom Los Olivos', address: 'Av. Falsa 123', docId: '45678912',
+    }
+    for (const agencyMode of ['domicilio', 'home', undefined]) {
+      expect(sanitizePaymentRequest({ lines, checkout: { ...checkout, agencyMode } })).toEqual({ ok: false, errors: ['missing.agencyMode'] })
+    }
+    const ok = sanitizePaymentRequest({ lines, checkout: { ...checkout, agencyMode: 'agencia' } })
+    expect(deliveryDetails(ok.value.checkout, null)).toEqual({
+      location: 'lima', city: 'Los Olivos', agency_mode: 'agencia', agency: 'Shalom Los Olivos', dni: '45678912',
     })
   })
 

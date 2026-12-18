@@ -160,14 +160,14 @@ describe('Cupón en Mi lista', () => {
     const row = within(dialog).getByTestId('summary-coupon')
     expect(row).toHaveTextContent('-S/ 10.00')
     expect(row).toHaveTextContent('≈ -$ 2.67 USD')
-    expect(within(dialog).getByTestId('order-total')).toHaveTextContent('S/ 90.00')
+    expect(within(dialog).getByTestId('order-total')).toHaveTextContent('S/ 94.50')
 
     await userEvent.click(within(dialog).getByRole('button', { name: 'Quitar uno' }))
     // al instante deja de descontar y el servidor confirma el motivo
     expect(within(dialog).queryByTestId('summary-coupon')).toBeNull()
     expect(await within(dialog).findByText('Este cupón requiere una compra mínima de S/ 100.00.')).toBeInTheDocument()
     await waitFor(() => expect(customer.validateCoupon).toHaveBeenLastCalledWith('VIP100', 50))
-    expect(within(dialog).getByTestId('order-total')).toHaveTextContent('S/ 50.00')
+    expect(within(dialog).getByTestId('order-total')).toHaveTextContent('S/ 52.50')
 
     // vuelve a subir: el cupón se aplica solo otra vez
     await userEvent.click(within(dialog).getByRole('button', { name: 'Agregar uno' }))
@@ -199,13 +199,12 @@ describe('Cupón en Mi lista', () => {
     const row = within(dialog).getByTestId('summary-coupon')
     expect(row).toHaveTextContent('-$ 5.33 USD')
     expect(row).toHaveTextContent('≈ -S/ 20.00')
-    await userEvent.click(within(dialog).getByRole('button', { name: /manual payment on WhatsApp/ }))
     await userEvent.click(within(dialog).getByRole('radio', { name: /^Yape/ }))
     await userEvent.type(within(dialog).getByRole('textbox', { name: 'Full name' }), 'Ana')
     await userEvent.type(within(dialog).getByRole('textbox', { name: 'Mobile / WhatsApp' }), '987654321')
     await userEvent.selectOptions(within(dialog).getByRole('combobox', { name: /meeting point/i }), within(dialog).getAllByRole('option')[1].value)
     await userEvent.click(within(dialog).getByRole('checkbox', { name: /policies/i }))
-    const link = within(dialog).getByRole('link', { name: /Send order on WhatsApp/ })
+    const link = within(dialog).getByRole('link', { name: /Arrange order on WhatsApp/ })
     const text = decodeURIComponent(link.getAttribute('href').split('text=')[1])
     expect(text).toContain('*Coupon:* FIJO20 — -$ 5.33 USD (-S/ 20.00)')
     expect(text).toContain('*Total:* $ 8.00 USD (S/ 30.00)')

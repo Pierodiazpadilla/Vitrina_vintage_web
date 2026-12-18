@@ -2,6 +2,7 @@
 // última pestaña ("legal"), la ampliación §7–11 (versión 2026-12-v1). Las 5 primeras pestañas no se tocan.
 // Cada bloque: { title, items[] } o { title, text }.
 import { PICKUP_POINTS } from '../../shared/checkoutRules.js'
+import { WHATSAPP_DISPLAY, YAPE_DISPLAY } from '../../shared/contact.js'
 
 export const POLICY_TABS = [
   {
@@ -23,8 +24,8 @@ export const POLICY_TABS = [
         items: [
           'Efectivo: solo en entregas gratuitas contraentrega en Lima.',
           'Transferencia bancaria: BCP, BBVA, Interbank o Scotiabank.',
-          'Billeteras digitales: Yape y Plin.',
-          'Pago en línea con tarjeta, Yape o Plin (Izipay): se paga en la web, sin recargo.',
+          `Yape y Plin: se paga al ${YAPE_DISPLAY} (solo pagos); la constancia se envía al WhatsApp ${WHATSAPP_DISPLAY}.`,
+          'Pago en línea con tarjeta (Izipay): se paga en la web, con un recargo de 5 % por comisión.',
         ],
       },
     ],
@@ -208,8 +209,8 @@ export const POLICY_TABS_EN = [
         items: [
           'Cash: only for free cash-on-delivery handovers in Lima.',
           'Bank transfer: BCP, BBVA, Interbank or Scotiabank.',
-          'Digital wallets: Yape and Plin.',
-          'Online payment by card, Yape or Plin (Izipay): paid on the website, with no surcharge.',
+          `Yape and Plin: pay to ${YAPE_DISPLAY} (payments only); send the receipt to our WhatsApp ${WHATSAPP_DISPLAY}.`,
+          'Online payment by card (Izipay): paid on the website, with a 5% fee.',
         ],
       },
     ],

@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { Fragment, useId } from 'react'
 import { Link } from 'react-router-dom'
 import {
   COUNTRIES,
@@ -20,7 +20,10 @@ import {
 import { translator } from '../../shared/i18n/index.js'
 import { countryLabel, deliveryLabel, deliveryNote, locationLabel, paymentLabel, paymentNote } from '../../shared/labels.js'
 import { OTHER_COUNTRY, dhlCountryOptions, formatKg } from '../../shared/dhl.js'
+import { WHATSAPP_DISPLAY } from '../../shared/contact.js'
+import { IZIPAY_FEE_PCT } from '../../shared/orderTotals.js'
 import { useLocale } from '../../lib/locale.jsx'
+import YapeBox from './YapeBox.jsx'
 
 export { NAME_MAX, CITY_MAX }
 
@@ -102,7 +105,7 @@ export function missingFields(state, t = translator('es')) {
   return checkoutProblems(state).map((key) => t(key))
 }
 
-function Option({ name, checked, onChange, title, detail, badge = null }) {
+function Option({ name, checked, onChange, title, detail, notice = null, badge = null }) {
   return (
     <label
       className={`flex min-h-[48px] cursor-pointer items-start gap-3 rounded-brand p-3 ${checked ? 'bg-[var(--color-primary-tint)]' : 'bg-card'}`}
@@ -116,6 +119,7 @@ function Option({ name, checked, onChange, title, detail, badge = null }) {
           </span>
         )}
         <span className="block font-bold">{title}</span>
+        {notice && <span className="block text-sm font-bold">{notice}</span>}
         {detail && <span className="block text-sm text-muted">{detail}</span>}
       </span>
     </label>
@@ -157,7 +161,7 @@ function shippingFieldProps(key, location, t) {
     case 'reference':
       return { label: t('checkout.reference') }
     case 'agency':
-      return { label: t('checkout.agency'), placeholder: t('checkout.agencyPlaceholder') }
+      return { label: t('checkout.agency'), placeholder: t(location === 'lima' ? 'checkout.agencyPlaceholderLima' : 'checkout.agencyPlaceholder') }
     case 'postalCode':
       return { label: t('checkout.postalCode'), autoComplete: 'postal-code', className: 'vv-input font-mono' }
     case 'docId':
@@ -167,23 +171,17 @@ function shippingFieldProps(key, location, t) {
   }
 }
 
-/** Texto de ayuda bajo el país: peso estimado, tramo y costo, carga pesada o "a cotizar". */
-export function dhlHelpText(t, money, shipping, country) {
+/** Texto de ayuda bajo el país: peso estimado, carga pesada o "a cotizar" (el desglose de la tarifa vive en /admin). */
+export function dhlHelpText(t, shipping, country) {
   if (shipping?.exceedsMaxWeight) return t('dhl.heavy', { weight: formatKg(shipping.totalWeightKg) })
-  if (shipping) {
-    return t('dhl.estimate', {
-      weight: formatKg(shipping.totalWeightKg),
-      billed: formatKg(shipping.billedWeightKg, 1),
-      amount: money(shipping.pricePen),
-    })
-  }
+  if (shipping) return t('dhl.estimate', { weight: formatKg(shipping.totalWeightKg) })
   return t(country === OTHER_COUNTRY ? 'dhl.quote' : 'dhl.choose')
 }
 
 /** `shipping`: el envío DHL ya calculado por el panel (dhlQuote), para no repetir el cálculo aquí. */
 export default function CheckoutForm({ value, onChange, hasPreorder, rates = [], shipping = null }) {
   const id = useId()
-  const { t, money, lang } = useLocale()
+  const { t, lang } = useLocale()
   // Sin tarifas cargadas se ofrecen todos los países con el envío a cotizar.
   const countries = rates.length
     ? dhlCountryOptions(rates, lang)
@@ -198,20 +196,6 @@ export default function CheckoutForm({ value, onChange, hasPreorder, rates = [],
   const fields = shippingFieldsFor(value)
   const agencyModes = fields.required.includes('agencyMode') ? agencyModesFor(value.deliveryId) : []
   const shippingKeys = [...fields.required, ...fields.optional].filter((k) => k !== 'agencyMode')
-  // Acordeón de pagos manuales: cerrado por defecto; abierto mientras haya un método manual elegido.
-  const [manualOpen, setManualOpen] = useState(false)
-  const manualSelected = Boolean(value.paymentId) && !isOnline
-  const showManual = manualOpen || manualSelected
-  function toggleManual() {
-    if (showManual) {
-      setManualOpen(false)
-      // cerrar = "prefiero pagar en línea": vuelve a Izipay
-      if (manualSelected) set({ paymentId: IZIPAY_PAYMENT_ID })
-    } else {
-      setManualOpen(true)
-    }
-  }
-
   return (
     <div className="space-y-6">
       <Step title={t('checkout.where')}>
@@ -240,7 +224,7 @@ export default function CheckoutForm({ value, onChange, hasPreorder, rates = [],
               <option value="">{t('checkout.chooseCountry')}</option>
               {countries.map((c) => (
                 <option key={c.code} value={c.code}>
-                  {c.name ?? t('dhl.otherCountry')}{c.zone ? ` — ${t('dhl.zoneShort', { zone: c.zone })}` : ''}
+                  {c.name ?? t('dhl.otherCountry')}
                 </option>
               ))}
             </select>
@@ -252,7 +236,7 @@ export default function CheckoutForm({ value, onChange, hasPreorder, rates = [],
                 aria-live="polite"
                 data-testid="dhl-help"
               >
-                {dhlHelpText(t, money, shipping, value.country)}
+                {dhlHelpText(t, shipping, value.country)}
               </span>
             )}
           </div>
@@ -371,6 +355,7 @@ export default function CheckoutForm({ value, onChange, hasPreorder, rates = [],
             onChange={() => set({ paymentId: m.id })}
             title={paymentLabel(t, m)}
             detail={paymentNote(t, m)}
+            notice={m.id === IZIPAY_PAYMENT_ID ? t('izipay.feeNote', { pct: IZIPAY_FEE_PCT }) : null}
             badge={t('izipay.badge')}
           />
         ))}
@@ -381,32 +366,29 @@ export default function CheckoutForm({ value, onChange, hasPreorder, rates = [],
           <p className="text-sm text-muted" data-testid="izipay-shipping-note">{t('izipay.shippingApart')}</p>
         )}
         {manual.length > 0 && (
-          <div className="pt-1">
-            <button
-              type="button"
-              onClick={toggleManual}
-              aria-expanded={showManual}
-              aria-controls={`${id}-manual`}
-              className="flex min-h-[44px] w-full items-center gap-2 text-left text-sm font-bold text-primary-dark underline-offset-2 hover:underline"
-              data-testid="manual-toggle"
-            >
-              <span aria-hidden="true" className="vv-caret inline-block" style={{ transform: showManual ? 'rotate(90deg)' : 'none' }}>▸</span>
-              {t('checkout.manualToggle')}
-            </button>
-            {showManual && (
-              <div id={`${id}-manual`} className="space-y-2 pt-1" data-testid="manual-payments">
-                {manual.map((m) => (
-                  <Option
-                    key={m.id}
-                    name={`${id}-pay`}
-                    checked={value.paymentId === m.id}
-                    onChange={() => set({ paymentId: m.id })}
-                    title={paymentLabel(t, m)}
-                    detail={paymentNote(t, m)}
-                  />
-                ))}
-              </div>
-            )}
+          <div className="space-y-2 pt-2" role="group" aria-labelledby={`${id}-manual`} data-testid="manual-payments">
+            <p id={`${id}-manual`} className="pt-3 text-sm font-bold" style={{ borderTop: 'var(--border-hard)' }}>
+              {t('checkout.manualTitle', { phone: WHATSAPP_DISPLAY })}
+            </p>
+            {manual.map((m) => (
+              <Fragment key={m.id}>
+                <Option
+                  name={`${id}-pay`}
+                  checked={value.paymentId === m.id}
+                  onChange={() => set({ paymentId: m.id })}
+                  title={paymentLabel(t, m)}
+                  detail={paymentNote(t, m)}
+                />
+                {m.id === 'yape-plin' && value.paymentId === m.id && <YapeBox />}
+              </Fragment>
+            ))}
+            <div aria-live="polite">
+              {Boolean(value.paymentId) && !isOnline && (
+                <p className="rounded-brand bg-[var(--color-navy-tint)] p-3 text-sm" data-testid="manual-notice">
+                  {t('checkout.manualNotice', { phone: WHATSAPP_DISPLAY })}
+                </p>
+              )}
+            </div>
           </div>
         )}
       </Step>

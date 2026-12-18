@@ -89,6 +89,10 @@ describe('Pedidos en /admin', () => {
           order_code: 'VV-2026-0013', delivery_method: 'olva',
           delivery_details: { location: 'lima', city: 'Surco', address: 'Av. Primavera 123', dni: '45678912' },
         }),
+        order({
+          order_code: 'VV-2026-0014', delivery_method: 'shalom',
+          delivery_details: { location: 'lima', city: 'Los Olivos', agency_mode: 'agencia', agency: 'Shalom Los Olivos', dni: '45678912' },
+        }),
       )
       expect(within(shalom).getByText('Shalom — Agencia')).toBeInTheDocument()
       expect(rowsOf(shalom)).toEqual(['Dpto. / Prov. / Distrito: Cusco / Cusco / Wanchaq', 'Agencia: Shalom Av. Sol', 'DNI / CE: 45678912'])
@@ -98,6 +102,9 @@ describe('Pedidos en /admin', () => {
       const lima = screen.getByTestId('order-VV-2026-0013')
       expect(within(lima).getByText('Olva Courier')).toBeInTheDocument()
       expect(rowsOf(lima)).toEqual(['Distrito: Surco', 'Dirección: Av. Primavera 123', 'DNI / CE: 45678912'])
+      const shalomLima = screen.getByTestId('order-VV-2026-0014')
+      expect(within(shalomLima).getByText('Shalom — Agencia')).toBeInTheDocument()
+      expect(rowsOf(shalomLima)).toEqual(['Distrito: Los Olivos', 'Agencia: Shalom Los Olivos', 'DNI / CE: 45678912'])
     })
 
     it('pedidos antiguos: solo lo que existe, sin etiquetas vacías ni botón de copiar', async () => {
@@ -152,6 +159,22 @@ describe('Pedidos en /admin', () => {
     await userEvent.click(screen.getByRole('radio', { name: /Pendientes/ }))
     expect(screen.queryByTestId('order-VV-2026-0001')).toBeNull()
     expect(within(screen.getByTestId('order-VV-2026-0002')).getByText('Pendiente de pago')).toBeInTheDocument()
+  })
+
+  it('el pie muestra la comisión de Izipay y cuadra con lo cobrado; sin comisión no aparece', async () => {
+    const withFee = order({
+      order_code: 'VV-2026-0020', subtotal_pen: '290.00', shipping_pen: '317.29', total_pen: '637.65', total_charged: '637.65',
+      delivery_details: { location: 'lima', pickup_point: 'Real Plaza Centro Cívico', payment_fee: 30.36, payment_fee_pct: 5 },
+    })
+    const coupon = order({ order_code: 'VV-2026-0021', discount_pen: '8.00', coupon_code: 'C10' })
+    renderAdmin('/admin/pedidos', { api: fakeApi({ listOrders: vi.fn(async () => [withFee, coupon, order()]) }) })
+    const card = await screen.findByTestId('order-VV-2026-0020')
+    const foot = (code) => within(screen.getByTestId(`order-${code}`)).getByTestId('order-breakdown').textContent
+    expect(foot('VV-2026-0020')).toBe('Subtotal S/ 290.00 · Envío S/ 317.29 · Comisión Izipay (5 %) S/ 30.36 · S/ 637.65')
+    expect(foot('VV-2026-0021')).toBe('Subtotal S/ 250.00 · Envío S/ 0.00 · Descuento S/ 8.00 · C10')
+    expect(foot('VV-2026-0001')).toBe('Subtotal S/ 250.00 · Envío S/ 0.00')
+    // no se cuela entre los datos de entrega ni en "Copiar envío"
+    expect(within(card).getByTestId('order-delivery-data')).not.toHaveTextContent('payment_fee')
   })
 
   it('en grilla, con buscador; eliminar solo en no pagados y limpiar cerrados', async () => {

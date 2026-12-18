@@ -1,4 +1,4 @@
-import { WHATSAPP_NUMBER, waLink, buildOrderMessage, MAX_MESSAGE, GENERAL_MESSAGE } from '../../src/shared/whatsapp.js'
+import { waLink, buildOrderMessage, MAX_MESSAGE, GENERAL_MESSAGE } from '../../src/shared/whatsapp.js'
 import { byCode } from '../fixtures/products.js'
 
 const DB1082 = byCode('DB1082')
@@ -20,12 +20,6 @@ const sampleOrder = {
   acceptedPolicies: true,
 }
 
-describe('WhatsApp number', () => {
-  it('defaults to the sales number', () => {
-    expect(WHATSAPP_NUMBER).toBe('51941392619')
-  })
-})
-
 describe('waLink', () => {
   it('points to wa.me with the encoded text', () => {
     const link = waLink('Hola & #1 ñandú 👋 + más\nlínea 2')
@@ -33,9 +27,6 @@ describe('waLink', () => {
     expect(decodeURIComponent(link.split('text=')[1])).toBe('Hola & #1 ñandú 👋 + más\nlínea 2')
     const query = link.split('text=')[1]
     expect(query).not.toMatch(/[\s&#+]/)
-  })
-  it('accepts another number', () => {
-    expect(waLink('x', '123')).toBe('https://wa.me/123?text=x')
   })
 })
 
@@ -87,6 +78,12 @@ describe('buildOrderMessage', () => {
   it('Shalom says shipping is paid at destination', () => {
     const m = buildOrderMessage({ ...sampleOrder, deliveryId: 'shalom', paymentId: 'yape-plin', city: 'Cusco' })
     expect(m).toContain('*Entrega:* Shalom — Cusco (envío se paga en destino)')
+  })
+  it('Yape / Plin indica el número de pagos', () => {
+    const order = { ...sampleOrder, paymentId: 'yape-plin' }
+    expect(buildOrderMessage(order)).toContain('*Pago:* Yape (al 981 753 926)')
+    expect(buildOrderMessage(order, { lang: 'en' })).toContain('*Payment:* Yape (to 981 753 926)')
+    expect(msg).not.toContain('981')
   })
   it('adds the preorder clause when a preorder is included', () => {
     const m = buildOrderMessage({ ...sampleOrder, lines: [{ product: PRE_PRICED, variant: null, qty: 2 }] })

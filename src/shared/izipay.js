@@ -131,7 +131,7 @@ export function priceLines(lines, products) {
 
 /**
  * Montos finales del pedido: mismas reglas que el carrito (cupón sobre el subtotal, envío DHL Emprende por peso y
- * zona con Fuel + IGV, sin recargo para Izipay) y el total convertido a la moneda que se cobra.
+ * zona con Fuel + IGV, y la comisión de Izipay sobre todo eso) y el total convertido a la moneda que se cobra.
  * Si el paquete pasa de 25 kg, `shipping.exceedsMaxWeight` es true: la Edge Function no cobra (carga pesada).
  * @param {{ lines, checkout, rateRows, zoneRateRows, settings, usdRate, coupon: {code, discountPen}|null, currency }} input
  */
@@ -156,6 +156,8 @@ export function orderAmounts({ lines, checkout, rateRows = [], zoneRateRows = []
     subtotal_pen: totals.sub,
     shipping_pen: totals.shipping,
     discount_pen: totals.discount,
+    payment_fee: totals.paymentFee,
+    payment_fee_pct: totals.paymentFeePct,
     total_pen: totals.total,
     total_charged: totalCharged,
     amount_cents: toCents(totalCharged),
@@ -194,6 +196,9 @@ export function deliveryDetails(checkout, shipping, weightKg = null) {
   }
   return out
 }
+
+/** Comisión de Izipay (en soles) para orders.delivery_details: la tabla no tiene columna propia. Vacío si no hubo. */
+export const paymentFeeDetails = ({ payment_fee, payment_fee_pct }) => (payment_fee > 0 ? { payment_fee, payment_fee_pct } : {})
 
 /** Cuerpo de POST /api-payment/V4/Charge/CreatePayment. */
 export function createPaymentBody({ amounts, orderCode, checkout, ipnTargetUrl, lang = 'es' }) {

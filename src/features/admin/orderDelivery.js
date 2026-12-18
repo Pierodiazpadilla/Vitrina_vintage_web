@@ -7,6 +7,7 @@ import { OTHER_COUNTRY, formatKg } from '../../shared/dhl.js'
 /** Claves con tratamiento propio; cualquier otra que aparezca se lista tal cual, para no ocultar datos. */
 const KNOWN = [
   'location', 'agency_mode', 'dhl', 'pickup_point', 'country', 'city', 'agency', 'address', 'reference', 'postal_code', 'dni', 'weight_kg',
+  'payment_fee', 'payment_fee_pct', // van en el pie de montos, no en la entrega
 ]
 const CITY_LABEL = { lima: 'admin.orders.district', provincias: 'admin.orders.region' }
 

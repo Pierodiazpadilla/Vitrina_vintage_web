@@ -1,4 +1,4 @@
-// Formulario embebido de Izipay (Krypton smart form: tarjeta, Yape, Plin) dentro de "Mis colecciones".
+// Formulario embebido de Izipay (Krypton, solo tarjeta) dentro de "Mis colecciones".
 // El pago solo cuenta como hecho cuando izipay-webhook verifica la firma y confirma el pedido en la base.
 import { useEffect, useRef, useState } from 'react'
 import { useLocale } from '../../lib/locale.jsx'
@@ -67,7 +67,7 @@ export async function mountKrypton(kr, { formToken, language, onSubmit, onError,
 }
 
 /**
- * @param {{ session: { formToken, orderCode, amountCharged, currency }, onPaid: () => void, onBack: () => void }} props
+ * @param {{ session: { formToken, orderCode, amountCharged, paymentFeePct?, currency }, onPaid: () => void, onBack: () => void }} props
  */
 export default function IzipayCheckout({ session, onPaid, onBack }) {
   const { t, lang } = useLocale()
@@ -152,6 +152,10 @@ export default function IzipayCheckout({ session, onPaid, onBack }) {
           <span className="font-bold">{t('izipay.toPay')}</span>
           <span className="notranslate font-mono text-xl font-bold" translate="no">{chargedLabel(session.amountCharged, session.currency)}</span>
         </p>
+        {/* lo dice el servidor: la nota solo sale si de verdad cobró la comisión */}
+        {session.paymentFeePct > 0 && (
+          <p className="text-sm text-muted" data-testid="izipay-fee-note">{t('izipay.includesFee', { pct: session.paymentFeePct })}</p>
+        )}
         <p className="mt-1 text-sm text-muted">{t('izipay.reserved', { minutes: RESERVATION_MINUTES })}</p>
       </div>
 

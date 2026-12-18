@@ -23,12 +23,8 @@ const deliveryNames = (dialog) =>
     .map((r) => r.closest('label').querySelector('.font-bold').textContent)
 const paymentNames = (dialog) =>
   within(within(dialog).getByRole('group', { name: 'Pago' })).getAllByRole('radio').map((r) => r.closest('label').querySelector('.font-bold').textContent)
-const manualToggle = (dialog) => within(dialog).getByRole('button', { name: /pago manual por WhatsApp/ })
-const openManual = async (dialog) => {
-  if (manualToggle(dialog).getAttribute('aria-expanded') !== 'true') await userEvent.click(manualToggle(dialog))
-}
 const box = (dialog, name) => within(dialog).getByRole('textbox', { name })
-const waText = (dialog) => decodeURIComponent(within(dialog).getByRole('link', { name: /Enviar pedido/ }).getAttribute('href').split('text=')[1])
+const waText = (dialog) => decodeURIComponent(within(dialog).getByRole('link', { name: /Coordinar pedido/ }).getAttribute('href').split('text=')[1])
 const DRAFT_KEY = 'vv:checkout:v2'
 
 const SIGNED_IN = {
@@ -96,7 +92,6 @@ describe('Lista de pedido y checkout', () => {
     seed([{ code: 'VR1111', variant: null, qty: 1 }])
     renderApp('/')
     const dialog = await openPanel()
-    await openManual(dialog)
     expect(paymentNames(dialog)).toContain('Efectivo contraentrega')
     await userEvent.click(within(dialog).getByRole('radio', { name: /Olva Courier/ }))
     expect(paymentNames(dialog)).not.toContain('Efectivo contraentrega')
@@ -104,34 +99,68 @@ describe('Lista de pedido y checkout', () => {
     expect(paymentNames(dialog)).toContain('Efectivo contraentrega')
   })
 
-  it('Izipay viene elegido; los pagos manuales van en un acordeón cerrado y sin Mercado Pago', async () => {
+  it('Izipay (solo tarjeta) viene elegido; los pagos manuales van agrupados por destino y sin Mercado Pago', async () => {
     seed([{ code: 'DB1082', variant: null, qty: 1 }, { code: 'VR1149', variant: null, qty: 1 }])
     renderApp('/')
     const dialog = await openPanel()
     expect(within(dialog).getByRole('radio', { name: /Izipay/ })).toBeChecked()
-    expect(manualToggle(dialog)).toHaveAttribute('aria-expanded', 'false')
-    expect(manualToggle(dialog)).toHaveTextContent('▸¿Prefieres coordinar pago manual por WhatsApp?')
-    expect(paymentNames(dialog)).toEqual(['Pagar en línea con tarjeta / Yape / Plin (Izipay)'])
+    expect(paymentNames(dialog)[0]).toBe('Pagar en línea con tarjeta (Izipay)')
+    expect(within(dialog).getByRole('radio', { name: /Izipay/ }).closest('label')).not.toHaveTextContent(/Yape|Plin/)
+    const manual = within(dialog).getByRole('group', { name: 'O paga y coordina por WhatsApp (941 392 619)' })
+    const manualNames = () => within(manual).getAllByRole('radio').map((r) => r.closest('label').querySelector('.font-bold').textContent)
     expect(within(dialog).queryByText(/Mercado Pago/)).toBeNull()
-    expect(within(dialog).getByTestId('order-total')).toHaveTextContent('S/ 412.50')
+    expect(within(dialog).getByTestId('order-total')).toHaveTextContent('S/ 433.13')
+    expect(within(dialog).getByRole('radio', { name: /Izipay/ }).closest('label')).toHaveTextContent('Recargo de 5 % por comisión de pago con tarjeta.')
 
-    // Lima con punto de encuentro: efectivo, transferencia y Yape / Plin manual
-    await userEvent.click(manualToggle(dialog))
-    expect(manualToggle(dialog)).toHaveAttribute('aria-expanded', 'true')
-    expect(paymentNames(dialog).slice(1)).toEqual(['Efectivo contraentrega', 'Transferencia bancaria directa', 'Yape / Plin manual'])
-    // Provincias: transferencia y Yape / Plin
+    expect(manualNames()).toEqual(['Yape / Plin', 'Transferencia bancaria directa', 'Efectivo contraentrega'])
     await userEvent.click(within(dialog).getByRole('radio', { name: 'Provincias (Perú)' }))
-    expect(paymentNames(dialog).slice(1)).toEqual(['Transferencia bancaria directa', 'Yape / Plin manual'])
-    // Extranjero: PayPal y Western Union / MoneyGram
+    expect(manualNames()).toEqual(['Yape / Plin', 'Transferencia bancaria directa'])
     await userEvent.click(within(dialog).getByRole('radio', { name: 'Extranjero' }))
-    expect(paymentNames(dialog).slice(1)).toEqual(['PayPal', 'Western Union / MoneyGram'])
+    expect(manualNames()).toEqual(['PayPal', 'Western Union / MoneyGram'])
+  })
 
-    // cerrar el acordeón con un pago manual elegido vuelve a Izipay
-    await userEvent.click(within(dialog).getByRole('radio', { name: /PayPal/ }))
-    await userEvent.click(manualToggle(dialog))
-    expect(manualToggle(dialog)).toHaveAttribute('aria-expanded', 'false')
-    expect(within(dialog).getByRole('radio', { name: /Izipay/ })).toBeChecked()
-    expect(within(dialog).getByTestId('izipay-pay')).toBeInTheDocument()
+  it('el botón inferior cambia: Izipay cobra en línea; un pago manual avisa y coordina por WhatsApp', async () => {
+    seed([{ code: 'VR1111', variant: null, qty: 1 }])
+    renderApp('/')
+    const dialog = await openPanel()
+    const whatsapp = () => within(dialog).queryByRole('button', { name: 'Coordinar pedido por WhatsApp' })
+    expect(within(dialog).getByTestId('izipay-pay')).toHaveTextContent(/^Pagar S\/ 52\.50$/)
+    expect(within(dialog).getByTestId('summary-fee')).toHaveTextContent('Comisión tarjeta (5 %)S/ 2.50')
+    expect(whatsapp()).toBeNull()
+    expect(within(dialog).queryByTestId('manual-notice')).toBeNull()
+
+    for (const name of [/^Yape/, /^Transferencia/, /^Efectivo/]) {
+      await userEvent.click(within(dialog).getByRole('radio', { name }))
+      expect(within(dialog).getByTestId('manual-notice')).toHaveTextContent(/chat de WhatsApp \(941 392 619\)/)
+      expect(whatsapp()).toBeInTheDocument()
+      expect(within(dialog).queryByTestId('izipay-pay')).toBeNull()
+      expect(within(dialog).queryByTestId('summary-fee')).toBeNull()
+      expect(within(dialog).getByTestId('order-total')).toHaveTextContent('S/ 50.00')
+    }
+
+    await userEvent.click(within(dialog).getByRole('radio', { name: /Izipay/ }))
+    expect(within(dialog).getByTestId('izipay-pay')).toHaveTextContent('Pagar S/ 52.50')
+    expect(whatsapp()).toBeNull()
+    expect(within(dialog).queryByTestId('manual-notice')).toBeNull()
+  })
+
+  it('Yape / Plin muestra el número de pagos, lo copia y aclara el WhatsApp de atención', async () => {
+    const user = userEvent.setup() // portapapeles simulado
+    seed([{ code: 'VR1111', variant: null, qty: 1 }])
+    renderApp('/')
+    const dialog = await openPanel()
+    expect(within(dialog).queryByTestId('yape-box')).toBeNull()
+    await user.click(within(dialog).getByRole('radio', { name: /^Yape/ }))
+    const yape = within(dialog).getByTestId('yape-box')
+    expect(yape).toHaveTextContent('Yape para pagos: 981 753 926')
+    expect(yape).toHaveTextContent('Número exclusivo para pagos. Envía tu constancia y coordina tu pedido únicamente por nuestro WhatsApp de atención: 941 392 619.')
+    await user.click(within(yape).getByRole('button', { name: 'Copiar' }))
+    expect(await within(yape).findByRole('button', { name: 'Copiado' })).toBeInTheDocument()
+    expect(await navigator.clipboard.readText()).toBe('981753926')
+    // el número de pagos nunca es un enlace
+    expect(dialog.querySelector('a[href*="981753926"]')).toBeNull()
+    await user.click(within(dialog).getByRole('radio', { name: /^Transferencia/ }))
+    expect(within(dialog).queryByTestId('yape-box')).toBeNull()
   })
 
   it('Extranjero pide país; PayPal con España muestra "podría aplicar" y los $10 USD aparte', async () => {
@@ -141,7 +170,6 @@ describe('Lista de pedido y checkout', () => {
     await userEvent.click(within(dialog).getByRole('radio', { name: 'Extranjero' }))
     expect(deliveryNames(dialog)).toEqual(['DHL internacional'])
     await userEvent.selectOptions(within(dialog).getByRole('combobox', { name: 'País' }), 'ES')
-    await openManual(dialog)
     await userEvent.click(within(dialog).getByRole('radio', { name: /PayPal/ }))
     const summary = within(dialog).getByTestId('order-summary')
     expect(summary).toHaveTextContent(/podría aplicar/)
@@ -155,7 +183,6 @@ describe('Lista de pedido y checkout', () => {
     const dialog = await openPanel()
     await userEvent.click(within(dialog).getByRole('radio', { name: 'Extranjero' }))
     await userEvent.selectOptions(within(dialog).getByRole('combobox', { name: 'País' }), 'MX')
-    await openManual(dialog)
     await userEvent.click(within(dialog).getByRole('radio', { name: /PayPal/ }))
     expect(within(dialog).getByTestId('order-total')).toHaveTextContent('S/ 108.00')
   })
@@ -165,14 +192,13 @@ describe('Lista de pedido y checkout', () => {
     renderApp('/')
     const dialog = await openPanel()
     const send = () =>
-      within(dialog).queryByRole('link', { name: /Enviar pedido por WhatsApp/ }) ??
-      within(dialog).getByRole('button', { name: /Enviar pedido por WhatsApp/ })
+      within(dialog).queryByRole('link', { name: /Coordinar pedido por WhatsApp/ }) ??
+      within(dialog).getByRole('button', { name: /Coordinar pedido por WhatsApp/ })
     // con Izipay (por defecto) el botón es el de pagar, deshabilitado hasta completar
     expect(within(dialog).getByTestId('izipay-pay')).toBeDisabled()
 
     await userEvent.click(within(dialog).getByRole('radio', { name: 'Provincias (Perú)' }))
     await userEvent.click(within(dialog).getByRole('radio', { name: /Olva Courier/ }))
-    await openManual(dialog)
     await userEvent.click(within(dialog).getByRole('radio', { name: /Transferencia/ }))
     await userEvent.type(box(dialog, 'Nombre completo'), 'Juan Pérez')
     await userEvent.type(box(dialog, 'Celular / WhatsApp'), '987 654 321')
@@ -221,7 +247,6 @@ describe('Lista de pedido y checkout', () => {
     seed([{ code: byCode('VR1111').code, variant: null, qty: 1 }])
     renderApp('/')
     const dialog = await openPanel()
-    await openManual(dialog)
     await userEvent.click(within(dialog).getByRole('radio', { name: /^Yape/ }))
     await userEvent.type(box(dialog, 'Nombre completo'), 'Ana')
     await userEvent.type(box(dialog, 'Celular / WhatsApp'), '987654321')
@@ -230,8 +255,9 @@ describe('Lista de pedido y checkout', () => {
     // en el punto de encuentro no se pide dirección
     expect(within(dialog).queryByTestId('shipping-fields')).toBeNull()
     await userEvent.selectOptions(within(dialog).getByRole('combobox', { name: 'Punto de encuentro' }), 'Real Plaza Centro Cívico')
-    const text = decodeURIComponent(within(dialog).getByRole('link', { name: /Enviar pedido/ }).getAttribute('href').split('text=')[1])
+    const text = decodeURIComponent(within(dialog).getByRole('link', { name: /Coordinar pedido/ }).getAttribute('href').split('text=')[1])
     expect(text).toContain('Entrega gratuita — Real Plaza Centro Cívico (gratis)')
+    expect(text).toContain('*Pago:* Yape (al 981 753 926)')
   })
 
   it('Lima: InDrive pide distrito y dirección; Olva además DNI; motorizado propio no pide dirección', async () => {
@@ -285,6 +311,30 @@ describe('Lista de pedido y checkout', () => {
     expect(within(dialog).getByRole('radiogroup', { name: 'Modalidad de entrega' })).toBeInTheDocument()
   })
 
+  it('Shalom en Lima: pide distrito, agencia y DNI, sin opción a domicilio, y lo manda por WhatsApp', async () => {
+    seed([{ code: 'VR1111', variant: null, qty: 1 }])
+    localStorage.setItem(DRAFT_KEY, JSON.stringify({ location: 'lima', deliveryId: 'shalom', agencyMode: 'domicilio' }))
+    renderApp('/')
+    const dialog = await openPanel()
+    expect(deliveryNames(dialog)).toEqual(['Entrega gratuita en punto de encuentro', 'Motorizado (InDrive)', 'Motorizado propio', 'Olva Courier', 'Shalom'])
+    expect(within(dialog).getByRole('radio', { name: /Shalom/ })).toBeChecked()
+    expect(within(dialog).queryByRole('radio', { name: 'Entrega a domicilio' })).toBeNull()
+    expect(within(within(dialog).getByTestId('shipping-fields')).getAllByRole('textbox').map((i) => i.name)).toEqual(['city', 'agency', 'docId'])
+    expect(within(dialog).queryByRole('radio', { name: /^Efectivo/ })).toBeNull()
+
+    await userEvent.click(within(dialog).getByRole('radio', { name: /^Transferencia/ }))
+    await userEvent.type(box(dialog, 'Distrito'), 'Los Olivos')
+    await userEvent.type(box(dialog, 'Agencia / Sede de recojo'), 'Shalom Los Olivos')
+    await userEvent.type(box(dialog, 'DNI / Carnet de Extranjería'), '45678912')
+    await userEvent.type(box(dialog, 'Nombre completo'), 'Ana')
+    await userEvent.type(box(dialog, 'Celular / WhatsApp'), '987654321')
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: /acepto las Políticas/ }))
+    const text = waText(dialog)
+    expect(text).toContain('*Entrega:* Shalom · Recojo en agencia — Los Olivos (envío se paga en destino)')
+    expect(text).toContain('*Agencia:* Shalom Los Olivos')
+    expect(text).not.toContain('*Dirección:*')
+  })
+
   it('un borrador guardado con Shalom a domicilio se corrige a recojo en agencia', async () => {
     seed([{ code: 'VR1111', variant: null, qty: 1 }])
     localStorage.setItem(DRAFT_KEY, JSON.stringify({ location: 'provincias', deliveryId: 'shalom', agencyMode: 'domicilio' }))
@@ -311,7 +361,6 @@ describe('Lista de pedido y checkout', () => {
     renderApp('/')
     const dialog = await openPanel()
     expect(box(dialog, 'Correo electrónico')).toBeInTheDocument()
-    await openManual(dialog)
     await userEvent.click(within(dialog).getByRole('radio', { name: /^Yape/ }))
     expect(box(dialog, 'Correo electrónico (opcional)')).toBeInTheDocument()
   })

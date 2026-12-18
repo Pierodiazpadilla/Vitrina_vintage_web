@@ -44,6 +44,18 @@ const fmtDate = (iso, lang) => (iso
   ? new Intl.DateTimeFormat(lang === 'en' ? 'en-US' : 'es-PE', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Lima' }).format(new Date(iso))
   : '—')
 
+/** "Subtotal · Envío · Descuento · Comisión Izipay · total" en soles; descuento y comisión solo si los hubo. */
+export function amountBreakdown(t, order) {
+  const fee = Number(order.delivery_details?.payment_fee) || 0
+  return [
+    t('admin.orders.breakdown', { sub: formatPen(order.subtotal_pen), shipping: formatPen(order.shipping_pen) }),
+    Number(order.discount_pen) > 0 && t('admin.orders.discount', { amount: formatPen(order.discount_pen) }),
+    order.coupon_code,
+    fee > 0 && t('admin.orders.paymentFee', { pct: Number(order.delivery_details.payment_fee_pct), amount: formatPen(fee) }),
+    fee > 0 && formatPen(order.total_pen),
+  ].filter(Boolean).join(' · ')
+}
+
 const STICKER = { paid: 'vv-sticker-cyan', pending_payment: 'vv-sticker-navy' }
 const label = 'text-[10px] font-bold uppercase tracking-wide text-muted'
 
@@ -129,14 +141,7 @@ function OrderCard({ order, onDelete, busy }) {
       </div>
 
       <div className="mt-auto space-y-1 pt-2" style={{ borderTop: 'var(--border-hard)' }}>
-        <p className="text-[11px] text-muted">
-          {t('admin.orders.breakdown', {
-            sub: formatPen(order.subtotal_pen),
-            shipping: formatPen(order.shipping_pen),
-            discount: formatPen(order.discount_pen),
-          })}
-          {order.coupon_code ? ` · ${order.coupon_code}` : ''}
-        </p>
+        <p className="text-[11px] text-muted" data-testid="order-breakdown">{amountBreakdown(t, order)}</p>
         <div className="flex items-end justify-between gap-2">
           <p className="min-w-0 break-all font-mono text-[11px] text-muted">
             Izipay: {order.izipay_raw_status || '—'}

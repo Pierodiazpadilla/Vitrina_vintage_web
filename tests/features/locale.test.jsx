@@ -122,12 +122,13 @@ describe('Mi lista en USD', () => {
     await userEvent.click(screen.getByRole('button', { name: /My collections/ }))
     const dialog = await screen.findByRole('dialog', { name: /MY COLLECTIONS/ }, { timeout: 5000 })
     expect(within(within(dialog).getByTestId('line-DB1082')).getByText('$ 62.50 USD')).toBeInTheDocument()
-    expect(within(dialog).getByRole('radio', { name: /Pay online with card/ })).toBeChecked()
+    expect(within(dialog).getByRole('radio', { name: /Pay online by card \(Izipay\)/ })).toBeChecked()
     expect(within(dialog).queryByRole('radio', { name: /Mercado Pago/ })).toBeNull()
     const summary = within(dialog).getByTestId('order-summary')
-    // Izipay no tiene recargo: S/ 250 → $ 62.50
-    expect(summary).not.toHaveTextContent('surcharge')
-    expect(within(summary).getByTestId('order-total')).toHaveTextContent('$ 62.50 USD')
+    // S/ 250 + 5 % = S/ 262.50 → $ 65.63; la comisión cuadra con el subtotal y el total convertidos
+    expect(within(summary).getByTestId('summary-fee')).toHaveTextContent('Card fee (5%)$ 3.13 USD')
+    expect(dialog).toHaveTextContent('5% fee applies for card payments.')
+    expect(within(summary).getByTestId('order-total')).toHaveTextContent('$ 65.63 USD')
     expect(within(dialog).getByText(/Missing: meeting point, name, a valid mobile number, a valid email, accept the policies\./)).toBeInTheDocument()
   })
 
@@ -139,7 +140,6 @@ describe('Mi lista en USD', () => {
     const dialog = await screen.findByRole('dialog', { name: /MY COLLECTIONS/ }, { timeout: 5000 })
     await userEvent.click(within(dialog).getByRole('radio', { name: 'Abroad' }))
     await userEvent.selectOptions(within(dialog).getByRole('combobox', { name: 'Country' }), 'US')
-    await userEvent.click(within(dialog).getByRole('button', { name: /manual payment on WhatsApp/ }))
     await userEvent.click(within(dialog).getByRole('radio', { name: /PayPal/ }))
     // S/ 250 + 8 % = S/ 270 → $ 67.50 + $ 10 fijos = $ 77.50
     expect(within(dialog).getByTestId('order-total')).toHaveTextContent('$ 77.50 USD')

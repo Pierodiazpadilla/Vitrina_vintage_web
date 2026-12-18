@@ -50,7 +50,7 @@ export const DELIVERY_OPTIONS = [
   {
     id: 'shalom',
     label: 'Shalom',
-    locations: ['provincias'],
+    locations: ['lima', 'provincias'],
     shippingNote: 'Solo a agencia. El producto se paga antes; el envío se paga al recoger en destino.',
     messageNote: 'envío se paga en destino',
   },
@@ -63,22 +63,22 @@ export const DELIVERY_OPTIONS = [
   },
 ]
 
-/** Pago en línea con Izipay: se cobra en la web (sin recargo) y el pedido se confirma solo. */
+/** Pago en línea con Izipay: se cobra en la web (comisión: IZIPAY_FEE_PCT en orderTotals.js) y el pedido se confirma solo. */
 export const IZIPAY_PAYMENT_ID = 'izipay'
 
-// Orden = orden en que se muestran. Los manuales (sin `online`) van en el acordeón "pago manual por WhatsApp".
-// Mercado Pago (+7 %) ya no se ofrece: Izipay cobra con tarjeta sin recargo.
+// Orden = orden en que se muestran. Los manuales (sin `online`) van agrupados bajo "O paga y coordina por WhatsApp".
+// Mercado Pago (+7 %) ya no se ofrece: con tarjeta se cobra por Izipay.
 export const PAYMENT_METHODS = [
   {
     id: IZIPAY_PAYMENT_ID,
-    label: 'Pagar en línea con tarjeta / Yape / Plin (Izipay)',
+    label: 'Pagar en línea con tarjeta (Izipay)',
     scope: 'all',
     online: true,
-    note: 'Pago seguro al instante. Tus álbumes quedan separados mientras pagas.',
+    note: 'Solo tarjeta. Pago seguro al instante: tus álbumes quedan separados mientras pagas.',
   },
-  { id: 'efectivo', label: 'Efectivo contraentrega', scope: 'peru', note: 'Solo en el punto de encuentro gratuito.' },
+  { id: 'yape-plin', label: 'Yape / Plin', scope: 'peru', note: 'Nos envías la captura por WhatsApp.' },
   { id: 'transferencia', label: 'Transferencia bancaria directa', scope: 'peru', note: 'BCP, BBVA, Interbank o Scotiabank.' },
-  { id: 'yape-plin', label: 'Yape / Plin manual', scope: 'peru', note: 'Nos envías la captura por WhatsApp.' },
+  { id: 'efectivo', label: 'Efectivo contraentrega', scope: 'peru', note: 'Solo en el punto de encuentro gratuito.' },
   { id: 'paypal', label: 'PayPal', scope: 'extranjero', note: '$10 USD fijos + 8 % aprox. en América.' },
   { id: 'wu-mg', label: 'Western Union / MoneyGram', scope: 'extranjero' },
 ]
@@ -139,7 +139,7 @@ export const isValidDocId = (doc) => /^[A-Z0-9]{8,12}$/.test(normalizeDocId(doc)
 /** ZIP / Postal Code: letras, números, espacio o guion (3 a 10). */
 export const isValidPostalCode = (code) => /^[A-Za-z0-9][A-Za-z0-9 -]{1,8}[A-Za-z0-9]$/.test(String(code ?? '').trim())
 
-/** Modalidad de entrega en Provincias: recojo en agencia o entrega a domicilio. */
+/** Modalidad de entrega (Provincias, y Shalom también en Lima): recojo en agencia o entrega a domicilio. */
 export const AGENCY_MODES = ['agencia', 'domicilio']
 
 /** Modalidades que permite cada courier: Shalom solo deja en agencia; Olva, en agencia o a domicilio. */
@@ -158,6 +158,7 @@ export const SHIPPING_FIELD_MAX = {
 /**
  * Qué datos de envío pide cada destino (claves del estado del checkout), en el orden del formulario.
  * - Lima: punto de encuentro y motorizado propio no piden dirección; InDrive y Olva sí (Olva además DNI).
+ *   Shalom pide distrito, agencia y DNI / CE: la modalidad también se valida, para rechazar "a domicilio".
  * - Provincias: Departamento / Provincia / Distrito, modalidad, agencia o dirección, y DNI / CE. Shalom, solo agencia.
  * - Extranjero (DHL): ciudad / estado, dirección completa y código postal; referencia opcional.
  */
@@ -168,6 +169,7 @@ export function shippingFieldsFor({ location, deliveryId, agencyMode } = {}) {
     return { required: ['city', 'agencyMode', home ? 'address' : 'agency', 'docId'], optional: [] }
   }
   if (location === 'lima' && deliveryId === 'motorizado-indrive') return { required: ['city', 'address'], optional: [] }
+  if (location === 'lima' && deliveryId === 'shalom') return { required: ['city', 'agencyMode', 'agency', 'docId'], optional: [] }
   if (location === 'lima' && deliveryId === 'olva') return { required: ['city', 'address', 'docId'], optional: [] }
   return { required: [], optional: [] }
 }

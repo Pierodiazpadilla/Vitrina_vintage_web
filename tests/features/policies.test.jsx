@@ -5,10 +5,11 @@ import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderApp } from './helpers.jsx'
 import { POLICY_TABS, POLICY_TABS_EN } from '../../src/features/policies/content.js'
+import { IZIPAY_FEE_PCT } from '../../src/shared/orderTotals.js'
 import { TERMS_VERSION } from '../../src/shared/legal.js'
 
 /** Largo del documento antes de la ampliación legal (fase 4): todo lo anterior no se toca. */
-const ORIGINAL_DOC_LENGTH = 9174
+const ORIGINAL_DOC_LENGTH = 9168
 
 describe('Guía de compra y envíos', () => {
   it('tiene las cinco pestañas originales y, al final, "Términos legales"', async () => {
@@ -64,17 +65,22 @@ describe('Guía de compra y envíos', () => {
 describe('Integridad de las políticas existentes (no se borra ni se reescribe nada)', () => {
   const sha = (text) => createHash('sha256').update(text).digest('hex')
 
-  // Hash actualizado a propósito: el pago con link de Mercado Pago (+7 %) se reemplazó por Izipay sin recargo.
+  // Hash actualizado a propósito: Izipay es solo tarjeta con 5 % de comisión, y Yape / Plin indica a qué número se paga.
   it('las 5 pestañas originales (ES y EN) son idénticas byte a byte', () => {
-    expect(sha(JSON.stringify(POLICY_TABS.slice(0, 5)))).toBe('34b3ca7127cabdc857e4aa2784102faa26baa927e2cdbef04312ecd8b7e4e39d')
-    expect(sha(JSON.stringify(POLICY_TABS_EN.slice(0, 5)))).toBe('4e8a3c179568e62f4b3b048571bdffa27af3f5aaa979d1b2e8c3d70d8eb1e291')
+    expect(sha(JSON.stringify(POLICY_TABS.slice(0, 5)))).toBe('410fb3f21e5bace94475365775fddfd7f2d605e93b159f923b11225256bc887e')
+    expect(sha(JSON.stringify(POLICY_TABS_EN.slice(0, 5)))).toBe('6abb9da096d279819ad84d162afd98f2c1c77a84a7d986383562cbcdfa7bd6b5')
     expect(POLICY_TABS.at(-1).id).toBe('legal')
+    const lima = (tabs) => JSON.stringify(tabs[0])
+    expect(lima(POLICY_TABS)).toContain('Yape y Plin: se paga al 981 753 926 (solo pagos); la constancia se envía al WhatsApp 941 392 619.')
+    expect(lima(POLICY_TABS)).toContain(`recargo de ${IZIPAY_FEE_PCT} % por comisión`)
+    expect(lima(POLICY_TABS_EN)).toContain(`with a ${IZIPAY_FEE_PCT}% fee`)
+    expect(JSON.stringify([POLICY_TABS, POLICY_TABS_EN])).not.toMatch(/Mercado Pago|sin recargo|no surcharge/)
     expect(POLICY_TABS_EN.map((t) => t.id)).toEqual(POLICY_TABS.map((t) => t.id))
   })
 
   it('el documento conserva intactas las secciones 1 a 6 y solo agrega al final las 7 a 11', () => {
     const doc = readFileSync(resolve(process.cwd(), 'docs/politicas_y_condiciones_de_vitrina_vintage.md'), 'utf8')
-    expect(sha(doc.slice(0, ORIGINAL_DOC_LENGTH))).toBe('625d1443c11515b20536544be8f1423cd55846903a76b6a12494d736dbd4ed56')
+    expect(sha(doc.slice(0, ORIGINAL_DOC_LENGTH))).toBe('5d19a7df1c6da12359170a783727a54d0935621601909bf0c379c703161683b0')
     const added = doc.slice(ORIGINAL_DOC_LENGTH)
     const sections = [...added.matchAll(/^## (\d+)\./gm)].map((m) => Number(m[1]))
     expect(sections).toEqual([7, 8, 9, 10, 11])

@@ -7,13 +7,7 @@ import { localized, translator } from './i18n/index.js'
 import { countryLabel, deliveryLabel, deliveryMessageNote, paymentLabel, surchargeNote } from './labels.js'
 import { normalizeCode } from './coupons.js'
 import { couponDiscount } from './orderTotals.js'
-
-const envNumber =
-  (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_WHATSAPP_NUMBER) ||
-  (typeof process !== 'undefined' && process.env && process.env.VITE_WHATSAPP_NUMBER) ||
-  ''
-
-export const WHATSAPP_NUMBER = String(envNumber || '51941392619').replace(/\D/g, '')
+import { WHATSAPP_NUMBER, YAPE_DISPLAY } from './contact.js'
 
 /** Límite práctico para que el enlace wa.me abra con el texto completo. */
 export const MAX_MESSAGE = 1800
@@ -41,8 +35,9 @@ function context(locale = {}) {
 export const generalMessage = (lang = 'es') => translator(lang)('wa.general', { brand: BRAND })
 export const GENERAL_MESSAGE = generalMessage('es')
 
-export function waLink(text, number = WHATSAPP_NUMBER) {
-  return `https://wa.me/${number}?text=${encodeURIComponent(text)}`
+/** Siempre al WhatsApp de atención: no acepta otro número a propósito (el de Yape solo recibe pagos). */
+export function waLink(text) {
+  return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`
 }
 
 function describe(c, product, variant) {
@@ -89,7 +84,8 @@ function deliveryText(c, order) {
     return `${label} — ${order.pickupPoint || c.t('wa.pointToCoordinate')} (${note})`
   }
   if (delivery.id === 'motorizado-propio') return `${label} (${note})`
-  const mode = order.location === 'provincias' && order.agencyMode ? ` · ${c.t(`checkout.mode.${order.agencyMode}`)}` : ''
+  const withMode = order.location === 'provincias' || delivery.id === 'shalom'
+  const mode = withMode && order.agencyMode ? ` · ${c.t(`checkout.mode.${order.agencyMode}`)}` : ''
   const place = order.location === 'extranjero'
     ? [order.city, order.shipping?.name_es ? shippingCountry(order.shipping, c.lang) : countryLabel(c.t, order.country)].filter(Boolean).join(', ')
     : order.city
@@ -155,7 +151,9 @@ function amountLines(c, order, sub) {
   const penRef = c.opts.currency === 'USD' ? ` (${formatPen(total)})` : ''
   lines.push(`${bold('wa.total')} ${formatTotal(total, s.fixedUsd, c.opts)}${penRef}`)
   const note = surchargeNote(c.t, order.paymentId, s)
-  lines.push(`${bold('wa.payment')} ${label}${note ? ` (${note.replace(/\.$/, '')})` : ''}`)
+  // Yape / Plin: el mensaje dice a qué número se paga (no es el del chat)
+  const payment = order.paymentId === 'yape-plin' ? c.t('wa.yape', { phone: YAPE_DISPLAY }) : label
+  lines.push(`${bold('wa.payment')} ${payment}${note ? ` (${note.replace(/\.$/, '')})` : ''}`)
   return lines
 }
 

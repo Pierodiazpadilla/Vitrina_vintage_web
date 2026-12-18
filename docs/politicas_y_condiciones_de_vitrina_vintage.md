@@ -40,8 +40,8 @@
 ### A. Pagos a Nivel Nacional (Perú)
 1. **Efectivo** (solo para entregas gratuitas contraentrega en Lima).
 2. **Transferencia bancaria:** BCP, BBVA, Interbank o Scotiabank.
-3. **Billeteras digitales:** Yape, Plin.
-4. **Tarjetas de crédito:** Mediante link seguro de **Mercado Pago** (se debe agregar una **comisión aproximada del 7%** que cobra directamente la pasarela emisora del link).
+3. **Yape y Plin:** se paga al **981 753 926** (solo pagos); la constancia se envía al WhatsApp **941 392 619**.
+4. **Pago en línea con tarjeta (Izipay):** se paga en la web, con un **recargo de 5 % por comisión**.
 
 ### B. Pagos desde el Extranjero
 1. **Western Union (WU) o MoneyGram (MG):** El comprador asume en su punto de envío la comisión por girar el dinero hacia Perú.
@@ -85,7 +85,7 @@ Solo se trabaja con **Olva Courier** y **Shalom** (no otras agencias):
 ## 6. Requerimientos Funcionales Sugeridos para la Web (Basados en estas Políticas)
 1. **Checkout / Generador de Pedido por WhatsApp inteligente:**
    * Permitir al usuario elegir su **Ubicación / Modalidad de entrega** (`Entrega gratuita Lima`, `Motorizado Lima`, `Olva Courier`, `Shalom Pago Destino`, `Internacional DHL`).
-   * Permitir elegir su **Método de pago** (`Yape / Plin / Transferencia`, `Efectivo contraentrega`, `Tarjeta Mercado Pago +7%`, `Western Union / MoneyGram`, `PayPal +$10 +8%`) mostrando automáticamente el recargo si aplica.
+   * Permitir elegir su **Método de pago** (`Yape / Plin / Transferencia`, `Efectivo contraentrega`, `Tarjeta Izipay +5 %`, `Western Union / MoneyGram`, `PayPal +$10 +8%`) mostrando automáticamente el recargo si aplica.
    * Incluir un checkbox obligatorio antes de enviar el pedido: *"He leído y acepto las Políticas de Compra, Envíos y Preventa de Vitrina Vintage"*.
 2. **Badges dinámicos en productos:**
    * Etiquetas claras en el catálogo para diferenciar: `Original`, `Réplica / Reimpresión`, `Preventa`, `Colección Completa`, `Set a Pegar`, `Sellado`.

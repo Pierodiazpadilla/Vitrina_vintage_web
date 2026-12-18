@@ -15,7 +15,7 @@ vi.mock('../../src/features/cart/izipayClient.js', async (importOriginal) => {
   }
 })
 
-const SESSION = { formToken: 'tok-123', orderCode: 'VV-2026-0001', amountCharged: 50, currency: 'PEN', cancelToken: 'c-1' }
+const SESSION = { formToken: 'tok-123', orderCode: 'VV-2026-0001', amountCharged: 52.5, paymentFeePct: 5, currency: 'PEN', cancelToken: 'c-1' }
 
 let submit
 let calls
@@ -60,18 +60,16 @@ async function fillIzipayCheckout() {
 }
 
 describe('Checkout con Izipay', () => {
-  it('Izipay aparece primero, destacado y elegido; WhatsApp queda en un acordeón cerrado', async () => {
+  it('Izipay aparece primero, solo tarjeta y elegido; los pagos por WhatsApp van en su propio grupo', async () => {
     localStorage.setItem(CART_KEY, JSON.stringify([{ code: 'VR1111', variant: null, qty: 1 }]))
     renderApp('/')
     await userEvent.click(screen.getByRole('button', { name: /Mis colecciones,/ }))
     const dialog = await screen.findByRole('dialog', { name: /MIS COLECCIONES/ }, { timeout: 5000 })
     const radios = within(within(dialog).getByRole('group', { name: 'Pago' })).getAllByRole('radio')
-    expect(radios).toHaveLength(1)
-    expect(radios[0]).toHaveAccessibleName(/Pagar en línea con tarjeta \/ Yape \/ Plin \(Izipay\)/)
+    expect(radios[0]).toHaveAccessibleName(/Pagar en línea con tarjeta \(Izipay\)/)
     expect(radios[0]).toBeChecked()
-    const toggle = within(dialog).getByRole('button', { name: /¿Prefieres coordinar pago manual por WhatsApp\?/ })
-    expect(toggle).toHaveAttribute('aria-expanded', 'false')
-    expect(within(dialog).queryByTestId('manual-payments')).toBeNull()
+    expect(within(dialog).getByTestId('manual-payments')).not.toContainElement(radios[0])
+    expect(within(dialog).queryByTestId('manual-notice')).toBeNull()
     // datos personales siempre visibles; con Izipay el correo es obligatorio
     expect(within(dialog).getByRole('textbox', { name: 'Correo electrónico' })).toBeInTheDocument()
     expect(within(dialog).getByRole('textbox', { name: 'Celular / WhatsApp' })).toBeInTheDocument()
@@ -113,7 +111,7 @@ describe('Checkout con Izipay', () => {
     const dialog = await fillIzipayCheckout()
 
     const pay = within(dialog).getByTestId('izipay-pay')
-    expect(pay).toHaveTextContent('Pagar S/ 50.00')
+    expect(pay).toHaveTextContent('Pagar S/ 52.50')
     await userEvent.click(pay)
 
     // el navegador manda qué compra, nunca montos
@@ -125,6 +123,8 @@ describe('Checkout con Izipay', () => {
     expect(JSON.stringify(sent)).not.toMatch(/amount|total|price/i)
 
     expect(await within(dialog).findByTestId('izipay-order-code')).toHaveTextContent('VV-2026-0001')
+    expect(within(dialog).getByTestId('izipay-checkout')).toHaveTextContent('Total a pagarS/ 52.50')
+    expect(within(dialog).getByTestId('izipay-fee-note')).toHaveTextContent('Incluye 5 % de comisión por pago con tarjeta.')
     await waitFor(() => expect(kr.showForm).toHaveBeenCalledWith('F1'))
     // limpiar → configurar → adjuntar al host → mostrar, sobre la estructura kr-embedded explícita
     expect(calls).toEqual(['removeForms', 'setFormConfig', 'attachForm', 'showForm'])
@@ -146,7 +146,7 @@ describe('Checkout con Izipay', () => {
 
     expect(await within(dialog).findByTestId('receipt-code')).toHaveTextContent('VV-2026-0001')
     expect(within(dialog).getByText('¡Pago confirmado!')).toBeInTheDocument()
-    expect(within(dialog).getByTestId('izipay-receipt')).toHaveTextContent('S/ 50.00')
+    expect(within(dialog).getByTestId('izipay-receipt')).toHaveTextContent('S/ 52.50')
     const wa = decodeURIComponent(within(dialog).getByRole('link', { name: /Coordinar la entrega/ }).getAttribute('href'))
     expect(wa).toContain('VV-2026-0001')
     await waitFor(() => expect(JSON.parse(localStorage.getItem(CART_KEY))).toEqual([]))

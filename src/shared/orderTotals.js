@@ -1,6 +1,15 @@
 // Montos de un pedido (sin React ni navegador): los usan el carrito, el mensaje de WhatsApp y la Edge Function
 // izipay-create-payment, para que el servidor recalcule con exactamente las mismas reglas.
 import { round2, subtotal, surchargeFor } from './pricing.js'
+import { IZIPAY_PAYMENT_ID } from './checkoutRules.js'
+
+/** Comisión (%) por pagar en línea con tarjeta. Única fuente: la usan el carrito y lo que cobra la Edge Function. */
+export const IZIPAY_FEE_PCT = 5
+
+/** Comisión de Izipay sobre la base en soles; 0 con cualquier otro método. Se calcula en céntimos enteros. */
+export const izipayFee = (paymentId, base) => (
+  paymentId === IZIPAY_PAYMENT_ID ? Math.round(Math.round(base * 100) * IZIPAY_FEE_PCT / 100) / 100 : 0
+)
 
 /** Descuento del cupón en soles ({ code, discountPen }), nunca mayor que el subtotal. */
 export function couponDiscount(coupon, sub) {
@@ -10,7 +19,7 @@ export function couponDiscount(coupon, sub) {
 
 /**
  * El cupón ({ code, discountPen }) se descuenta del subtotal y el envío DHL se suma antes del recargo:
- * la pasarela cobra sobre todo el depósito (políticas §4B).
+ * la pasarela cobra sobre todo el depósito (políticas §4B). Con Izipay se añade su comisión sobre esa misma base.
  * @param {Array<{ product, variant, qty }>} items
  */
 export function orderTotals(items, paymentId, country, coupon = null, shippingPen = 0) {
@@ -19,7 +28,11 @@ export function orderTotals(items, paymentId, country, coupon = null, shippingPe
   const discount = couponDiscount(coupon, sub)
   const base = round2(sub - discount + shipping)
   const s = surchargeFor(paymentId, base, country)
-  return { sub, discount, shipping, base, surcharge: s, total: round2(base + s.amount) }
+  const paymentFee = izipayFee(paymentId, base)
+  return {
+    sub, discount, shipping, base, surcharge: s, paymentFee, paymentFeePct: paymentFee > 0 ? IZIPAY_FEE_PCT : 0,
+    total: round2(base + s.amount + paymentFee),
+  }
 }
 
 // ───────────── Envío DHL Emprende: peso × zona + Fuel + IGV ─────────────

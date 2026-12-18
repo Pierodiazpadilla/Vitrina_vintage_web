@@ -48,7 +48,7 @@ describe('translate / translator', () => {
     const checkout = (k) => /^(checkout\.|missing\.|wa\.)/.test(k)
     const es = Object.keys(MESSAGES.es).filter(checkout).sort()
     expect(es).toEqual(expect.arrayContaining([
-      'checkout.manualToggle', 'checkout.region', 'checkout.cityState', 'checkout.address', 'checkout.addressFull',
+      'checkout.manualTitle', 'checkout.region', 'checkout.cityState', 'checkout.address', 'checkout.addressFull',
       'checkout.reference', 'checkout.postalCode', 'checkout.docId', 'checkout.agencyMode', 'checkout.mode.agencia',
       'checkout.mode.domicilio', 'checkout.agency', 'missing.region', 'missing.address', 'missing.agency',
       'missing.docId', 'missing.postalCode', 'wa.address', 'wa.agency', 'wa.docId', 'wa.phone', 'wa.email',
@@ -60,7 +60,7 @@ describe('translate / translator', () => {
 
   it('las claves de Izipay y de Pedidos tienen paridad exacta ES/EN', () => {
     const izipay = (k) => /^(izipay\.|admin\.orders\.)/.test(k) ||
-      ['payment.izipay.label', 'payment.izipay.note', 'checkout.manualToggle', 'checkout.email', 'checkout.emailHelp', 'checkout.phone',
+      ['payment.izipay.label', 'payment.izipay.note', 'checkout.manualTitle', 'checkout.manualNotice', 'checkout.email', 'checkout.emailHelp', 'checkout.phone',
         'missing.email', 'missing.phone', 'missing.location', 'wa.paid', 'admin.nav.orders'].includes(k)
     const es = Object.keys(MESSAGES.es).filter(izipay).sort()
     expect(es.length).toBeGreaterThan(60)

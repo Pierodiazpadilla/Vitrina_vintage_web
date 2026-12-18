@@ -1,7 +1,8 @@
 import { orderTotals } from '../../shared/orderTotals.js'
 import { paymentById } from '../../shared/checkoutRules.js'
 import { formatPen, formatUsd, toUsd } from '../../shared/currency.js'
-import { dhlWeightText, shippingCountry } from '../../shared/whatsapp.js'
+import { formatKg } from '../../shared/dhl.js'
+import { shippingCountry } from '../../shared/whatsapp.js'
 import { paymentLabel, shippingLabel, surchargeNote } from '../../shared/labels.js'
 import { useLocale } from '../../lib/locale.jsx'
 
@@ -10,7 +11,7 @@ export { orderTotals }
 
 export default function OrderSummary({ items, paymentId, country, deliveryId, coupon = null, shipping = null }) {
   const { t, money, total: totalText, currency, rate, lang } = useLocale()
-  const { sub, discount, surcharge, total } = orderTotals(items, paymentId, country, coupon, shipping?.pricePen)
+  const { sub, discount, base, surcharge, paymentFee, paymentFeePct, total } = orderTotals(items, paymentId, country, coupon, shipping?.pricePen)
   const priced = shipping?.pricePen != null && !shipping.exceedsMaxWeight
   const method = paymentById(paymentId)
   const note = surchargeNote(t, paymentId, surcharge)
@@ -38,7 +39,7 @@ export default function OrderSummary({ items, paymentId, country, deliveryId, co
             <span className="notranslate whitespace-nowrap font-mono" translate="no">{money(shipping.pricePen)}</span>
           </div>
           <p className="font-mono text-xs text-muted" data-testid="summary-dhl-detail">
-            {dhlWeightText(t, shipping)} · {t('dhl.zoneShort', { zone: shipping.zone })} · {t('dhl.fees', { fuel: shipping.fuelPct, igv: shipping.igvPct })}
+            {t('dhl.estimate', { weight: formatKg(shipping.totalWeightKg) })}
           </p>
         </div>
       )}
@@ -55,6 +56,15 @@ export default function OrderSummary({ items, paymentId, country, deliveryId, co
         <div className={row}>
           <span>{t('summary.paypalFixed')}</span>
           <span className="notranslate whitespace-nowrap font-mono" translate="no">+ {currency === 'USD' ? formatUsd(surcharge.fixedUsd) : `$${surcharge.fixedUsd} USD`}</span>
+        </div>
+      )}
+      {paymentFee > 0 && (
+        <div className={row} data-testid="summary-fee">
+          <span>{t('summary.paymentFee', { pct: paymentFeePct })}</span>
+          {/* en dólares, la diferencia entre los montos ya convertidos: así base + comisión = total, sin céntimos sueltos */}
+          <span className="notranslate whitespace-nowrap font-mono" translate="no">
+            {currency === 'USD' ? formatUsd(toUsd(total, rate) - toUsd(base, rate)) : formatPen(paymentFee)}
+          </span>
         </div>
       )}
       {note && <p className="text-sm text-muted">{note}</p>}

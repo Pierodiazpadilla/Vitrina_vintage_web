@@ -255,7 +255,7 @@ describe('i18n', () => {
     for (const k of keys('es')) expect(typeof MESSAGES.en[k]).toBe(typeof MESSAGES.es[k])
   })
   it('todas las claves nuevas de DHL Emprende existen en ambos idiomas', () => {
-    for (const k of ['dhl.estimate', 'dhl.heavy', 'dhl.zoneShort', 'dhl.fees', 'missing.dhlHeavy', 'izipay.heavy', 'izipay.error.dhl_too_heavy',
+    for (const k of ['dhl.estimate', 'dhl.heavy', 'dhl.zoneShort', 'missing.dhlHeavy', 'izipay.heavy', 'izipay.error.dhl_too_heavy',
       'wa.dhlWeight', 'wa.dhlHeavy', 'admin.dhl.title', 'admin.dhl.calcTotalPen', 'admin.dhl.cellLabel', 'admin.dhl.zoneFilter']) {
       expect(MESSAGES.es[k], k).toBeDefined()
       expect(MESSAGES.en[k], k).toBeDefined()

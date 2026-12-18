@@ -9,7 +9,7 @@ describe('checkout rules', () => {
   })
 
   it('delivery options per location', () => {
-    expect(deliveryOptionsFor('lima').map((d) => d.id)).toEqual(['punto-lima', 'motorizado-indrive', 'motorizado-propio', 'olva'])
+    expect(deliveryOptionsFor('lima').map((d) => d.id)).toEqual(['punto-lima', 'motorizado-indrive', 'motorizado-propio', 'olva', 'shalom'])
     expect(deliveryOptionsFor('provincias').map((d) => d.id)).toEqual(['olva', 'shalom'])
     expect(deliveryOptionsFor('extranjero').map((d) => d.id)).toEqual(['dhl'])
     expect(deliveryOptionsFor('marte')).toEqual([])
@@ -31,12 +31,12 @@ describe('checkout rules', () => {
     expect(paymentMethodsFor('provincias', 'shalom').map((m) => m.id)).not.toContain('efectivo')
   })
 
-  it('Lima con punto de encuentro: Izipay + efectivo, transferencia y Yape / Plin manual', () => {
-    expect(paymentMethodsFor('lima', 'punto-lima').map((m) => m.id)).toEqual(['izipay', 'efectivo', 'transferencia', 'yape-plin'])
+  it('Lima con punto de encuentro: Izipay + Yape / Plin, transferencia y efectivo', () => {
+    expect(paymentMethodsFor('lima', 'punto-lima').map((m) => m.id)).toEqual(['izipay', 'yape-plin', 'transferencia', 'efectivo'])
   })
 
-  it('Provincias: Izipay + transferencia y Yape / Plin manual (sin Mercado Pago)', () => {
-    expect(paymentMethodsFor('provincias', 'olva').map((m) => m.id)).toEqual(['izipay', 'transferencia', 'yape-plin'])
+  it('Provincias: Izipay + Yape / Plin y transferencia (sin Mercado Pago)', () => {
+    expect(paymentMethodsFor('provincias', 'olva').map((m) => m.id)).toEqual(['izipay', 'yape-plin', 'transferencia'])
     expect(PAYMENT_METHODS.map((m) => m.id)).not.toContain('mercadopago')
   })
 
@@ -108,6 +108,19 @@ describe('datos de envío por destino', () => {
     expect(checkoutProblems({ ...shalom, agency: '' })).toEqual(['missing.agency'])
     expect(shippingFieldsFor({ ...shalom, agencyMode: 'domicilio' }).required).not.toContain('address')
     expect(checkoutProblems({ ...shalom, deliveryId: 'olva', agencyMode: 'domicilio' })).toEqual([])
+  })
+
+  it('Shalom en Lima: distrito, agencia y DNI / CE; rechaza domicilio', () => {
+    const base = { ...contact, location: 'lima', deliveryId: 'shalom', agencyMode: 'agencia' }
+    expect(checkoutProblems(base)).toEqual(['missing.district', 'missing.agency', 'missing.docId'])
+    const ok = { ...base, city: 'Los Olivos', agency: 'Shalom Los Olivos', docId: '45678912', address: 'Av. Falsa 123' }
+    expect(checkoutProblems(ok)).toEqual([])
+    for (const agencyMode of ['home', 'domicilio', '', undefined]) {
+      expect(checkoutProblems({ ...ok, agencyMode })).toEqual(['missing.agencyMode'])
+    }
+    expect(shippingData(ok)).toEqual({ city: 'Los Olivos', agencyMode: 'agencia', agency: 'Shalom Los Olivos', docId: '45678912' })
+    // Olva en Lima no cambia
+    expect(shippingFieldsFor({ location: 'lima', deliveryId: 'olva' }).required).toEqual(['city', 'address', 'docId'])
   })
 
   it('DHL internacional: país, ciudad / estado, dirección completa y código postal; referencia opcional', () => {

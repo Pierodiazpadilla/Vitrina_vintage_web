@@ -36,17 +36,17 @@ async function cart(cartName = /Mis colecciones,/, abroad = 'Extranjero', { qty 
 }
 
 describe('DHL en Mi lista', () => {
-  it('muestra país, peso estimado, tramo y costo; lo suma y lo manda por WhatsApp', async () => {
+  it('muestra solo el peso estimado y el costo, sin desglose técnico; lo suma y lo manda por WhatsApp', async () => {
     const d = await cart()
     const select = within(d).getByRole('combobox', { name: 'País' })
     expect([...select.options].map((o) => o.value)).toEqual(['', 'AU', 'MX', 'OTRO'])
-    expect(within(select).getByRole('option', { name: 'México — Zona 1' })).toBeInTheDocument()
+    expect(within(select).getByRole('option', { name: 'México' })).toBeInTheDocument()
     await userEvent.selectOptions(select, 'MX')
-    expect(within(d).getByTestId('dhl-help')).toHaveTextContent('Peso estimado 0.70 kg → tramo 1.0 kg. Envío DHL sumado al total: S/ 336.68.')
+    expect(within(d).getByTestId('dhl-help')).toHaveTextContent(/^Peso estimado: 0\.70 kg$/)
     expect(within(d).getByTestId('summary-dhl')).toHaveTextContent('S/ 336.68')
-    expect(within(d).getByTestId('summary-dhl-detail')).toHaveTextContent('0.70 kg → tramo 1.0 kg · Zona 1 · incluye Fuel 43% e IGV 18%')
-    expect(within(d).getByTestId('order-total')).toHaveTextContent('S/ 436.68')
-    await userEvent.click(within(d).getByRole('button', { name: /pago manual por WhatsApp/ }))
+    expect(within(d).getByTestId('summary-dhl-detail')).toHaveTextContent(/^Peso estimado: 0\.70 kg$/)
+    expect(d).not.toHaveTextContent(/tramo|Zona \d|Fuel|IGV/)
+    expect(within(d).getByTestId('order-total')).toHaveTextContent('S/ 458.51') // (100 + 336.68) + 5 % de tarjeta
     await userEvent.click(within(d).getByRole('radio', { name: /Western/ }))
     await userEvent.type(within(d).getByRole('textbox', { name: 'Nombre completo' }), 'Ana')
     await userEvent.type(within(d).getByRole('textbox', { name: 'Celular / WhatsApp' }), '+52 81 1234 5678')
@@ -54,7 +54,7 @@ describe('DHL en Mi lista', () => {
     await userEvent.type(within(d).getByRole('textbox', { name: /^Dirección física completa/ }), 'Av. Constitución 100, int. 5')
     await userEvent.type(within(d).getByRole('textbox', { name: /^Código postal/ }), '64000')
     await userEvent.click(within(d).getByRole('checkbox', { name: /acepto/ }))
-    const text = decodeURIComponent(within(d).getByRole('link', { name: /Enviar pedido/ }).getAttribute('href').split('text=')[1])
+    const text = decodeURIComponent(within(d).getByRole('link', { name: /Coordinar pedido/ }).getAttribute('href').split('text=')[1])
     expect(text).toContain('*Envío DHL:* México — S/ 336.68 (0.70 kg → tramo 1.0 kg)')
     expect(text).toContain('*Total:* S/ 436.68')
     expect(text).toContain('*Dirección:* Av. Constitución 100, int. 5\n*Código postal:* 64000')
@@ -72,9 +72,9 @@ describe('DHL en Mi lista', () => {
     localStorage.setItem(CURRENCY_KEY, JSON.stringify('USD'))
     const d = await cart(/My collections/, 'Abroad')
     await userEvent.selectOptions(within(d).getByRole('combobox', { name: 'Country' }), 'MX')
-    expect(within(d).getByTestId('dhl-help')).toHaveTextContent('Estimated weight 0.70 kg → 1.0 kg bracket. DHL shipping added to the total: $ 84.17 USD.')
+    expect(within(d).getByTestId('dhl-help')).toHaveTextContent(/^Estimated weight: 0\.70 kg$/)
     expect(within(d).getByTestId('summary-dhl')).toHaveTextContent('$ 84.17 USD')
-    expect(within(d).getByTestId('order-total')).toHaveTextContent('$ 109.17 USD')
+    expect(within(d).getByTestId('order-total')).toHaveTextContent('$ 114.63 USD')
   })
 
   it('usa Fuel, IGV y peso por defecto de la configuración de la tienda', async () => {
@@ -82,7 +82,7 @@ describe('DHL en Mi lista', () => {
     await userEvent.selectOptions(within(d).getByRole('combobox', { name: 'País' }), 'MX')
     // 0.80 kg → tramo 1.0 kg, sin recargos: 49.88 USD × 4 = S/ 199.52
     expect(within(d).getByTestId('summary-dhl')).toHaveTextContent('S/ 199.52')
-    expect(within(d).getByTestId('dhl-help')).toHaveTextContent('0.80 kg → tramo 1.0 kg')
+    expect(within(d).getByTestId('dhl-help')).toHaveTextContent(/^Peso estimado: 0\.80 kg$/)
   })
 
   it('más de 25 kg: avisa carga pesada, no suma envío y bloquea Izipay', async () => {
@@ -101,7 +101,7 @@ describe('DHL en Mi lista', () => {
     const d = await cart()
     await userEvent.selectOptions(within(d).getByRole('combobox', { name: 'País' }), 'OTRO')
     expect(within(d).queryByTestId('summary-dhl')).toBeNull()
-    expect(within(d).getByTestId('order-total')).toHaveTextContent('S/ 100.00')
+    expect(within(d).getByTestId('order-total')).toHaveTextContent('S/ 105.00')
   })
 
   it('un país guardado que ya no está activo se vuelve a pedir', async () => {

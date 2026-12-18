@@ -2,12 +2,12 @@
 // Términos y condiciones / Políticas, WhatsApp y redes solo con íconos en los colores de la marca.
 import { Link } from 'react-router-dom'
 import { BRAND, SOCIAL_LINKS } from '../../shared/brand.js'
-import { generalMessage, waLink, WHATSAPP_NUMBER } from '../../shared/whatsapp.js'
+import { WHATSAPP_DISPLAY } from '../../shared/contact.js'
+import { generalMessage, waLink } from '../../shared/whatsapp.js'
 import { useLocale } from '../../lib/locale.jsx'
 import { useSettings } from '../../lib/storeSettings.js'
 import { IconFacebook, IconInstagram, IconThreads, IconTikTok, IconWhatsApp, IconX, IconYouTube } from './icons.jsx'
 
-const prettyPhone = (n) => `+${n.slice(0, 2)} ${n.slice(2, 5)} ${n.slice(5, 8)} ${n.slice(8)}`
 const SOCIAL_ICONS = { facebook: IconFacebook, instagram: IconInstagram, tiktok: IconTikTok, youtube: IconYouTube, threads: IconThreads, x: IconX }
 
 export default function Footer() {
@@ -54,7 +54,7 @@ export default function Footer() {
             rel="noopener noreferrer"
             className="vv-btn vv-btn-primary mt-3"
           >
-            <IconWhatsApp /> <span className="font-mono">{prettyPhone(WHATSAPP_NUMBER)}</span>
+            <IconWhatsApp /> <span className="font-mono">+51 {WHATSAPP_DISPLAY}</span>
           </a>
           {linked.length > 0 && (
             <>

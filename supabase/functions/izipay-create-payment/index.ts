@@ -1,10 +1,10 @@
 // POST { lines: [{ code, variant, qty }], checkout: {...}, couponCode?, currency: 'PEN'|'USD', lang? }
-// → { formToken, orderCode, amountCharged, currency, cancelToken }
+// → { formToken, orderCode, amountCharged, paymentFeePct, currency, cancelToken }
 // POST { action: 'cancel', orderCode, cancelToken } → libera la reserva de un pedido aún sin pagar
 // (el comprador volvió atrás). cancelToken = HMAC del código: solo quien creó el pedido puede cancelarlo.
 //
 // Nunca confía en montos del navegador: recalcula precios desde public.products, envío DHL, cupón y tipo de cambio
-// con las mismas reglas del carrito (src/shared/*), crea la orden 'pending_payment', separa el stock 15 minutos
+// con las mismas reglas del carrito (src/shared/*), suma la comisión de tarjeta (IZIPAY_FEE_PCT), crea la orden 'pending_payment', separa el stock 15 minutos
 // (reserve_order_stock) y pide el formToken a Izipay (Basic Auth con la contraseña REST, solo en el servidor).
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { corsHeaders, env, izipayApiUrl, json } from '../_shared/http.ts'
@@ -13,6 +13,7 @@ import {
   createPaymentBody,
   deliveryDetails,
   orderAmounts,
+  paymentFeeDetails,
   priceLines,
   sanitizePaymentRequest,
 } from '../../../src/shared/izipay.js'
@@ -119,7 +120,7 @@ Deno.serve(async (req: Request) => {
       customer_email: checkout.email,
       customer_phone: checkout.phone,
       delivery_method: checkout.deliveryId,
-      delivery_details: deliveryDetails(checkout, amounts.shipping, amounts.weight_kg),
+      delivery_details: { ...deliveryDetails(checkout, amounts.shipping, amounts.weight_kg), ...paymentFeeDetails(amounts) },
       items: priced.snapshot,
       currency: amounts.currency,
       exchange_rate: amounts.exchange_rate,
@@ -183,6 +184,7 @@ Deno.serve(async (req: Request) => {
     formToken,
     orderCode: order.order_code,
     amountCharged: amounts.total_charged,
+    paymentFeePct: amounts.payment_fee_pct,
     currency: amounts.currency,
     cancelToken: await cancelTokenFor(env('IZIPAY_HMAC_KEY') || restPassword, order.order_code),
   })
