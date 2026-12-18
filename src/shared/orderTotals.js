@@ -56,6 +56,15 @@ export const dhlItems = (lines) => (lines ?? []).map((l) => ({
   qty: Number(l.qty) || 0,
 }))
 
+/** Peso real del paquete en kg; los productos sin peso usan el peso por defecto de la tienda. */
+export function packageWeightKg(items, settings) {
+  const { defaultItemKg } = dhlParams(settings)
+  return Math.round((items ?? []).reduce((sum, it) => {
+    const w = Number(it?.weight_kg)
+    return sum + (w > 0 ? w : defaultItemKg) * (Number(it?.qty) || 0)
+  }, 0) * 1000) / 1000
+}
+
 /** Tramo que se cobra: múltiplo de 0.5 kg hacia arriba, mínimo 0.5 kg. */
 export function billedWeight(totalWeightKg) {
   const kg = Math.round((Number(totalWeightKg) || 0) * 1000) / 1000 // evita 1.5000000000000002 → tramo 2.0
@@ -87,11 +96,8 @@ export function dhlParams(settings = {}) {
  *       totalUsd, totalPen, exchangeRate }}
  */
 export function calculateDhlShipping({ items, country, zoneRates, settings, exchangeRate }) {
-  const { fuelPct, igvPct, defaultItemKg } = dhlParams(settings)
-  const totalWeightKg = Math.round((items ?? []).reduce((sum, it) => {
-    const w = Number(it?.weight_kg)
-    return sum + (w > 0 ? w : defaultItemKg) * (Number(it?.qty) || 0)
-  }, 0) * 1000) / 1000
+  const { fuelPct, igvPct } = dhlParams(settings)
+  const totalWeightKg = packageWeightKg(items, settings)
   if (totalWeightKg > DHL_MAX_KG) return { exceedsMaxWeight: true, totalWeightKg }
   const zone = Number(country?.zone)
   if (!DHL_ZONES.includes(zone)) return null

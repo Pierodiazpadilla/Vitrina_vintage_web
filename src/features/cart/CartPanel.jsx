@@ -6,7 +6,9 @@ import { maxQty, unitPrice } from '../../shared/pricing.js'
 import { buildOrderMessage, waLink } from '../../shared/whatsapp.js'
 import { useLocale } from '../../lib/locale.jsx'
 import { useCart } from './cartStore.js'
-import CheckoutForm, { INITIAL_CHECKOUT, missingFields, updateCheckout } from './CheckoutForm.jsx'
+import CheckoutForm, {
+  INITIAL_CHECKOUT, PROFILE_FIELDS, applyProfile, clearProfile, missingFields, profileValues, updateCheckout,
+} from './CheckoutForm.jsx'
 import OrderSummary, { orderTotals } from './OrderSummary.jsx'
 import CouponBox, { useCoupon } from './CouponBox.jsx'
 import { useDhlRates } from '../../lib/dhlRates.js'
@@ -16,25 +18,39 @@ import { useCustomer } from '../../lib/customer.jsx'
 import { subtotal } from '../../shared/pricing.js'
 import ProductImage from '../catalog/ProductImage.jsx'
 import { IconClose, IconTrash, IconWhatsApp } from '../layout/icons.jsx'
-import { isOnlinePayment } from '../../shared/checkoutRules.js'
+import { isOnlinePayment, shippingData } from '../../shared/checkoutRules.js'
 import IzipayCheckout, { IzipayReceipt } from './IzipayCheckout.jsx'
 import { cancelIzipayPayment, createIzipayPayment } from './izipayClient.js'
 
-const DRAFT_KEY = 'vv:checkout:v1'
+const DRAFT_KEY = 'vv:checkout:v2'
+const LEGACY_DRAFT_KEY = 'vv:checkout:v1'
 
-/** Recuerda ubicación, nombre, contacto y ciudad (nunca la aceptación de políticas). */
+/** Lo que se recuerda para la próxima compra: destino, contacto y datos de entrega (nunca pago ni políticas). */
+const DRAFT_FIELDS = {
+  location: 12, country: 12, deliveryId: 40, pickupPoint: 120, agencyMode: 12,
+  name: 60, email: 254, phone: 26, city: 80, address: 160, reference: 120, postalCode: 10, docId: 12, agency: 120,
+}
+
 function loadDraft() {
-  const saved = safeStorage.get(DRAFT_KEY, null)
+  const saved = safeStorage.get(DRAFT_KEY, null) ?? safeStorage.get(LEGACY_DRAFT_KEY, null)
   if (!saved || typeof saved !== 'object') return INITIAL_CHECKOUT
-  const pick = (k, max = 60) => (typeof saved[k] === 'string' ? saved[k].slice(0, max) : '')
-  return updateCheckout(INITIAL_CHECKOUT, {
-    location: ['lima', 'provincias', 'extranjero'].includes(saved.location) ? saved.location : 'lima',
-    country: pick('country', 12),
-    name: pick('name'),
-    email: pick('email', 254),
-    phone: pick('phone', 26),
-    city: pick('city'),
-  })
+  const patch = {}
+  for (const [key, max] of Object.entries(DRAFT_FIELDS)) {
+    if (typeof saved[key] === 'string') patch[key] = saved[key].slice(0, max)
+  }
+  if (!['lima', 'provincias', 'extranjero'].includes(patch.location)) patch.location = 'lima'
+  const prefilled = {}
+  if (saved.prefilled && typeof saved.prefilled === 'object') {
+    for (const key of PROFILE_FIELDS) if (typeof saved.prefilled[key] === 'string') prefilled[key] = saved.prefilled[key]
+  }
+  // el punto o la modalidad guardados se validan contra las reglas actuales
+  return { ...updateCheckout(INITIAL_CHECKOUT, patch), prefilled }
+}
+
+function saveDraft(form) {
+  const out = { prefilled: form.prefilled ?? {} }
+  for (const key of Object.keys(DRAFT_FIELDS)) out[key] = form[key] ?? ''
+  safeStorage.set(DRAFT_KEY, out)
 }
 
 function Stepper({ qty, max, onChange, label }) {
@@ -100,9 +116,7 @@ export default function CartPanel() {
     }
   }, [closePanel])
 
-  useEffect(() => {
-    safeStorage.set(DRAFT_KEY, { location: form.location, country: form.country, name: form.name, email: form.email, phone: form.phone, city: form.city })
-  }, [form.location, form.country, form.name, form.email, form.phone, form.city])
+  useEffect(() => { saveDraft(rawForm) }, [rawForm])
 
   const byCode = useMemo(() => new Map(products.map((p) => [p.code, p])), [products])
   const items = lines
@@ -111,6 +125,21 @@ export default function CartPanel() {
   const count = items.reduce((n, l) => n + l.qty, 0)
   const hasPreorder = items.some((l) => l.product.is_preorder)
   const customer = useCustomer()
+  // Autocompletado desde la cuenta (customer_profiles): solo campos vacíos, una vez por cuenta.
+  // Al cerrar sesión se borra lo precargado que el comprador no editó.
+  const signedIn = customer.status === 'signed-in'
+  const userId = customer.user?.id ?? null
+  const prefilledFor = useRef(null)
+  useEffect(() => {
+    if (signedIn && userId && customer.profileReady && prefilledFor.current !== userId) {
+      prefilledFor.current = userId
+      // lo precargado de otra cuenta se reemplaza; lo escrito a mano se respeta
+      setForm((f) => applyProfile(clearProfile(f), profileValues(customer.user, customer.profile)))
+    } else if (customer.status === 'anon' || customer.status === 'unconfigured') {
+      prefilledFor.current = null
+      setForm((f) => clearProfile(f))
+    }
+  }, [signedIn, userId, customer.status, customer.profileReady, customer.user, customer.profile])
   const couponState = useCoupon(subtotal(items), {
     validateCoupon: customer.validateCoupon,
     userId: customer.user?.id ?? null,
@@ -151,7 +180,7 @@ export default function CartPanel() {
           name: form.name.trim(),
           email: form.email.trim(),
           phone: form.phone.trim(),
-          city: form.city.trim(),
+          ...shippingData(form),
           acceptedPolicies: form.acceptedPolicies,
         },
         couponCode: coupon?.code ?? null,
@@ -186,7 +215,9 @@ export default function CartPanel() {
         pickupPoint: form.pickupPoint,
         paymentId: form.paymentId,
         name: form.name.trim(),
-        city: form.city.trim(),
+        phone: form.phone.trim(),
+        email: form.email.trim(),
+        ...shippingData(form),
         acceptedPolicies: form.acceptedPolicies,
         shipping,
         coupon: coupon ? { code: coupon.code, discountPen: coupon.discountPen } : null,

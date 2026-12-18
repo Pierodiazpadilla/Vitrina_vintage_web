@@ -712,3 +712,11 @@ body {
 @media (prefers-reduced-motion: reduce) {
   #izipay-form-host .kr-payment-button { transition: none !important; }
 }
+
+/* Acordeón "pago manual por WhatsApp" del checkout: la flecha ▸ gira al abrir */
+.vv-caret {
+  transition: transform 100ms steps(2, end);
+}
+@media (prefers-reduced-motion: reduce) {
+  .vv-caret { transition: none; }
+}

@@ -175,22 +175,22 @@ describe('totales y WhatsApp con cupón', () => {
   const byCode = (code) => PRODUCTS.find((p) => p.code === code)
   const items = [{ product: byCode('DB1082'), variant: null, qty: 1 }] // S/ 250
   const order = (extra = {}) => ({
-    lines: items, location: 'lima', deliveryId: 'olva', paymentId: 'mercadopago', name: 'Ana', city: 'Lince',
+    lines: items, location: 'extranjero', country: 'MX', deliveryId: 'dhl', paymentId: 'paypal', name: 'Ana', city: 'Monterrey',
     acceptedPolicies: true, coupon: { code: 'vip10', discountPen: 25 }, ...extra,
   })
 
   it('el descuento va antes del recargo de la pasarela', () => {
-    // 250 − 25 = 225; Mercado Pago 7 % de 225 = 15.75 → 240.75
-    expect(orderTotals(items, 'mercadopago', '', { code: 'VIP10', discountPen: 25 })).toMatchObject({ sub: 250, discount: 25, base: 225, total: 240.75 })
-    expect(orderTotals(items, 'mercadopago', '').total).toBe(267.5)
+    // 250 − 25 = 225; PayPal en América 8 % de 225 = 18 → 243 (+ $10 USD fijos aparte)
+    expect(orderTotals(items, 'paypal', 'MX', { code: 'VIP10', discountPen: 25 })).toMatchObject({ sub: 250, discount: 25, base: 225, total: 243 })
+    expect(orderTotals(items, 'paypal', 'MX').total).toBe(270)
     expect(couponDiscount({ code: 'X', discountPen: 999 }, 250)).toBe(250)
     expect(couponDiscount({ code: '', discountPen: 10 }, 250)).toBe(0)
   })
 
   it('mensaje en español con código y monto descontado', () => {
     const msg = buildOrderMessage(order())
-    expect(msg).toContain('*Subtotal:* S/ 250.00\n*Cupón:* VIP10 — -S/ 25.00\n*Comisión de pago:* S/ 15.75 (Tarjeta (link Mercado Pago) +7%)')
-    expect(msg).toContain('*Total:* S/ 240.75')
+    expect(msg).toContain('*Subtotal:* S/ 250.00\n*Cupón:* VIP10 — -S/ 25.00\n*Comisión de pago:* S/ 18.00 (PayPal +8%)')
+    expect(msg).toContain('*Total:* S/ 243.00 + $10 USD')
   })
 
   it('mensaje en inglés y dólares: descuento convertido con su referencia en soles', () => {

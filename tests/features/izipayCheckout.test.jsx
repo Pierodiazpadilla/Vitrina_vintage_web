@@ -49,9 +49,10 @@ async function fillIzipayCheckout() {
   renderApp('/')
   await userEvent.click(screen.getByRole('button', { name: /Mis colecciones,/ }))
   const dialog = await screen.findByRole('dialog', { name: /MIS COLECCIONES/ }, { timeout: 5000 })
-  await userEvent.click(within(dialog).getByRole('radio', { name: /Izipay/ }))
-  await userEvent.type(within(dialog).getByRole('textbox', { name: 'Nombre' }), 'Ana')
-  await userEvent.type(within(dialog).getByRole('textbox', { name: 'Correo' }), 'ana@example.com')
+  // Izipay viene elegido por defecto
+  expect(within(dialog).getByRole('radio', { name: /Izipay/ })).toBeChecked()
+  await userEvent.type(within(dialog).getByRole('textbox', { name: 'Nombre completo' }), 'Ana')
+  await userEvent.type(within(dialog).getByRole('textbox', { name: 'Correo electrónico' }), 'ana@example.com')
   await userEvent.type(within(dialog).getByRole('textbox', { name: 'Celular / WhatsApp' }), '987 654 321')
   await userEvent.selectOptions(within(dialog).getByRole('combobox', { name: 'Punto de encuentro' }), 'Real Plaza Centro Cívico')
   await userEvent.click(within(dialog).getByRole('checkbox', { name: /acepto las Políticas/ }))
@@ -59,20 +60,49 @@ async function fillIzipayCheckout() {
 }
 
 describe('Checkout con Izipay', () => {
-  it('Izipay aparece primero y destacado, con WhatsApp como alternativa', async () => {
+  it('Izipay aparece primero, destacado y elegido; WhatsApp queda en un acordeón cerrado', async () => {
     localStorage.setItem(CART_KEY, JSON.stringify([{ code: 'VR1111', variant: null, qty: 1 }]))
     renderApp('/')
     await userEvent.click(screen.getByRole('button', { name: /Mis colecciones,/ }))
     const dialog = await screen.findByRole('dialog', { name: /MIS COLECCIONES/ }, { timeout: 5000 })
     const radios = within(within(dialog).getByRole('group', { name: 'Pago' })).getAllByRole('radio')
+    expect(radios).toHaveLength(1)
     expect(radios[0]).toHaveAccessibleName(/Pagar en línea con tarjeta \/ Yape \/ Plin \(Izipay\)/)
-    expect(within(dialog).getByText('O coordina el pago por WhatsApp:')).toBeInTheDocument()
-    // sin Izipay no se piden correo ni teléfono
-    expect(within(dialog).queryByRole('textbox', { name: 'Correo' })).toBeNull()
-    await userEvent.click(radios[0])
-    expect(within(dialog).getByRole('textbox', { name: 'Correo' })).toBeInTheDocument()
+    expect(radios[0]).toBeChecked()
+    const toggle = within(dialog).getByRole('button', { name: /¿Prefieres coordinar pago manual por WhatsApp\?/ })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(within(dialog).queryByTestId('manual-payments')).toBeNull()
+    // datos personales siempre visibles; con Izipay el correo es obligatorio
+    expect(within(dialog).getByRole('textbox', { name: 'Correo electrónico' })).toBeInTheDocument()
+    expect(within(dialog).getByRole('textbox', { name: 'Celular / WhatsApp' })).toBeInTheDocument()
     expect(within(dialog).getByTestId('izipay-pay')).toBeDisabled()
-    expect(within(dialog).getByText(/Falta: .*correo válido, celular válido/)).toBeInTheDocument()
+    expect(within(dialog).getByText(/Falta: .*celular válido, correo válido/)).toBeInTheDocument()
+  }, 15000)
+
+  it('manda al servidor los datos para el courier del destino (Provincias, entrega a domicilio)', async () => {
+    izipay.createIzipayPayment.mockRejectedValue(Object.assign(new Error('x'), { code: 'server_error' }))
+    localStorage.setItem(CART_KEY, JSON.stringify([{ code: 'VR1111', variant: null, qty: 1 }]))
+    renderApp('/')
+    await userEvent.click(screen.getByRole('button', { name: /Mis colecciones,/ }))
+    const dialog = await screen.findByRole('dialog', { name: /MIS COLECCIONES/ }, { timeout: 5000 })
+    const type = (name, text) => userEvent.type(within(dialog).getByRole('textbox', { name }), text)
+    await userEvent.click(within(dialog).getByRole('radio', { name: 'Provincias (Perú)' }))
+    await userEvent.click(within(dialog).getByRole('radio', { name: 'Entrega a domicilio' }))
+    await type('Departamento / Provincia / Distrito', 'Arequipa / Arequipa / Cayma')
+    await type('Dirección exacta y referencia', 'Calle Mercaderes 200, frente a la plaza')
+    await type('DNI / Carnet de Extranjería', '45678912')
+    await type('Nombre completo', 'Rosa Quispe')
+    await type('Celular / WhatsApp', '987654321')
+    await type('Correo electrónico', 'rosa@example.com')
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: /acepto las Políticas/ }))
+    await userEvent.click(within(dialog).getByTestId('izipay-pay'))
+    const sent = izipay.createIzipayPayment.mock.calls[0][0]
+    expect(sent.checkout).toEqual({
+      location: 'provincias', country: '', deliveryId: 'olva', pickupPoint: '',
+      name: 'Rosa Quispe', email: 'rosa@example.com', phone: '987654321',
+      city: 'Arequipa / Arequipa / Cayma', agencyMode: 'domicilio', address: 'Calle Mercaderes 200, frente a la plaza', docId: '45678912',
+      acceptedPolicies: true,
+    })
   }, 15000)
 
   it('paga, verifica la firma en el servidor, vacía la lista y muestra el comprobante', async () => {

@@ -1,17 +1,21 @@
-import { useId } from 'react'
+import { useId, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   COUNTRIES,
   LOCATIONS,
+  agencyModesFor,
+  IZIPAY_PAYMENT_ID,
   deliveryOptionsFor,
   paymentMethodsFor,
   deliveryById,
   checkoutProblems,
   isOnlinePayment,
+  shippingFieldsFor,
   NAME_MAX,
   CITY_MAX,
   EMAIL_MAX,
   PHONE_MAX,
+  SHIPPING_FIELD_MAX,
 } from '../../shared/checkoutRules.js'
 import { translator } from '../../shared/i18n/index.js'
 import { countryLabel, deliveryLabel, deliveryNote, locationLabel, paymentLabel, paymentNote } from '../../shared/labels.js'
@@ -25,25 +29,71 @@ export const INITIAL_CHECKOUT = {
   country: '',
   deliveryId: 'punto-lima',
   pickupPoint: '',
-  paymentId: '',
+  paymentId: IZIPAY_PAYMENT_ID,
   name: '',
   email: '',
   phone: '',
   city: '',
+  address: '',
+  reference: '',
+  postalCode: '',
+  docId: '',
+  agencyMode: 'agencia',
+  agency: '',
   acceptedPolicies: false,
+  // valores que vinieron de la cuenta (customer_profiles) y aún no se editaron: se limpian al cerrar sesión
+  prefilled: {},
 }
 
-const oneLine = (s, max) => s.replace(/\s+/g, ' ').slice(0, max)
+const oneLine = (s, max) => String(s ?? '').replace(/\s+/g, ' ').slice(0, max)
 
-/** Aplica un cambio y mantiene entrega/pago coherentes con la ubicación (políticas §4–§5). */
+/** Datos de contacto que se precargan desde la cuenta del cliente. */
+export const PROFILE_FIELDS = ['name', 'email', 'phone']
+
+/** Nombre, correo y celular de la cuenta: customer_profiles primero, luego los datos de la sesión. */
+export function profileValues(user, profile) {
+  return {
+    name: oneLine(profile?.full_name || user?.user_metadata?.full_name || '', NAME_MAX).trim(),
+    email: String(profile?.email || user?.email || '').trim().slice(0, EMAIL_MAX),
+    phone: String(profile?.phone || '').replace(/[^\d+\s()-]/g, '').trim().slice(0, PHONE_MAX + 6),
+  }
+}
+
+/** Precarga solo los campos vacíos (nunca pisa lo que el comprador escribió) y recuerda qué se precargó. */
+export function applyProfile(state, values) {
+  const patch = {}
+  for (const key of PROFILE_FIELDS) {
+    if (values?.[key] && !String(state[key] ?? '').trim()) patch[key] = values[key]
+  }
+  if (!Object.keys(patch).length) return state
+  return { ...state, ...patch, prefilled: { ...state.prefilled, ...patch } }
+}
+
+/** Al cerrar sesión: borra lo precargado que el comprador no cambió. */
+export function clearProfile(state) {
+  const prefilled = state.prefilled ?? {}
+  const keys = Object.keys(prefilled)
+  if (!keys.length) return state
+  const next = { ...state, prefilled: {} }
+  for (const key of keys) if (state[key] === prefilled[key]) next[key] = ''
+  return next
+}
+
+/** Aplica un cambio y mantiene entrega/pago coherentes con la ubicación (políticas §4–§5). Izipay por defecto. */
 export function updateCheckout(state, patch) {
   const next = { ...state, ...patch }
   const deliveries = deliveryOptionsFor(next.location)
   if (!deliveries.some((d) => d.id === next.deliveryId)) next.deliveryId = deliveries[0]?.id ?? ''
   if (next.deliveryId !== 'punto-lima') next.pickupPoint = ''
   if (next.location !== 'extranjero') next.country = ''
+  // Shalom solo entrega en agencia: si venía "a domicilio" (de Olva o de un borrador guardado), vuelve a agencia
+  if (!agencyModesFor(next.deliveryId).includes(next.agencyMode)) next.agencyMode = 'agencia'
   const payments = paymentMethodsFor(next.location, next.deliveryId)
-  if (!payments.some((m) => m.id === next.paymentId)) next.paymentId = ''
+  if (!payments.some((m) => m.id === next.paymentId)) next.paymentId = IZIPAY_PAYMENT_ID
+  // lo que el comprador edita deja de contar como precargado
+  const prefilled = { ...(state.prefilled ?? {}) }
+  for (const key of PROFILE_FIELDS) if (key in patch && patch[key] !== prefilled[key]) delete prefilled[key]
+  next.prefilled = prefilled
   return next
 }
 
@@ -81,6 +131,42 @@ function Step({ title, children }) {
   )
 }
 
+function Field({ label, help, helpId, className = 'vv-input', ...input }) {
+  return (
+    <div>
+      <label className="block">
+        <span className="mb-1 block text-sm font-bold">{label}</span>
+        <input aria-describedby={help ? helpId : undefined} className={className} {...input} />
+      </label>
+      {help && <p id={helpId} className="mt-1 text-sm text-muted">{help}</p>}
+    </div>
+  )
+}
+
+/** Etiqueta, autocompletado y teclado de cada dato de envío según el destino. */
+function shippingFieldProps(key, location, t) {
+  switch (key) {
+    case 'city':
+      if (location === 'lima') return { label: t('checkout.district'), autoComplete: 'address-level3' }
+      if (location === 'provincias') return { label: t('checkout.region'), autoComplete: 'address-level1', placeholder: t('checkout.regionPlaceholder') }
+      return { label: t('checkout.cityState'), autoComplete: 'address-level2' }
+    case 'address':
+      return location === 'extranjero'
+        ? { label: t('checkout.addressFull'), autoComplete: 'street-address' }
+        : { label: t('checkout.address'), autoComplete: 'street-address', placeholder: t('checkout.addressPlaceholder') }
+    case 'reference':
+      return { label: t('checkout.reference') }
+    case 'agency':
+      return { label: t('checkout.agency'), placeholder: t('checkout.agencyPlaceholder') }
+    case 'postalCode':
+      return { label: t('checkout.postalCode'), autoComplete: 'postal-code', className: 'vv-input font-mono' }
+    case 'docId':
+      return { label: t('checkout.docId'), inputMode: 'text', autoComplete: 'off', className: 'vv-input font-mono', help: t('checkout.docIdHelp') }
+    default:
+      return { label: key }
+  }
+}
+
 /** Texto de ayuda bajo el país: peso estimado, tramo y costo, carga pesada o "a cotizar". */
 export function dhlHelpText(t, money, shipping, country) {
   if (shipping?.exceedsMaxWeight) return t('dhl.heavy', { weight: formatKg(shipping.totalWeightKg) })
@@ -106,10 +192,25 @@ export default function CheckoutForm({ value, onChange, hasPreorder, rates = [],
   const deliveries = deliveryOptionsFor(value.location)
   const payments = paymentMethodsFor(value.location, value.deliveryId)
   const delivery = deliveryById(value.deliveryId)
-  const cityLabel = value.location === 'lima' ? t('checkout.district') : t('checkout.city')
   const online = payments.filter((m) => m.online)
-  const coordinated = payments.filter((m) => !m.online)
+  const manual = payments.filter((m) => !m.online)
   const isOnline = isOnlinePayment(value.paymentId)
+  const fields = shippingFieldsFor(value)
+  const agencyModes = fields.required.includes('agencyMode') ? agencyModesFor(value.deliveryId) : []
+  const shippingKeys = [...fields.required, ...fields.optional].filter((k) => k !== 'agencyMode')
+  // Acordeón de pagos manuales: cerrado por defecto; abierto mientras haya un método manual elegido.
+  const [manualOpen, setManualOpen] = useState(false)
+  const manualSelected = Boolean(value.paymentId) && !isOnline
+  const showManual = manualOpen || manualSelected
+  function toggleManual() {
+    if (showManual) {
+      setManualOpen(false)
+      // cerrar = "prefiero pagar en línea": vuelve a Izipay
+      if (manualSelected) set({ paymentId: IZIPAY_PAYMENT_ID })
+    } else {
+      setManualOpen(true)
+    }
+  }
 
   return (
     <div className="space-y-6">
@@ -186,6 +287,79 @@ export default function CheckoutForm({ value, onChange, hasPreorder, rates = [],
             <p id={`${id}-pickup-help`} className="mt-1 text-sm text-muted">{t('checkout.pickupHelp')}</p>
           </div>
         )}
+        {value.deliveryId === 'motorizado-propio' && (
+          <p className="pt-1 text-sm text-muted" data-testid="no-address-note">{t('checkout.noAddress')}</p>
+        )}
+        {agencyModes.length > 1 && (
+          <div className="space-y-2 pt-1" role="radiogroup" aria-label={t('checkout.agencyMode')}>
+            <p className="text-sm font-bold">{t('checkout.agencyMode')}</p>
+            <div className="grid grid-cols-2 gap-2">
+              {agencyModes.map((mode) => (
+                <Option
+                  key={mode}
+                  name={`${id}-mode`}
+                  checked={value.agencyMode === mode}
+                  onChange={() => set({ agencyMode: mode })}
+                  title={t(`checkout.mode.${mode}`)}
+                />
+              ))}
+            </div>
+          </div>
+        )}
+        {shippingKeys.length > 0 && (
+          <div className="space-y-3 pt-1" data-testid="shipping-fields">
+            {shippingKeys.map((key) => {
+              const { help, ...props } = shippingFieldProps(key, value.location, t)
+              const max = SHIPPING_FIELD_MAX[key]
+              return (
+                <Field
+                  key={key}
+                  {...props}
+                  help={help}
+                  helpId={`${id}-${key}-help`}
+                  type="text"
+                  name={key}
+                  maxLength={max}
+                  value={value[key] ?? ''}
+                  onChange={(e) => set({ [key]: key === 'docId' ? e.target.value.replace(/[^\dA-Za-z]/g, '').toUpperCase().slice(0, max) : oneLine(e.target.value, max) })}
+                />
+              )
+            })}
+          </div>
+        )}
+      </Step>
+
+      <Step title={t('checkout.yourData')}>
+        <Field
+          label={t('checkout.name')}
+          type="text"
+          autoComplete="name"
+          maxLength={NAME_MAX}
+          value={value.name}
+          onChange={(e) => set({ name: oneLine(e.target.value, NAME_MAX) })}
+        />
+        <Field
+          label={t('checkout.phone')}
+          type="tel"
+          inputMode="tel"
+          autoComplete="tel"
+          maxLength={PHONE_MAX + 6}
+          value={value.phone}
+          onChange={(e) => set({ phone: e.target.value.replace(/[^\d+\s()-]/g, '').slice(0, PHONE_MAX + 6) })}
+          placeholder="+51 999 999 999"
+          className="vv-input font-mono"
+        />
+        <Field
+          label={isOnline ? t('checkout.email') : `${t('checkout.email')} ${t('checkout.optional')}`}
+          type="email"
+          inputMode="email"
+          autoComplete="email"
+          maxLength={EMAIL_MAX}
+          value={value.email}
+          onChange={(e) => set({ email: e.target.value.trim().slice(0, EMAIL_MAX) })}
+          help={isOnline ? t('checkout.emailHelp') : null}
+          helpId={`${id}-email-help`}
+        />
       </Step>
 
       <Step title={t('checkout.payment')}>
@@ -206,76 +380,34 @@ export default function CheckoutForm({ value, onChange, hasPreorder, rates = [],
         {isOnline && value.deliveryId !== 'punto-lima' && !shipping && (
           <p className="text-sm text-muted" data-testid="izipay-shipping-note">{t('izipay.shippingApart')}</p>
         )}
-        {coordinated.length > 0 && (
-          <p className="pt-2 text-sm font-bold text-muted">{t('checkout.orWhatsApp')}</p>
-        )}
-        {coordinated.map((m) => (
-          <Option
-            key={m.id}
-            name={`${id}-pay`}
-            checked={value.paymentId === m.id}
-            onChange={() => set({ paymentId: m.id })}
-            title={paymentLabel(t, m)}
-            detail={paymentNote(t, m)}
-          />
-        ))}
-      </Step>
-
-      <Step title={t('checkout.yourData')}>
-        <label className="block">
-          <span className="mb-1 block text-sm font-bold">{t('checkout.name')}</span>
-          <input
-            type="text"
-            autoComplete="name"
-            maxLength={NAME_MAX}
-            value={value.name}
-            onChange={(e) => set({ name: oneLine(e.target.value, NAME_MAX) })}
-            className="vv-input"
-          />
-        </label>
-        {isOnline && (
-          <>
-            <label className="block">
-              <span className="mb-1 block text-sm font-bold">{t('checkout.email')}</span>
-              <input
-                type="email"
-                inputMode="email"
-                autoComplete="email"
-                maxLength={EMAIL_MAX}
-                value={value.email}
-                onChange={(e) => set({ email: e.target.value.trim().slice(0, EMAIL_MAX) })}
-                aria-describedby={`${id}-email-help`}
-                className="vv-input"
-              />
-            </label>
-            <p id={`${id}-email-help`} className="-mt-1 text-sm text-muted">{t('checkout.emailHelp')}</p>
-            <label className="block">
-              <span className="mb-1 block text-sm font-bold">{t('checkout.phone')}</span>
-              <input
-                type="tel"
-                inputMode="tel"
-                autoComplete="tel"
-                maxLength={PHONE_MAX + 6}
-                value={value.phone}
-                onChange={(e) => set({ phone: e.target.value.replace(/[^\d+\s()-]/g, '').slice(0, PHONE_MAX + 6) })}
-                placeholder="+51 999 999 999"
-                className="vv-input font-mono"
-              />
-            </label>
-          </>
-        )}
-        {value.deliveryId !== 'punto-lima' && (
-          <label className="block">
-            <span className="mb-1 block text-sm font-bold">{cityLabel}</span>
-            <input
-              type="text"
-              autoComplete={value.location === 'lima' ? 'address-level3' : 'address-level2'}
-              maxLength={CITY_MAX}
-              value={value.city}
-              onChange={(e) => set({ city: oneLine(e.target.value, CITY_MAX) })}
-              className="vv-input"
-            />
-          </label>
+        {manual.length > 0 && (
+          <div className="pt-1">
+            <button
+              type="button"
+              onClick={toggleManual}
+              aria-expanded={showManual}
+              aria-controls={`${id}-manual`}
+              className="flex min-h-[44px] w-full items-center gap-2 text-left text-sm font-bold text-primary-dark underline-offset-2 hover:underline"
+              data-testid="manual-toggle"
+            >
+              <span aria-hidden="true" className="vv-caret inline-block" style={{ transform: showManual ? 'rotate(90deg)' : 'none' }}>▸</span>
+              {t('checkout.manualToggle')}
+            </button>
+            {showManual && (
+              <div id={`${id}-manual`} className="space-y-2 pt-1" data-testid="manual-payments">
+                {manual.map((m) => (
+                  <Option
+                    key={m.id}
+                    name={`${id}-pay`}
+                    checked={value.paymentId === m.id}
+                    onChange={() => set({ paymentId: m.id })}
+                    title={paymentLabel(t, m)}
+                    detail={paymentNote(t, m)}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
         )}
       </Step>
 

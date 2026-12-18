@@ -259,11 +259,77 @@ describe('checkout con Izipay', () => {
     }
   })
 
-  it('pide correo y teléfono válidos solo al pagar en línea', () => {
+  it('el correo es obligatorio solo al pagar en línea; el celular, siempre', () => {
     const base = { ...CHECKOUT, email: '', phone: '' }
-    expect(checkoutProblems({ ...base, paymentId: 'yape-plin' })).toEqual([])
-    expect(checkoutProblems({ ...base, paymentId: 'izipay' })).toEqual(['missing.email', 'missing.phone'])
+    expect(checkoutProblems({ ...base, paymentId: 'yape-plin' })).toEqual(['missing.phone'])
+    expect(checkoutProblems({ ...base, paymentId: 'yape-plin', phone: '987654321' })).toEqual([])
+    expect(checkoutProblems({ ...base, paymentId: 'izipay' })).toEqual(['missing.phone', 'missing.email'])
     expect(checkoutProblems({ ...base, paymentId: 'izipay', email: 'a@b.pe', phone: '987654321' })).toEqual([])
+  })
+
+  it('sanitize acepta los datos para el courier del destino y deliveryDetails los guarda', () => {
+    const body = {
+      lines: [{ code: 'DB1082', qty: 1 }],
+      checkout: {
+        location: 'provincias', deliveryId: 'olva', name: 'Rosa', email: 'rosa@example.com', phone: '987654321',
+        city: 'Arequipa / Arequipa / Cayma', agencyMode: 'domicilio', address: 'Calle Mercaderes 200', agency: 'ignorada',
+        docId: '45678912', postalCode: '04001', acceptedPolicies: true,
+      },
+    }
+    const parsed = sanitizePaymentRequest(body)
+    expect(parsed.ok).toBe(true)
+    expect(parsed.value.checkout).toMatchObject({ city: 'Arequipa / Arequipa / Cayma', agencyMode: 'domicilio', address: 'Calle Mercaderes 200', docId: '45678912' })
+    expect(parsed.value.checkout.agency).toBeUndefined()
+    expect(deliveryDetails(parsed.value.checkout, null)).toEqual({
+      location: 'provincias', city: 'Arequipa / Arequipa / Cayma', agency_mode: 'domicilio', address: 'Calle Mercaderes 200', dni: '45678912',
+    })
+  })
+
+  it('sanitize rechaza DHL sin dirección ni código postal, y Provincias sin DNI', () => {
+    const lines = [{ code: 'DB1082', qty: 1 }]
+    const base = { name: 'Ana', email: 'ana@example.com', phone: '987654321', acceptedPolicies: true }
+    const dhl = sanitizePaymentRequest({ lines, checkout: { ...base, location: 'extranjero', deliveryId: 'dhl', country: 'US', city: 'Miami' } })
+    expect(dhl).toEqual({ ok: false, errors: ['missing.address', 'missing.postalCode'] })
+    const prov = sanitizePaymentRequest({ lines, checkout: { ...base, location: 'provincias', deliveryId: 'shalom', city: 'Cusco', agencyMode: 'agencia', agency: 'Shalom Centro' } })
+    expect(prov).toEqual({ ok: false, errors: ['missing.docId'] })
+  })
+
+  it('el servidor rechaza Shalom a domicilio y guarda agencia y DNI cuando es recojo', () => {
+    const lines = [{ code: 'DB1082', qty: 1 }]
+    const checkout = {
+      name: 'Ana', email: 'ana@example.com', phone: '987654321', acceptedPolicies: true, location: 'provincias', deliveryId: 'shalom',
+      city: 'Cusco / Cusco / Wanchaq', agency: 'Shalom Av. Sol', address: 'Calle Falsa 123', docId: '45678912',
+    }
+    for (const agencyMode of ['domicilio', 'home', undefined]) {
+      expect(sanitizePaymentRequest({ lines, checkout: { ...checkout, agencyMode } })).toEqual({ ok: false, errors: ['missing.agencyMode'] })
+    }
+    const ok = sanitizePaymentRequest({ lines, checkout: { ...checkout, agencyMode: 'agencia' } })
+    expect(deliveryDetails(ok.value.checkout, null)).toEqual({
+      location: 'provincias', city: 'Cusco / Cusco / Wanchaq', agency_mode: 'agencia', agency: 'Shalom Av. Sol', dni: '45678912',
+    })
+  })
+
+  it('DHL: deliveryDetails guarda dirección, referencia y código postal', () => {
+    const parsed = sanitizePaymentRequest({
+      lines: [{ code: 'DB1082', qty: 1 }],
+      checkout: {
+        location: 'extranjero', deliveryId: 'dhl', country: 'us', name: 'John', email: 'john@example.com', phone: '+1 305 555 0101',
+        city: 'Miami, FL', address: '100 Biscayne Blvd, Apt 12B', reference: 'Front desk', postalCode: '33132', acceptedPolicies: true,
+      },
+    })
+    expect(deliveryDetails(parsed.value.checkout, null)).toEqual({
+      location: 'extranjero', city: 'Miami, FL', country: 'US', address: '100 Biscayne Blvd, Apt 12B', reference: 'Front desk', postal_code: '33132',
+    })
+  })
+
+  it('DHL guarda el peso estimado aunque el país no tenga tarifa (a cotizar); en Perú no se guarda peso', () => {
+    const checkout = { ...CHECKOUT, location: 'extranjero', country: 'OTHER', deliveryId: 'dhl', pickupPoint: '', city: 'Lugano', address: 'Via Nassa 1', postalCode: '6900' }
+    const twoBooks = [{ product: product({ price: 50, weight: '0.5 kg' }), variant: null, qty: 2 }]
+    const a = orderAmounts({ lines: twoBooks, checkout, rateRows: RATES, zoneRateRows: ZONE_RATES, usdRate: 3.75 })
+    expect(a.shipping).toBeNull()
+    expect(deliveryDetails(checkout, a.shipping, a.weight_kg)).toMatchObject({ address: 'Via Nassa 1', postal_code: '6900', weight_kg: 1 })
+    const lima = orderAmounts({ lines: twoBooks, checkout: CHECKOUT, usdRate: 3.75 })
+    expect(deliveryDetails(CHECKOUT, lima.shipping, lima.weight_kg)).not.toHaveProperty('weight_kg')
   })
 
   it('valida correos y teléfonos', () => {

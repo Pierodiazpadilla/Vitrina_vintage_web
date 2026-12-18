@@ -14,7 +14,7 @@ const sampleOrder = {
   ],
   location: 'provincias',
   deliveryId: 'olva',
-  paymentId: 'mercadopago',
+  paymentId: 'transferencia',
   name: 'Juan Pérez',
   city: 'Arequipa',
   acceptedPolicies: true,
@@ -47,11 +47,12 @@ describe('buildOrderMessage', () => {
     expect(msg).toContain('- [DB1082] Dragon Ball Z 3 álbum (x1) — S/ 250.00')
     expect(msg).toContain('- [VR1149] Álbum Tapa dura, COPA MUNDIAL 2026 (x1) (-35%) — S/ 162.50')
   })
-  it('shows subtotal, surcharge and total', () => {
-    expect(msg).toContain('*Subtotal:* S/ 412.50')
-    expect(msg).toContain('*Comisión de pago:* S/ 28.88 (Tarjeta (link Mercado Pago) +7%)')
-    expect(msg).toContain('*Total:* S/ 441.38')
-    expect(msg).toContain('*Pago:* Tarjeta (link Mercado Pago)')
+  it('sin recargo va directo al total y nombra el pago manual', () => {
+    expect(msg).not.toContain('*Subtotal:*')
+    expect(msg).not.toContain('Comisión de pago')
+    expect(msg).toContain('*Total:* S/ 412.50')
+    expect(msg).toContain('*Pago:* Transferencia bancaria directa')
+    expect(msg).not.toMatch(/Mercado Pago/)
   })
   it('describes the delivery', () => {
     expect(msg).toContain('*Entrega:* Olva Courier — Arequipa (envío a cotizar)')
@@ -95,7 +96,7 @@ describe('buildOrderMessage', () => {
   it('never includes price-on-request preorders', () => {
     const m = buildOrderMessage({ ...sampleOrder, lines: [...sampleOrder.lines, { product: PRE_NO_PRICE, variant: null, qty: 1 }] })
     expect(m).not.toContain(PRE_NO_PRICE.code)
-    expect(m).toContain('*Subtotal:* S/ 412.50')
+    expect(m).toContain('*Total:* S/ 412.50')
   })
   it('compacts long orders to stay within the limit and keeps every code', () => {
     const lines = Array.from({ length: 40 }, (_, i) => ({ product: { ...DB1082, code: `DB${1000 + i}` }, variant: null, qty: 1 }))
@@ -109,7 +110,7 @@ describe('buildOrderMessage', () => {
     const m = buildOrderMessage({ ...sampleOrder, lines })
     expect(m.length).toBeLessThanOrEqual(MAX_MESSAGE)
     expect(m).toMatch(/y \d+ productos más/)
-    expect(m).toContain('*Subtotal:* S/ 50000.00')
+    expect(m).toContain('*Total:* S/ 50000.00')
   })
   it('refuses to build an order without accepting the policies', () => {
     expect(() => buildOrderMessage({ ...sampleOrder, acceptedPolicies: false })).toThrow()
@@ -129,7 +130,7 @@ describe('review fixes', () => {
     expect(m).not.toContain('SOLD1')
     expect(m).not.toContain('EMPTY1')
     expect(m).toContain('- [TWO1] Dragon Ball Z 3 álbum (x2) — S/ 500.00')
-    expect(m).toContain('*Subtotal:* S/ 500.00')
+    expect(m).toContain('*Total:* S/ 500.00')
   })
   it('drops lines whose variant no longer exists', () => {
     const m = buildOrderMessage({ ...sampleOrder, lines: [{ product: DISNEY, variant: 'Edición oro', qty: 1 }] })
@@ -154,5 +155,49 @@ describe('limpieza de mensajes', () => {
   })
   it('consulta general', () => {
     expect(GENERAL_MESSAGE).toBe('Hola *Vitrina Vintage*, tengo una consulta sobre un álbum del catálogo.')
+  })
+})
+
+describe('datos de envío y contacto en el mensaje', () => {
+  const lines = [{ product: DB1082, variant: null, qty: 1 }]
+
+  it('Provincias con recojo en agencia: modalidad, destino, agencia, DNI y contacto', () => {
+    const m = buildOrderMessage({
+      lines, location: 'provincias', deliveryId: 'shalom', paymentId: 'yape-plin', acceptedPolicies: true,
+      name: 'Rosa Quispe', phone: '+51 987 654 321', email: 'rosa_q@example.com',
+      city: 'Arequipa / Arequipa / Cayma', agencyMode: 'agencia', agency: 'Shalom Av. Ejército', docId: '45678912',
+    })
+    expect(m).toContain('*Entrega:* Shalom · Recojo en agencia — Arequipa / Arequipa / Cayma (envío se paga en destino)')
+    expect(m).toContain('*Agencia:* Shalom Av. Ejército')
+    expect(m).toContain('*Cliente:* Rosa Quispe\n*DNI / CE:* 45678912\n*Celular:* +51 987 654 321\n*Correo:* rosa_q@example.com')
+    expect(m).not.toContain('*Dirección:*')
+  })
+
+  it('Lima con motorizado InDrive: distrito y dirección exacta; sin correo no hay línea de correo', () => {
+    const m = buildOrderMessage({
+      lines, location: 'lima', deliveryId: 'motorizado-indrive', paymentId: 'transferencia', acceptedPolicies: true,
+      name: 'Luis', phone: '999888777', email: '', city: 'Surco', address: 'Av. Primavera 123, dpto. 401 (frente al parque)',
+    })
+    expect(m).toContain('*Entrega:* Motorizado (InDrive) — Surco (envío a cotizar, se paga al recibir)')
+    expect(m).toContain('*Dirección:* Av. Primavera 123, dpto. 401 (frente al parque)')
+    expect(m).not.toContain('*Correo:*')
+  })
+
+  it('motorizado propio no lleva dirección', () => {
+    const m = buildOrderMessage({
+      lines, location: 'lima', deliveryId: 'motorizado-propio', paymentId: 'yape-plin', acceptedPolicies: true, name: 'Luis', phone: '999888777',
+    })
+    expect(m).toContain('*Entrega:* Motorizado propio (lo gestiona el comprador)')
+    expect(m).not.toContain('*Dirección:*')
+  })
+
+  it('DHL internacional: ciudad, país, dirección, referencia y código postal', () => {
+    const m = buildOrderMessage({
+      lines, location: 'extranjero', country: 'US', deliveryId: 'dhl', paymentId: 'paypal', acceptedPolicies: true,
+      name: 'John Doe', phone: '+1 305 555 0101', email: 'john@example.com',
+      city: 'Miami, FL', address: '100 Biscayne Blvd, Apt 12B', reference: 'Front desk', postalCode: '33132',
+    })
+    expect(m).toContain('*Entrega:* DHL internacional — Miami, FL, Estados Unidos')
+    expect(m).toContain('*Dirección:* 100 Biscayne Blvd, Apt 12B\n*Referencia:* Front desk\n*Código postal:* 33132')
   })
 })

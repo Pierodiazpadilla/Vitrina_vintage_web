@@ -115,20 +115,20 @@ describe('Productos en inglés', () => {
 })
 
 describe('Mi lista en USD', () => {
-  it('líneas, recargo de Mercado Pago y total convertidos; faltantes en inglés', async () => {
+  it('líneas y total convertidos con Izipay por defecto; faltantes en inglés', async () => {
     prefs('en', 'USD')
     localStorage.setItem(CART_KEY, JSON.stringify([{ code: 'DB1082', variant: null, qty: 1 }]))
     renderStore()
     await userEvent.click(screen.getByRole('button', { name: /My collections/ }))
     const dialog = await screen.findByRole('dialog', { name: /MY COLLECTIONS/ }, { timeout: 5000 })
     expect(within(within(dialog).getByTestId('line-DB1082')).getByText('$ 62.50 USD')).toBeInTheDocument()
-    await userEvent.click(within(dialog).getByRole('radio', { name: /Card \(Mercado Pago link\)/ }))
+    expect(within(dialog).getByRole('radio', { name: /Pay online with card/ })).toBeChecked()
+    expect(within(dialog).queryByRole('radio', { name: /Mercado Pago/ })).toBeNull()
     const summary = within(dialog).getByTestId('order-summary')
-    // 7 % de S/ 250 = S/ 17.50 → $ 4.38; total S/ 267.50 → $ 66.88
-    expect(summary).toHaveTextContent('Card (Mercado Pago link) surcharge (+7%)')
-    expect(summary).toHaveTextContent('$ 4.38 USD')
-    expect(within(summary).getByTestId('order-total')).toHaveTextContent('$ 66.88 USD')
-    expect(within(dialog).getByText(/Missing: meeting point, name, accept the policies\./)).toBeInTheDocument()
+    // Izipay no tiene recargo: S/ 250 → $ 62.50
+    expect(summary).not.toHaveTextContent('surcharge')
+    expect(within(summary).getByTestId('order-total')).toHaveTextContent('$ 62.50 USD')
+    expect(within(dialog).getByText(/Missing: meeting point, name, a valid mobile number, a valid email, accept the policies\./)).toBeInTheDocument()
   })
 
   it('PayPal: la comisión fija se suma al total en dólares', async () => {
@@ -139,6 +139,7 @@ describe('Mi lista en USD', () => {
     const dialog = await screen.findByRole('dialog', { name: /MY COLLECTIONS/ }, { timeout: 5000 })
     await userEvent.click(within(dialog).getByRole('radio', { name: 'Abroad' }))
     await userEvent.selectOptions(within(dialog).getByRole('combobox', { name: 'Country' }), 'US')
+    await userEvent.click(within(dialog).getByRole('button', { name: /manual payment on WhatsApp/ }))
     await userEvent.click(within(dialog).getByRole('radio', { name: /PayPal/ }))
     // S/ 250 + 8 % = S/ 270 → $ 67.50 + $ 10 fijos = $ 77.50
     expect(within(dialog).getByTestId('order-total')).toHaveTextContent('$ 77.50 USD')

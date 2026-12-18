@@ -3,13 +3,13 @@
 // borran las cerradas sin cobro (rechazadas, canceladas o vencidas): la RLS impide borrar pagadas o pendientes.
 import { useCallback, useEffect, useId, useMemo, useState } from 'react'
 import { useLocale } from '../../lib/locale.jsx'
-import { deliveryById } from '../../shared/checkoutRules.js'
-import { deliveryLabel, countryLabel } from '../../shared/labels.js'
+import { copyText } from '../../lib/clipboard.js'
 import { formatPen, formatUsd } from '../../shared/currency.js'
 import { normalizeText } from '../../shared/text.js'
 import { ORDER_STATUSES } from '../../shared/izipay.js'
 import LoadingFace from '../catalog/LoadingFace.jsx'
 import { CLOSED_ORDER_STATUSES, useAdminApi } from './adminApi.js'
+import { deliveryRows, deliveryTitle, hasShippingAddress, shippingBlock } from './orderDelivery.js'
 
 export const ORDER_FILTERS = ['all', 'paid', 'pending_payment', 'closed']
 
@@ -47,11 +47,44 @@ const fmtDate = (iso, lang) => (iso
 const STICKER = { paid: 'vv-sticker-cyan', pending_payment: 'vv-sticker-navy' }
 const label = 'text-[10px] font-bold uppercase tracking-wide text-muted'
 
+function DeliveryData({ order }) {
+  const { t } = useLocale()
+  const rows = deliveryRows(t, order)
+  if (!rows.length) return null
+  return (
+    <dl className="mt-1 space-y-0.5" data-testid="order-delivery-data">
+      {rows.map((r) => (
+        <div key={r.key}>
+          <dt className="inline text-muted">{r.label}: </dt>
+          <dd className={`inline break-words ${r.mono ? 'font-mono' : ''}`}>{r.value}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
+/** Copia destinatario y dirección en un clic; el propio botón confirma el resultado. */
+function CopyShipping({ order }) {
+  const { t } = useLocale()
+  const [result, setResult] = useState(null)
+  useEffect(() => {
+    if (!result) return undefined
+    const timer = setTimeout(() => setResult(null), 2500)
+    return () => clearTimeout(timer)
+  }, [result])
+  return (
+    <button
+      type="button"
+      className="vv-btn vv-btn-ghost mt-1.5 min-h-[44px] px-3 text-xs"
+      onClick={async () => setResult((await copyText(shippingBlock(t, order))) ? 'copied' : 'copyError')}
+    >
+      <span aria-live="polite">{t(`admin.orders.${result ?? 'copyShipping'}`)}</span>
+    </button>
+  )
+}
+
 function OrderCard({ order, onDelete, busy }) {
   const { t, lang } = useLocale()
-  const delivery = deliveryById(order.delivery_method)
-  const d = order.delivery_details ?? {}
-  const place = [d.pickup_point, d.city, d.country ? countryLabel(t, d.country) : null].filter(Boolean).join(' · ')
   const items = Array.isArray(order.items) ? order.items : []
   return (
     <li className="vv-box flex flex-col gap-2 p-3.5 text-xs" data-testid={`order-${order.order_code}`}>
@@ -77,8 +110,9 @@ function OrderCard({ order, onDelete, busy }) {
         </div>
         <div className="min-w-0">
           <p className={label}>{t('admin.orders.delivery')}</p>
-          <p className="font-bold">{delivery ? deliveryLabel(t, delivery) : order.delivery_method}</p>
-          {place && <p className="text-muted">{place}</p>}
+          <p className="font-bold">{deliveryTitle(t, order)}</p>
+          <DeliveryData order={order} />
+          {hasShippingAddress(order) && <CopyShipping order={order} />}
         </div>
       </div>
 

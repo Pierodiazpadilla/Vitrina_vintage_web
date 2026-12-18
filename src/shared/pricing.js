@@ -41,8 +41,6 @@ const NONE = { percent: 0, amount: 0, fixedUsd: 0, note: null }
 /** Recargo según método de pago (políticas §4). */
 export function surchargeFor(methodId, sub, countryCode) {
   switch (methodId) {
-    case 'mercadopago':
-      return { percent: 7, amount: round2(sub * 0.07), fixedUsd: 0, note: null }
     case 'paypal':
       if (isAmericas(countryCode)) {
         return { percent: 8, amount: round2(sub * 0.08), fixedUsd: 10, note: null }

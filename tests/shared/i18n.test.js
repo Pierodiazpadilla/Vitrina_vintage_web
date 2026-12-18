@@ -44,9 +44,23 @@ describe('translate / translator', () => {
     expect(translate('en', 'admin.split.done', { code: 'DB0106' })).toBe('Photo split into draft DB0106.')
   })
 
+  it('las claves del checkout por destino tienen paridad exacta ES/EN', () => {
+    const checkout = (k) => /^(checkout\.|missing\.|wa\.)/.test(k)
+    const es = Object.keys(MESSAGES.es).filter(checkout).sort()
+    expect(es).toEqual(expect.arrayContaining([
+      'checkout.manualToggle', 'checkout.region', 'checkout.cityState', 'checkout.address', 'checkout.addressFull',
+      'checkout.reference', 'checkout.postalCode', 'checkout.docId', 'checkout.agencyMode', 'checkout.mode.agencia',
+      'checkout.mode.domicilio', 'checkout.agency', 'missing.region', 'missing.address', 'missing.agency',
+      'missing.docId', 'missing.postalCode', 'wa.address', 'wa.agency', 'wa.docId', 'wa.phone', 'wa.email',
+    ]))
+    expect(Object.keys(MESSAGES.en).filter(checkout).sort()).toEqual(es)
+    expect(MESSAGES.es['checkout.orWhatsApp']).toBeUndefined()
+    expect(MESSAGES.en['payment.mercadopago.label']).toBeUndefined()
+  })
+
   it('las claves de Izipay y de Pedidos tienen paridad exacta ES/EN', () => {
     const izipay = (k) => /^(izipay\.|admin\.orders\.)/.test(k) ||
-      ['payment.izipay.label', 'payment.izipay.note', 'checkout.orWhatsApp', 'checkout.email', 'checkout.emailHelp', 'checkout.phone',
+      ['payment.izipay.label', 'payment.izipay.note', 'checkout.manualToggle', 'checkout.email', 'checkout.emailHelp', 'checkout.phone',
         'missing.email', 'missing.phone', 'missing.location', 'wa.paid', 'admin.nav.orders'].includes(k)
     const es = Object.keys(MESSAGES.es).filter(izipay).sort()
     expect(es.length).toBeGreaterThan(60)
@@ -185,7 +199,8 @@ describe('textos derivados en inglés', () => {
     const t = translator('en')
     const { notices } = revalidateLines([{ code: 'NOPE', variant: null, qty: 1 }], PRODUCTS, t)
     expect(notices).toEqual(['NOPE is no longer available'])
-    expect(missingFields(INITIAL_CHECKOUT, t)).toEqual(['meeting point', 'payment method', 'name', 'accept the policies'])
-    expect(missingFields(INITIAL_CHECKOUT)).toContain('método de pago')
+    // Izipay viene elegido: se piden nombre, celular y correo
+    expect(missingFields(INITIAL_CHECKOUT, t)).toEqual(['meeting point', 'name', 'a valid mobile number', 'a valid email', 'accept the policies'])
+    expect(missingFields(INITIAL_CHECKOUT)).toContain('celular válido')
   })
 })

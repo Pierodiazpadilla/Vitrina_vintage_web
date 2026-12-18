@@ -88,16 +88,40 @@ function deliveryText(c, order) {
   if (delivery.id === 'punto-lima') {
     return `${label} — ${order.pickupPoint || c.t('wa.pointToCoordinate')} (${note})`
   }
+  if (delivery.id === 'motorizado-propio') return `${label} (${note})`
+  const mode = order.location === 'provincias' && order.agencyMode ? ` · ${c.t(`checkout.mode.${order.agencyMode}`)}` : ''
   const place = order.location === 'extranjero'
     ? [order.city, order.shipping?.name_es ? shippingCountry(order.shipping, c.lang) : countryLabel(c.t, order.country)].filter(Boolean).join(', ')
     : order.city
-  return `${label} — ${place || c.t('wa.toIndicate')} (${note})`
+  return `${label}${mode} — ${plainText(place) || c.t('wa.toIndicate')} (${note})`
+}
+
+/** Datos para el courier que escribió el comprador (dirección, agencia, código postal), uno por línea. */
+function shippingLines(c, order) {
+  const lines = []
+  const add = (key, value) => { const v = plainText(value); if (v) lines.push(`*${c.t(key)}:* ${v}`) }
+  add('wa.agency', order.agency)
+  add('wa.address', order.address)
+  add('wa.reference', order.reference)
+  add('wa.postalCode', order.postalCode)
+  return lines
+}
+
+/** Nombre, documento y contacto del comprador. */
+function clientLines(c, order) {
+  const lines = [`*${c.t('wa.client')}:* ${plainText(order.name)}`]
+  // correo y teléfono tal cual (un "_" del correo es parte de la dirección), solo en una línea
+  const add = (key, value) => { const v = String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, 254); if (v) lines.push(`*${c.t(key)}:* ${v}`) }
+  add('wa.docId', order.docId)
+  add('wa.phone', order.phone)
+  add('wa.email', order.email)
+  return lines
 }
 
 export { couponDiscount }
 
 /**
- * Subtotal y comisión solo cuando hay recargo (Mercado Pago, PayPal) o cupón; si no, directo el total.
+ * Subtotal y comisión solo cuando hay recargo (PayPal) o cupón; si no, directo el total.
  * El cupón se descuenta del subtotal antes de calcular el recargo de la pasarela.
  */
 function amountLines(c, order, sub) {
@@ -137,7 +161,8 @@ function amountLines(c, order, sub) {
 
 /**
  * @param {{ lines: {product, variant, qty}[], location, country?, deliveryId, pickupPoint?,
- *           paymentId, name, city, acceptedPolicies: boolean, coupon?: { code, discountPen },
+ *           paymentId, name, phone?, email?, city?, address?, reference?, postalCode?, docId?, agencyMode?,
+ *           agency?, acceptedPolicies: boolean, coupon?: { code, discountPen },
  *           shipping?: { name_es, name_en, pricePen } | null }} order
  * @param {{ lang?: string, currency?: string, rate?: number }} [locale]
  */
@@ -154,14 +179,14 @@ export function buildOrderMessage(order, locale) {
     .map((l) => ({ ...l, qty: Math.min(l.qty, maxQty(l.product)) }))
   const sub = subtotal(items)
   const hasPreorder = items.some((l) => l.product.is_preorder)
-  const name = String(order.name ?? '').replace(/\s+/g, ' ').trim()
 
   const head = [c.t('wa.orderIntro', { brand: BRAND }), '', `*${c.t('wa.products')}:*`]
   const tail = [
     '',
     ...amountLines(c, order, sub),
     `*${c.t('wa.delivery')}:* ${deliveryText(c, order)}`,
-    `*${c.t('wa.client')}:* ${name}`,
+    ...shippingLines(c, order),
+    ...clientLines(c, order),
     '',
     ...(hasPreorder ? [c.t('wa.preorderAck')] : []),
     c.t('wa.accept', { days: CLAIM_DAYS }),

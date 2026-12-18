@@ -1,6 +1,6 @@
 import {
   LOCATIONS, DELIVERY_OPTIONS, PAYMENT_METHODS, PICKUP_POINTS, deliveryOptionsFor, paymentMethodsFor,
-  COUNTRIES, isAmericas,
+  COUNTRIES, isAmericas, checkoutProblems, shippingFieldsFor, shippingData, agencyModesFor, isValidDocId, isValidPostalCode,
 } from '../../src/shared/checkoutRules.js'
 
 describe('checkout rules', () => {
@@ -31,12 +31,17 @@ describe('checkout rules', () => {
     expect(paymentMethodsFor('provincias', 'shalom').map((m) => m.id)).not.toContain('efectivo')
   })
 
-  it('Peru methods for national orders', () => {
-    expect(paymentMethodsFor('provincias', 'olva').map((m) => m.id)).toEqual(['izipay', 'yape-plin', 'transferencia', 'mercadopago'])
+  it('Lima con punto de encuentro: Izipay + efectivo, transferencia y Yape / Plin manual', () => {
+    expect(paymentMethodsFor('lima', 'punto-lima').map((m) => m.id)).toEqual(['izipay', 'efectivo', 'transferencia', 'yape-plin'])
   })
 
-  it('Izipay plus only WU/MG and PayPal abroad', () => {
-    expect(paymentMethodsFor('extranjero', 'dhl').map((m) => m.id)).toEqual(['izipay', 'wu-mg', 'paypal'])
+  it('Provincias: Izipay + transferencia y Yape / Plin manual (sin Mercado Pago)', () => {
+    expect(paymentMethodsFor('provincias', 'olva').map((m) => m.id)).toEqual(['izipay', 'transferencia', 'yape-plin'])
+    expect(PAYMENT_METHODS.map((m) => m.id)).not.toContain('mercadopago')
+  })
+
+  it('Extranjero: Izipay + PayPal y Western Union / MoneyGram', () => {
+    expect(paymentMethodsFor('extranjero', 'dhl').map((m) => m.id)).toEqual(['izipay', 'paypal', 'wu-mg'])
   })
 
   it('every payment method has a label', () => {
@@ -47,5 +52,89 @@ describe('checkout rules', () => {
     expect(COUNTRIES.length).toBeGreaterThan(12)
     expect(isAmericas('CL')).toBe(true)
     expect(isAmericas('IT')).toBe(false)
+  })
+})
+
+describe('datos de envío por destino', () => {
+  const contact = { name: 'Ana Torres', phone: '987 654 321', email: 'ana@example.com', paymentId: 'izipay', acceptedPolicies: true }
+
+  it('qué campos pide cada destino', () => {
+    expect(shippingFieldsFor({ location: 'lima', deliveryId: 'punto-lima' })).toEqual({ required: [], optional: [] })
+    expect(shippingFieldsFor({ location: 'lima', deliveryId: 'motorizado-propio' })).toEqual({ required: [], optional: [] })
+    expect(shippingFieldsFor({ location: 'lima', deliveryId: 'motorizado-indrive' }).required).toEqual(['city', 'address'])
+    expect(shippingFieldsFor({ location: 'lima', deliveryId: 'olva' }).required).toEqual(['city', 'address', 'docId'])
+    expect(shippingFieldsFor({ location: 'provincias', deliveryId: 'shalom', agencyMode: 'agencia' }).required).toEqual(['city', 'agencyMode', 'agency', 'docId'])
+    expect(shippingFieldsFor({ location: 'provincias', deliveryId: 'olva', agencyMode: 'domicilio' }).required).toEqual(['city', 'agencyMode', 'address', 'docId'])
+    expect(shippingFieldsFor({ location: 'extranjero', deliveryId: 'dhl' })).toEqual({ required: ['city', 'address', 'postalCode'], optional: ['reference'] })
+  })
+
+  it('celular siempre obligatorio; correo obligatorio con Izipay y opcional (pero válido) por WhatsApp', () => {
+    const lima = { ...contact, location: 'lima', deliveryId: 'punto-lima', pickupPoint: PICKUP_POINTS[0] }
+    expect(checkoutProblems(lima)).toEqual([])
+    expect(checkoutProblems({ ...lima, phone: '' })).toEqual(['missing.phone'])
+    expect(checkoutProblems({ ...lima, email: '' })).toEqual(['missing.email'])
+    expect(checkoutProblems({ ...lima, paymentId: 'yape-plin', email: '' })).toEqual([])
+    expect(checkoutProblems({ ...lima, paymentId: 'yape-plin', email: 'ana@' })).toEqual(['missing.email'])
+    expect(checkoutProblems({ ...lima, paymentId: 'yape-plin', phone: '' })).toEqual(['missing.phone'])
+  })
+
+  it('Lima: motorizado propio sin dirección; InDrive pide distrito y dirección; Olva además DNI', () => {
+    expect(checkoutProblems({ ...contact, location: 'lima', deliveryId: 'motorizado-propio' })).toEqual([])
+    expect(checkoutProblems({ ...contact, location: 'lima', deliveryId: 'motorizado-indrive' })).toEqual(['missing.district', 'missing.address'])
+    expect(checkoutProblems({ ...contact, location: 'lima', deliveryId: 'olva', city: 'Surco', address: 'Av. Primavera 123' })).toEqual(['missing.docId'])
+    expect(checkoutProblems({ ...contact, location: 'lima', deliveryId: 'olva', city: 'Surco', address: 'Av. Primavera 123', docId: '45678912' })).toEqual([])
+  })
+
+  it('Provincias: Departamento / Provincia / Distrito, DNI / CE y agencia o dirección según la modalidad', () => {
+    const base = { ...contact, location: 'provincias', deliveryId: 'olva', agencyMode: 'agencia' }
+    expect(checkoutProblems(base)).toEqual(['missing.region', 'missing.agency', 'missing.docId'])
+    const agencia = { ...base, city: 'Arequipa / Arequipa / Cayma', agency: 'Olva Av. Ejército', docId: '45678912' }
+    expect(checkoutProblems(agencia)).toEqual([])
+    expect(checkoutProblems({ ...agencia, agencyMode: 'domicilio' })).toEqual(['missing.address'])
+    expect(checkoutProblems({ ...agencia, agencyMode: 'domicilio', address: 'Calle Mercaderes 200' })).toEqual([])
+    expect(checkoutProblems({ ...agencia, docId: '1234' })).toEqual(['missing.docId'])
+  })
+
+  it('Shalom solo permite recojo en agencia; Olva, agencia o domicilio', () => {
+    expect(agencyModesFor('shalom')).toEqual(['agencia'])
+    expect(agencyModesFor('olva')).toEqual(['agencia', 'domicilio'])
+    const shalom = {
+      ...contact, location: 'provincias', deliveryId: 'shalom', agencyMode: 'agencia',
+      city: 'Arequipa / Arequipa / Cayma', agency: 'Shalom Av. Ejército', address: 'Calle Mercaderes 200', docId: '45678912',
+    }
+    expect(checkoutProblems(shalom)).toEqual([])
+    expect(checkoutProblems({ ...shalom, agencyMode: 'domicilio' })).toEqual(['missing.agencyMode'])
+    expect(checkoutProblems({ ...shalom, agencyMode: 'home' })).toEqual(['missing.agencyMode'])
+    expect(checkoutProblems({ ...shalom, agency: '' })).toEqual(['missing.agency'])
+    expect(shippingFieldsFor({ ...shalom, agencyMode: 'domicilio' }).required).not.toContain('address')
+    expect(checkoutProblems({ ...shalom, deliveryId: 'olva', agencyMode: 'domicilio' })).toEqual([])
+  })
+
+  it('DHL internacional: país, ciudad / estado, dirección completa y código postal; referencia opcional', () => {
+    const base = { ...contact, location: 'extranjero', deliveryId: 'dhl' }
+    expect(checkoutProblems(base)).toEqual(['missing.country', 'missing.city', 'missing.address', 'missing.postalCode'])
+    const ok = { ...base, country: 'US', city: 'Miami, FL', address: '100 Biscayne Blvd, Apt 12B', postalCode: '33132' }
+    expect(checkoutProblems(ok)).toEqual([])
+    expect(checkoutProblems({ ...ok, postalCode: '!' })).toEqual(['missing.postalCode'])
+  })
+
+  it('shippingData deja solo lo que aplica al destino, limpio', () => {
+    const state = {
+      location: 'provincias', deliveryId: 'olva', agencyMode: 'agencia',
+      city: '  Cusco /  Cusco / Wanchaq ', agency: 'Olva Av. Sol', address: 'no aplica', docId: '45.678.912', postalCode: '999',
+    }
+    expect(shippingData(state)).toEqual({ city: 'Cusco / Cusco / Wanchaq', agencyMode: 'agencia', agency: 'Olva Av. Sol', docId: '45678912' })
+    expect(shippingData({ location: 'lima', deliveryId: 'punto-lima', city: 'Surco', address: 'x' })).toEqual({})
+    expect(shippingData({ location: 'extranjero', deliveryId: 'dhl', city: 'Madrid', address: 'Gran Vía 1', postalCode: 'sw1a 1aa', reference: '' }))
+      .toEqual({ city: 'Madrid', address: 'Gran Vía 1', postalCode: 'SW1A 1AA', reference: '' })
+  })
+
+  it('valida DNI / CE y código postal', () => {
+    expect(isValidDocId('45678912')).toBe(true)
+    expect(isValidDocId('001234567')).toBe(true)
+    expect(isValidDocId('1234567')).toBe(false)
+    expect(isValidPostalCode('33132')).toBe(true)
+    expect(isValidPostalCode('SW1A 1AA')).toBe(true)
+    expect(isValidPostalCode('1')).toBe(false)
   })
 })

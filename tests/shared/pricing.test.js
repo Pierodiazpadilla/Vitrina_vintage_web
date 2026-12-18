@@ -54,8 +54,8 @@ describe('lineTotal / subtotal', () => {
 })
 
 describe('surchargeFor', () => {
-  it('Mercado Pago adds 7%', () => {
-    expect(surchargeFor('mercadopago', 412.5)).toMatchObject({ percent: 7, amount: 28.88, fixedUsd: 0, note: null })
+  it('Mercado Pago ya no existe: sin recargo', () => {
+    expect(surchargeFor('mercadopago', 412.5)).toMatchObject({ percent: 0, amount: 0, fixedUsd: 0, note: null })
   })
   it('PayPal in the Americas adds 8% plus $10 USD', () => {
     expect(surchargeFor('paypal', 100, 'MX')).toMatchObject({ percent: 8, amount: 8, fixedUsd: 10 })

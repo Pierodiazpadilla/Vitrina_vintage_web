@@ -119,7 +119,7 @@ Deno.serve(async (req: Request) => {
       customer_email: checkout.email,
       customer_phone: checkout.phone,
       delivery_method: checkout.deliveryId,
-      delivery_details: deliveryDetails(checkout, amounts.shipping),
+      delivery_details: deliveryDetails(checkout, amounts.shipping, amounts.weight_kg),
       items: priced.snapshot,
       currency: amounts.currency,
       exchange_rate: amounts.exchange_rate,

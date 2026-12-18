@@ -66,6 +66,8 @@ export const DELIVERY_OPTIONS = [
 /** Pago en línea con Izipay: se cobra en la web (sin recargo) y el pedido se confirma solo. */
 export const IZIPAY_PAYMENT_ID = 'izipay'
 
+// Orden = orden en que se muestran. Los manuales (sin `online`) van en el acordeón "pago manual por WhatsApp".
+// Mercado Pago (+7 %) ya no se ofrece: Izipay cobra con tarjeta sin recargo.
 export const PAYMENT_METHODS = [
   {
     id: IZIPAY_PAYMENT_ID,
@@ -74,12 +76,11 @@ export const PAYMENT_METHODS = [
     online: true,
     note: 'Pago seguro al instante. Tus álbumes quedan separados mientras pagas.',
   },
-  { id: 'yape-plin', label: 'Yape / Plin', scope: 'peru' },
-  { id: 'transferencia', label: 'Transferencia (BCP, BBVA, Interbank, Scotiabank)', scope: 'peru' },
-  { id: 'efectivo', label: 'Efectivo contraentrega', scope: 'peru', note: 'Solo en entregas gratuitas en Lima.' },
-  { id: 'mercadopago', label: 'Tarjeta (link Mercado Pago)', scope: 'peru', note: 'Recargo de 7 % de la pasarela.' },
-  { id: 'wu-mg', label: 'Western Union / MoneyGram', scope: 'extranjero' },
+  { id: 'efectivo', label: 'Efectivo contraentrega', scope: 'peru', note: 'Solo en el punto de encuentro gratuito.' },
+  { id: 'transferencia', label: 'Transferencia bancaria directa', scope: 'peru', note: 'BCP, BBVA, Interbank o Scotiabank.' },
+  { id: 'yape-plin', label: 'Yape / Plin manual', scope: 'peru', note: 'Nos envías la captura por WhatsApp.' },
   { id: 'paypal', label: 'PayPal', scope: 'extranjero', note: '$10 USD fijos + 8 % aprox. en América.' },
+  { id: 'wu-mg', label: 'Western Union / MoneyGram', scope: 'extranjero' },
 ]
 
 export function deliveryOptionsFor(location) {
@@ -102,7 +103,12 @@ export const isOnlinePayment = (paymentId) => paymentById(paymentId)?.online ===
 
 // ───────────── Datos del comprador (los valida el navegador y otra vez la Edge Function) ─────────────
 export const NAME_MAX = 60
-export const CITY_MAX = 60
+export const CITY_MAX = 80
+export const ADDRESS_MAX = 160
+export const REFERENCE_MAX = 120
+export const AGENCY_MAX = 120
+export const POSTAL_MAX = 10
+export const DOC_MAX = 12
 export const EMAIL_MAX = 254
 export const PHONE_MIN_DIGITS = 6
 export const PHONE_MAX = 20
@@ -126,24 +132,91 @@ export function isValidPhone(phone) {
   return digits >= PHONE_MIN_DIGITS && v.length <= PHONE_MAX
 }
 
+/** DNI (8 dígitos) o Carnet de Extranjería (hasta 12 caracteres alfanuméricos). */
+export const normalizeDocId = (doc) => String(doc ?? '').replace(/[\s.-]/g, '').toUpperCase().slice(0, DOC_MAX)
+export const isValidDocId = (doc) => /^[A-Z0-9]{8,12}$/.test(normalizeDocId(doc))
+
+/** ZIP / Postal Code: letras, números, espacio o guion (3 a 10). */
+export const isValidPostalCode = (code) => /^[A-Za-z0-9][A-Za-z0-9 -]{1,8}[A-Za-z0-9]$/.test(String(code ?? '').trim())
+
+/** Modalidad de entrega en Provincias: recojo en agencia o entrega a domicilio. */
+export const AGENCY_MODES = ['agencia', 'domicilio']
+
+/** Modalidades que permite cada courier: Shalom solo deja en agencia; Olva, en agencia o a domicilio. */
+export const agencyModesFor = (deliveryId) => (deliveryId === 'shalom' ? ['agencia'] : AGENCY_MODES)
+
+/** Datos de envío por campo: largo máximo y si su texto se limpia a una línea. */
+export const SHIPPING_FIELD_MAX = {
+  city: CITY_MAX,
+  address: ADDRESS_MAX,
+  reference: REFERENCE_MAX,
+  agency: AGENCY_MAX,
+  postalCode: POSTAL_MAX,
+  docId: DOC_MAX,
+}
+
+/**
+ * Qué datos de envío pide cada destino (claves del estado del checkout), en el orden del formulario.
+ * - Lima: punto de encuentro y motorizado propio no piden dirección; InDrive y Olva sí (Olva además DNI).
+ * - Provincias: Departamento / Provincia / Distrito, modalidad, agencia o dirección, y DNI / CE. Shalom, solo agencia.
+ * - Extranjero (DHL): ciudad / estado, dirección completa y código postal; referencia opcional.
+ */
+export function shippingFieldsFor({ location, deliveryId, agencyMode } = {}) {
+  if (location === 'extranjero') return { required: ['city', 'address', 'postalCode'], optional: ['reference'] }
+  if (location === 'provincias') {
+    const home = agencyMode === 'domicilio' && agencyModesFor(deliveryId).includes('domicilio')
+    return { required: ['city', 'agencyMode', home ? 'address' : 'agency', 'docId'], optional: [] }
+  }
+  if (location === 'lima' && deliveryId === 'motorizado-indrive') return { required: ['city', 'address'], optional: [] }
+  if (location === 'lima' && deliveryId === 'olva') return { required: ['city', 'address', 'docId'], optional: [] }
+  return { required: [], optional: [] }
+}
+
+const oneLine = (v, max) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max)
+
+/** Solo los datos de envío que aplican al destino, limpios (los que viajan al servidor, a WhatsApp y al pedido). */
+export function shippingData(state) {
+  const { required, optional } = shippingFieldsFor(state)
+  const out = {}
+  for (const key of [...required, ...optional]) {
+    if (key === 'agencyMode') out.agencyMode = agencyModesFor(state.deliveryId).includes(state.agencyMode) ? state.agencyMode : ''
+    else if (key === 'docId') out.docId = normalizeDocId(state.docId)
+    else if (key === 'postalCode') out.postalCode = oneLine(state.postalCode, POSTAL_MAX).toUpperCase()
+    else out[key] = oneLine(state[key], SHIPPING_FIELD_MAX[key])
+  }
+  return out
+}
+
+/** Clave i18n de lo que falta por cada dato de envío (el "ciudad" cambia de nombre según el destino). */
+function missingShippingKey(key, location) {
+  if (key === 'city') return location === 'lima' ? 'missing.district' : location === 'provincias' ? 'missing.region' : 'missing.city'
+  return `missing.${key}`
+}
+
+function shippingFieldOk(key, value, deliveryId) {
+  if (key === 'docId') return isValidDocId(value)
+  if (key === 'postalCode') return isValidPostalCode(value)
+  if (key === 'agencyMode') return agencyModesFor(deliveryId).includes(value)
+  return Boolean(String(value ?? '').trim())
+}
+
 /**
  * Lo que falta para poder enviar o pagar, como claves de i18n ('missing.*'); vacío = listo.
- * Con Izipay también se piden correo y teléfono válidos.
+ * El celular se pide siempre; el correo es obligatorio con Izipay y opcional por WhatsApp (si se escribe, válido).
  */
 export function checkoutProblems(state) {
   const missing = []
   if (!state.deliveryId) missing.push('missing.delivery')
   if (state.deliveryId === 'punto-lima' && !state.pickupPoint) missing.push('missing.pickup')
   if (state.location === 'extranjero' && !state.country) missing.push('missing.country')
+  for (const key of shippingFieldsFor(state).required) {
+    if (!shippingFieldOk(key, state[key], state.deliveryId)) missing.push(missingShippingKey(key, state.location))
+  }
   if (!state.paymentId) missing.push('missing.payment')
   if (!String(state.name ?? '').trim()) missing.push('missing.name')
-  if (isOnlinePayment(state.paymentId)) {
-    if (!isValidEmail(state.email)) missing.push('missing.email')
-    if (!isValidPhone(state.phone)) missing.push('missing.phone')
-  }
-  if (state.deliveryId !== 'punto-lima' && !String(state.city ?? '').trim()) {
-    missing.push(state.location === 'lima' ? 'missing.district' : 'missing.city')
-  }
+  if (!isValidPhone(state.phone)) missing.push('missing.phone')
+  const email = String(state.email ?? '').trim()
+  if (isOnlinePayment(state.paymentId) ? !isValidEmail(email) : email && !isValidEmail(email)) missing.push('missing.email')
   if (!state.acceptedPolicies) missing.push('missing.policies')
   return missing
 }

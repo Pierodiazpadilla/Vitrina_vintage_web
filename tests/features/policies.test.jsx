@@ -64,9 +64,10 @@ describe('Guía de compra y envíos', () => {
 describe('Integridad de las políticas existentes (no se borra ni se reescribe nada)', () => {
   const sha = (text) => createHash('sha256').update(text).digest('hex')
 
+  // Hash actualizado a propósito: el pago con link de Mercado Pago (+7 %) se reemplazó por Izipay sin recargo.
   it('las 5 pestañas originales (ES y EN) son idénticas byte a byte', () => {
-    expect(sha(JSON.stringify(POLICY_TABS.slice(0, 5)))).toBe('b0866a84aeff62fbb97a2b41370f4824daf6c879ad6f82fb2dee7790db5871fe')
-    expect(sha(JSON.stringify(POLICY_TABS_EN.slice(0, 5)))).toBe('7863c4784436341559e1168d0f92e3a7682193bf02c2a3abbcd2ec745650e4c6')
+    expect(sha(JSON.stringify(POLICY_TABS.slice(0, 5)))).toBe('34b3ca7127cabdc857e4aa2784102faa26baa927e2cdbef04312ecd8b7e4e39d')
+    expect(sha(JSON.stringify(POLICY_TABS_EN.slice(0, 5)))).toBe('4e8a3c179568e62f4b3b048571bdffa27af3f5aaa979d1b2e8c3d70d8eb1e291')
     expect(POLICY_TABS.at(-1).id).toBe('legal')
     expect(POLICY_TABS_EN.map((t) => t.id)).toEqual(POLICY_TABS.map((t) => t.id))
   })

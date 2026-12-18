@@ -52,6 +52,87 @@ describe('Pedidos en /admin', () => {
     expect(searchOrders(ROWS, '')).toHaveLength(5)
   })
 
+  describe('datos de entrega', () => {
+    const DHL = order({
+      order_code: 'VV-2026-0011', delivery_method: 'dhl', customer_name: 'John Smith', customer_phone: '+13055550101', customer_email: 'john@example.com',
+      delivery_details: {
+        location: 'extranjero', city: 'Miami, FL', country: 'US', address: '100 Biscayne Blvd, Apt 12B', reference: 'Front desk', postal_code: '33132',
+        weight_kg: 1.05, dhl: { country: 'US', name_es: 'Estados Unidos', zone: 1, total_weight_kg: 1.05, billed_weight_kg: 1.5, fuel_pct: 43 },
+      },
+    })
+    const rowsOf = (card) => [...within(card).getByTestId('order-delivery-data').children].map((el) => el.textContent)
+    const show = async (...rows) => {
+      renderAdmin('/admin/pedidos', { api: fakeApi({ listOrders: vi.fn(async () => rows) }) })
+      return screen.findByTestId(`order-${rows[0].order_code}`)
+    }
+
+    it('DHL: país, ciudad, dirección, referencia, código postal y peso, sin el detalle de la tarifa', async () => {
+      const card = await show(DHL)
+      expect(card).toHaveTextContent('DHL internacional')
+      expect(rowsOf(card)).toEqual([
+        'País: Estados Unidos', 'Ciudad / Estado: Miami, FL', 'Dirección: 100 Biscayne Blvd, Apt 12B', 'Referencia: Front desk',
+        'Código postal (ZIP): 33132', 'Peso estimado: 1.05 kg',
+      ])
+    })
+
+    it('Perú: Shalom en agencia, Olva a domicilio y Olva en Lima, con DNI', async () => {
+      const shalom = await show(
+        order({
+          order_code: 'VV-2026-0010', delivery_method: 'shalom',
+          delivery_details: { location: 'provincias', city: 'Cusco / Cusco / Wanchaq', agency_mode: 'agencia', agency: 'Shalom Av. Sol', dni: '45678912' },
+        }),
+        order({
+          order_code: 'VV-2026-0012', delivery_method: 'olva',
+          delivery_details: { location: 'provincias', city: 'Arequipa / Arequipa / Cayma', agency_mode: 'domicilio', address: 'Calle Mercaderes 200', dni: '45678912' },
+        }),
+        order({
+          order_code: 'VV-2026-0013', delivery_method: 'olva',
+          delivery_details: { location: 'lima', city: 'Surco', address: 'Av. Primavera 123', dni: '45678912' },
+        }),
+      )
+      expect(within(shalom).getByText('Shalom — Agencia')).toBeInTheDocument()
+      expect(rowsOf(shalom)).toEqual(['Dpto. / Prov. / Distrito: Cusco / Cusco / Wanchaq', 'Agencia: Shalom Av. Sol', 'DNI / CE: 45678912'])
+      const home = screen.getByTestId('order-VV-2026-0012')
+      expect(within(home).getByText('Olva Courier — Domicilio')).toBeInTheDocument()
+      expect(rowsOf(home)).toEqual(['Dpto. / Prov. / Distrito: Arequipa / Arequipa / Cayma', 'Dirección: Calle Mercaderes 200', 'DNI / CE: 45678912'])
+      const lima = screen.getByTestId('order-VV-2026-0013')
+      expect(within(lima).getByText('Olva Courier')).toBeInTheDocument()
+      expect(rowsOf(lima)).toEqual(['Distrito: Surco', 'Dirección: Av. Primavera 123', 'DNI / CE: 45678912'])
+    })
+
+    it('pedidos antiguos: solo lo que existe, sin etiquetas vacías ni botón de copiar', async () => {
+      const old = await show(
+        order({
+          order_code: 'VV-2026-0007', delivery_method: 'dhl',
+          delivery_details: { location: 'extranjero', city: 'Sao Paulo', country: 'BR', dhl: { country: 'BR', name_es: 'Brasil', total_weight_kg: 1.05 } },
+        }),
+        order({ order_code: 'VV-2026-0006' }),
+        order({ order_code: 'VV-2026-0001', delivery_details: null }),
+      )
+      expect(rowsOf(old)).toEqual(['País: Brasil', 'Ciudad / Estado: Sao Paulo', 'Peso estimado: 1.05 kg'])
+      expect(rowsOf(screen.getByTestId('order-VV-2026-0006'))).toEqual(['Punto de encuentro: Real Plaza Centro Cívico'])
+      expect(within(screen.getByTestId('order-VV-2026-0001')).queryByTestId('order-delivery-data')).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Copiar envío' })).toBeNull()
+    })
+
+    it('un dato que la tarjeta no conoce se muestra igual, no se oculta', async () => {
+      const card = await show(order({ delivery_details: { location: 'lima', city: 'Surco', ubigeo: '150140' } }))
+      expect(rowsOf(card)).toEqual(['Distrito: Surco', 'ubigeo: 150140'])
+    })
+
+    it('"Copiar envío" copia destinatario y dirección completos', async () => {
+      const card = await show(DHL)
+      const user = userEvent.setup() // portapapeles simulado
+      await user.click(within(card).getByRole('button', { name: 'Copiar envío' }))
+      expect(await within(card).findByRole('button', { name: '¡Copiado!' })).toBeInTheDocument()
+      expect(await navigator.clipboard.readText()).toBe([
+        'Destinatario: John Smith', 'Celular: +13055550101', 'Correo: john@example.com', 'Entrega: DHL internacional',
+        'País: Estados Unidos', 'Ciudad / Estado: Miami, FL', 'Dirección: 100 Biscayne Blvd, Apt 12B', 'Referencia: Front desk',
+        'Código postal (ZIP): 33132', 'Peso estimado: 1.05 kg',
+      ].join('\n'))
+    })
+  })
+
   it('lista código, cliente, productos, entrega, monto y estado de Izipay', async () => {
     const api = fakeApi({ listOrders: vi.fn(async () => ROWS) })
     renderAdmin('/admin/pedidos', { api })

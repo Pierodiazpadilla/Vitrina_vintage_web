@@ -2,10 +2,9 @@
 // la usa la Edge Function izipay-create-payment para recalcular el pedido EN EL SERVIDOR con las mismas reglas
 // del carrito (pricing.js, orderTotals.js, dhl.js, checkoutRules.js) y el navegador para mostrar montos.
 import { maxQty, round2, unitPrice } from './pricing.js'
-import { orderTotals } from './orderTotals.js'
+import { dhlItems, orderTotals, packageWeightKg } from './orderTotals.js'
 import { dhlQuote, normalizeRates, normalizeZoneRates } from './dhl.js'
 import {
-  CITY_MAX,
   IZIPAY_PAYMENT_ID,
   LOCATIONS,
   NAME_MAX,
@@ -13,6 +12,7 @@ import {
   checkoutProblems,
   deliveryOptionsFor,
   normalizePhone,
+  shippingData,
 } from './checkoutRules.js'
 import { isCurrency, safeRate, toUsd } from './currency.js'
 import { normalizeCode } from './coupons.js'
@@ -66,9 +66,11 @@ export function sanitizePaymentRequest(body) {
     name: str(c.name, NAME_MAX),
     email: String(c.email ?? '').trim().toLowerCase().slice(0, 254),
     phone: normalizePhone(c.phone),
-    city: str(c.city, CITY_MAX),
+    city: '', // lo completa shippingData solo si el destino lo pide
     acceptedPolicies: c.acceptedPolicies === true,
   }
+  // Datos para el courier (dirección, agencia, DNI, código postal…): solo los que aplican al destino, limpios.
+  Object.assign(checkout, shippingData({ ...c, location: checkout.location, deliveryId: checkout.deliveryId }))
   if (!checkout.location) errors.push('missing.location')
   if (checkout.location && !deliveryOptionsFor(checkout.location).some((d) => d.id === checkout.deliveryId)) {
     errors.push('missing.delivery')
@@ -147,6 +149,8 @@ export function orderAmounts({ lines, checkout, rateRows = [], zoneRateRows = []
   const totalCharged = chargedAmount(totals.total, currency, rate)
   return {
     shipping,
+    // también con el envío "a cotizar" (país sin tarifa): el dueño necesita el peso para cotizar
+    weight_kg: checkout.deliveryId === 'dhl' ? packageWeightKg(dhlItems(lines), settings) : null,
     currency,
     exchange_rate: rate,
     subtotal_pen: totals.sub,
@@ -159,12 +163,20 @@ export function orderAmounts({ lines, checkout, rateRows = [], zoneRateRows = []
   }
 }
 
-/** Detalles de entrega que se guardan en orders.delivery_details. */
-export function deliveryDetails(checkout, shipping) {
+/** Detalles de entrega que se guardan en orders.delivery_details (snake_case, solo lo que aplica al destino). */
+export function deliveryDetails(checkout, shipping, weightKg = null) {
   const out = { location: checkout.location }
   if (checkout.pickupPoint) out.pickup_point = checkout.pickupPoint
   if (checkout.city) out.city = checkout.city
   if (checkout.country) out.country = checkout.country
+  const data = shippingData(checkout)
+  if (data.agencyMode) out.agency_mode = data.agencyMode
+  if (data.agency) out.agency = data.agency
+  if (data.address) out.address = data.address
+  if (data.reference) out.reference = data.reference
+  if (data.postalCode) out.postal_code = data.postalCode
+  if (data.docId) out.dni = data.docId
+  if (weightKg > 0) out.weight_kg = weightKg
   if (shipping && !shipping.exceedsMaxWeight) {
     out.dhl = {
       country: shipping.code,
