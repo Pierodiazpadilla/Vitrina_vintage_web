@@ -1,0 +1,37 @@
+// Íconos planos de los minijuegos, en la cuadrícula de 16 px de la consola. Colores: variables de la marca.
+const T = 'var(--color-header)'
+const N = 'var(--color-brand-navy)'
+const W = 'var(--color-brand-white)'
+const A = 'var(--color-accent-warm)'
+const C = 'var(--color-arcade-coral)'
+const M = 'var(--color-arcade-mint)'
+
+const ART = {
+  // sobre de figuritas
+  pack: <><path fill={N} d="M3 1h10v14H3z" /><path fill={A} d="M4 2h8v2H4zM4 12h8v2H4z" /><path fill={C} d="M4 5h8v6H4z" /><path fill={W} d="M6 7h1v1H6zM9 7h1v1H9z" /></>,
+  // sticker con la punta doblada
+  sticker: <><path fill={N} d="M2 2h12v8l-4 4H2z" /><path fill={W} d="M3 3h10v6H9v4H3z" /><path fill={T} d="M5 5h1v2H5zM9 5h1v2H9zM6 8h3v1H6z" /></>,
+  // carta con cruz
+  card: <><path fill={N} d="M3 1h10v14H3z" /><path fill={M} d="M4 2h8v12H4z" /><path fill={N} d="M7 5h2v2h2v2H9v2H7V9H5V7h2z" /></>,
+  star: <path fill={A} stroke={N} d="M7 1h2v4h5v2h-3v2h2v5h-2v-2H9v-1H7v1H5v2H3V9h2V7H2V5h5z" />,
+  heart: <path fill={C} stroke={N} d="M3 2h4v2h2V2h4v2h2v4h-2v2h-2v2H9v2H7v-2H5v-2H3V8H1V4h2z" />,
+  console: <><path fill={N} d="M3 1h10v14H3z" /><path fill={T} d="M4 2h8v12H4z" /><path fill={W} d="M5 3h6v5H5z" /><path fill={N} d="M6 5h1v1H6zM9 5h1v1H9zM6 9h1v1h1v1H7v1H6v-1H5v-1h1zM10 10h1v2h-1z" /></>,
+  bolt: <path fill={A} stroke={N} d="M8 1h4L9 6h4l-7 9 2-6H4z" />,
+  coin: <><path fill={N} d="M5 1h6v1h2v2h1v8h-1v2h-2v1H5v-1H3v-2H2V4h1V2h2z" /><path fill={A} d="M5 2h6v2h2v8h-2v2H5v-2H3V4h2z" /><path fill={N} d="M7 4h2v8H7z" /></>,
+  mine: <><path fill={N} d="M7 1h2v2h2v1h1v1h1v2h2v2h-2v2h-1v1h-1v1H9v2H7v-2H5v-1H4v-1H3V9H1V7h2V5h1V4h1V3h2z" /><path fill={W} d="M5 5h2v2H5z" /></>,
+  flag: <><path fill={N} d="M4 1h2v12h3v2H2v-2h2z" /><path fill={A} d="M6 2h4v1h3v3h-3v1H6z" /></>,
+  snake: <path fill={M} stroke={N} d="M2 2h8v5H5v2h9v5H2v-3h8v-1H2V5h5V5H2z" />,
+  blocks: <><path fill={T} stroke={N} d="M1.5 9.5h4v4h-4zM5.5 9.5h4v4h-4zM9.5 9.5h4v4h-4z" /><path fill={A} stroke={N} d="M5.5 5.5h4v4h-4z" /></>,
+  pairs: <><path fill={C} stroke={N} d="M1.5 2.5h8v10h-8z" /><path fill={W} stroke={N} d="M6.5 4.5h8v10h-8z" /><path fill={N} d="M8 8h1v1H8zM12 8h1v1h-1z" /></>,
+}
+
+export default function ArcadeIcon({ name, className = '' }) {
+  return <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false" shapeRendering="crispEdges" className={className}>{ART[name]}</svg>
+}
+
+/** Comida del Gusanito, por `food.kind`. */
+export const FOOD_ICONS = ['pack', 'sticker', 'card']
+/** Respaldo de cada cara de Memoria. */
+export const FACE_ICONS = ['console', 'star', 'pack', 'heart', 'bolt', 'coin', 'card', 'sticker']
+/** Ícono de cada juego en el menú. */
+export const GAME_ICONS = { snake: 'snake', mines: 'mine', blocks: 'blocks', memory: 'pairs' }

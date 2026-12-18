@@ -37,6 +37,8 @@
   --color-brand-navy: #1D2B58;   /* azul marino fijo (no se invierte en oscuro): globito y botón de la mascota */
   --color-brand-white: #FFFFFF;
   --dots-opacity: 0.75; /* patrón de puntos bajo el header */
+  --color-arcade-coral: #F0705F; /* minijuegos de la consola: piezas y stickers */
+  --color-arcade-mint: #5FCFA8;
   --color-eta-red: #D7263D; /* filete de la insignia "PREVENTA · Llega …" */
 
   /* Derivados de interfaz (mezclas de los tokens de marca) */
@@ -298,7 +300,8 @@ body {
   @media (hover: hover) {
     .vv-btn.vv-key3d:hover { transform: translateY(-1px); }
   }
-  .vv-btn.vv-key3d:active {
+  .vv-btn.vv-key3d:active,
+  .vv-btn.vv-key3d[data-pressed] {
     transform: translateY(6px);
     box-shadow: inset 0 2px 0 var(--key-side), 0 1px 0 var(--color-navy-deep);
   }
@@ -350,16 +353,21 @@ body {
     justify-content: center;
     color: var(--color-card);
     touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
   }
+  /* data-pressed: el mismo hundimiento desde el teclado (flechas / WASD, Espacio / Enter) */
+  .vv-dpad-arm:active:enabled,
+  .vv-dpad-arm[data-pressed] { background: var(--color-header); color: var(--color-navy); }
   .vv-dpad-arm:disabled { color: var(--color-navy-hi); }
   .vv-dpad-up { left: var(--arm); top: 0; border-radius: 5px 5px 0 0; box-shadow: inset 0 3px 0 var(--color-navy-hi); }
   .vv-dpad-down { left: var(--arm); bottom: 0; border-radius: 0 0 5px 5px; box-shadow: inset 0 -3px 0 var(--color-navy-deep); }
   .vv-dpad-left { left: 0; top: var(--arm); border-radius: 5px 0 0 5px; box-shadow: inset 0 3px 0 var(--color-navy-hi), inset 0 -3px 0 var(--color-navy-deep); }
   .vv-dpad-right { right: 0; top: var(--arm); border-radius: 0 5px 5px 0; box-shadow: inset 0 3px 0 var(--color-navy-hi), inset 0 -3px 0 var(--color-navy-deep); }
-  .vv-dpad-cap:has(.vv-dpad-left:active:enabled) { transform: translateY(4px) rotateY(-14deg); }
-  .vv-dpad-cap:has(.vv-dpad-right:active:enabled) { transform: translateY(4px) rotateY(14deg); }
-  .vv-dpad-cap:has(.vv-dpad-up:active:enabled) { transform: translateY(4px) rotateX(14deg); }
-  .vv-dpad-cap:has(.vv-dpad-down:active:enabled) { transform: translateY(4px) rotateX(-14deg); }
+  .vv-dpad-cap:has(.vv-dpad-left:is(:active:enabled, [data-pressed])) { transform: translateY(4px) rotateY(-14deg); }
+  .vv-dpad-cap:has(.vv-dpad-right:is(:active:enabled, [data-pressed])) { transform: translateY(4px) rotateY(14deg); }
+  .vv-dpad-cap:has(.vv-dpad-up:is(:active:enabled, [data-pressed])) { transform: translateY(4px) rotateX(14deg); }
+  .vv-dpad-cap:has(.vv-dpad-down:is(:active:enabled, [data-pressed])) { transform: translateY(4px) rotateX(-14deg); }
 
   /* Etiqueta tipo sticker */
   .vv-sticker {

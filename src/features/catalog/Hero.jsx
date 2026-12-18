@@ -2,15 +2,17 @@
 // banners de ancho completo). Va en paralelo con "Explora tu vitrina" en escritorio y arriba de ella en móvil.
 // La cruceta pasa de producto; sobre la pantalla van la lupa (visor ampliado) y las 3 rayitas (ficha), como
 // en las tarjetas del catálogo; debajo, nombre, precio y el único botón: COLECCIONAR (o su contador).
-import { useEffect, useRef, useState } from 'react'
+// JUGAR cambia la pantalla por los minijuegos (features/arcade), con la misma cruceta y el mismo botón.
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import ProductImage from './ProductImage.jsx'
 import Price from './Price.jsx'
 import CartButton from './CartButton.jsx'
+import DPad from './DPad.jsx'
 import { PriceBadge } from './Badges.jsx'
 import ImageViewer from '../product/ImageViewer.jsx'
 import FavoriteButton from '../wishlist/FavoriteButton.jsx'
-import { IconArrow, IconMenu, IconZoomIn } from '../layout/icons.jsx'
+import { IconMenu, IconZoomIn } from '../layout/icons.jsx'
 import { useQuickViewLink } from '../../lib/quickView.js'
 import { useLocale } from '../../lib/locale.jsx'
 import { newArrivals } from '../../shared/homeSections.js'
@@ -20,57 +22,62 @@ export const heroProducts = (products) => newArrivals(products)
 
 const pad = (n) => String(n).padStart(2, '0')
 
-function DPad({ onPrev, onNext, disabled }) {
+/** Minijuegos: se descargan recién al pulsar JUGAR. Si no bajan (sin señal), la consola lo dice y no se cae la página. */
+const Arcade = lazy(() => import('../arcade/Arcade.jsx').catch(() => ({ default: ArcadeUnavailable })))
+
+const CONSOLE_CLASS = 'vv-theme-light mx-auto w-full max-w-[440px] scroll-mt-[7.5rem] rounded-[14px] rounded-br-[40px] bg-primary p-3.5 lg:max-w-none'
+const CONSOLE_STYLE = { border: 'var(--border-hard)', boxShadow: '6px 6px 0 var(--color-shadow)' }
+
+const TAB_CLASS = 'group -my-2 flex h-11 items-center font-display text-sm leading-none'
+const TAB_PLATE = 'flex h-7 items-center whitespace-nowrap rounded-[3px] px-2 text-center'
+
+/** Franja superior de la consola: NUEVOS INGRESOS | JUGAR. La placa azul marino marca lo que está en pantalla. */
+function ConsoleTabs({ id, playing, onNew, onPlay, playRef }) {
   const { t } = useLocale()
-  // Clases completas: Tailwind descarta las que se arman por partes.
-  // Arriba/abajo repiten anterior/siguiente: para lectores y teclado bastan izquierda y derecha.
-  const arms = [
-    ['up', onPrev, null, 'vv-dpad-up'],
-    ['left', onPrev, t('hero.prev'), 'vv-dpad-left'],
-    ['right', onNext, t('hero.next'), 'vv-dpad-right'],
-    ['down', onNext, null, 'vv-dpad-down'],
-  ]
+  const plate = (on) => `${TAB_PLATE} ${on ? 'bg-navy text-card' : 'bg-card text-navy'}`
+  const edge = { border: 'var(--border-hard)' }
   return (
-    <div className="vv-dpad vv-dpad-compact" role="group" aria-label={t('hero.changeProduct')}>
-      <span className="vv-dpad-base" aria-hidden="true" />
-      <div className="vv-dpad-cap">
-        <span className="vv-dpad-center" aria-hidden="true" />
-        {arms.map(([dir, onClick, label, cls]) => (
-          <button
-            key={dir}
-            type="button"
-            data-dir={dir}
-            onClick={onClick}
-            disabled={disabled}
-            aria-label={label ?? undefined}
-            aria-hidden={label ? undefined : true}
-            tabIndex={label ? undefined : -1}
-            className={`vv-dpad-arm ${cls}`}
-          >
-            {label && <IconArrow dir={dir} width="18" height="18" />}
-          </button>
-        ))}
-      </div>
+    <div className="mb-2.5 flex h-7 items-center justify-center gap-2" data-testid="console-tabs">
+      <h2 id={id}>
+        <button type="button" onClick={onNew} aria-pressed={!playing} className={TAB_CLASS}>
+          <span className={plate(!playing)} style={edge}>{t('hero.titleNew')}</span>
+        </button>
+      </h2>
+      <button ref={playRef} type="button" onClick={onPlay} aria-pressed={playing} className={TAB_CLASS}>
+        <span className={`${plate(playing)} gap-1.5`} style={edge}>
+          {/* lucecita ámbar de la consola */}
+          <span aria-hidden="true" className="h-2 w-2 rounded-full bg-accent" />
+          {t('arcade.play')}
+        </span>
+      </button>
     </div>
   )
 }
 
-const CONSOLE_CLASS = 'vv-theme-light mx-auto w-full max-w-[440px] rounded-[14px] rounded-br-[40px] bg-primary p-3.5 lg:max-w-none'
-const CONSOLE_STYLE = { border: 'var(--border-hard)', boxShadow: '6px 6px 0 var(--color-shadow)' }
+function ArcadeScreen({ children }) {
+  return (
+    <div className="rounded-[8px] rounded-br-[20px] bg-navy p-2.5">
+      <div className="flex aspect-square w-full flex-col items-center justify-center gap-3 rounded-[3px] bg-card p-4 text-center text-navy">{children}</div>
+    </div>
+  )
+}
 
-/** Título de la consola: etiqueta tipo sticker sobre la carcasa. */
-function ConsoleTitle({ id }) {
+function ArcadeLoading() {
   const { t } = useLocale()
   return (
-    <h2 id={id} className="relative mb-2.5 flex items-center justify-center px-6 font-display text-sm leading-none sm:text-base">
-      {/* Placa azul marino con texto blanco (contraste AA sobre la carcasa cian), centrada en la franja */}
-      <span className="mx-auto rounded-[3px] bg-navy px-2 py-1.5 text-center text-card">{t('hero.titleNew')}</span>
-      {/* Lucecitas de la consola: a la derecha, sin descentrar el título */}
-      <span aria-hidden="true" className="absolute right-0 top-1/2 flex -translate-y-1/2 gap-1">
-        <span className="h-2 w-2 rounded-full bg-navy" />
-        <span className="h-2 w-2 rounded-full bg-card" style={{ border: '2px solid var(--color-navy)' }} />
-      </span>
-    </h2>
+    <ArcadeScreen>
+      <span role="status" className="font-display text-3xl"><span aria-hidden="true">^<span className="vv-blink">_</span>^</span><span className="sr-only">{t('arcade.loading')}</span></span>
+    </ArcadeScreen>
+  )
+}
+
+function ArcadeUnavailable() {
+  const { t } = useLocale()
+  return (
+    <ArcadeScreen>
+      <p role="alert" className="font-body text-sm">{t('arcade.unavailable')}</p>
+      <button type="button" onClick={() => window.location.reload()} className="vv-btn vv-btn-navy">{t('home.retry')}</button>
+    </ArcadeScreen>
   )
 }
 
@@ -80,12 +87,20 @@ export default function Hero({ products, className = '' }) {
   const slides = heroProducts(products)
   const [index, setIndex] = useState(0)
   const [viewer, setViewer] = useState(false)
+  const [playing, setPlaying] = useState(false)
+  const [keyDir, setKeyDir] = useState(null)
+  const playTab = useRef(null)
   const touch = useRef(null)
   const count = slides.length
 
   useEffect(() => {
     if (index >= count) setIndex(0)
   }, [count, index])
+
+  const exitArcade = useCallback(() => {
+    setPlaying(false)
+    playTab.current?.focus({ preventScroll: true })
+  }, [])
 
   if (!count) return null
   const current = slides[Math.min(index, count - 1)]
@@ -105,17 +120,26 @@ export default function Hero({ products, className = '' }) {
   return (
     <>
     <section
-      aria-roledescription={t('hero.carousel')}
+      aria-roledescription={playing ? undefined : t('hero.carousel')}
       aria-labelledby="nuevos-ingresos"
       data-testid="hero"
       className={`${CONSOLE_CLASS} ${className}`}
       style={CONSOLE_STYLE}
       onKeyDown={(e) => {
-        if (e.key === 'ArrowLeft') go(-1)
-        if (e.key === 'ArrowRight') go(1)
+        const dir = { ArrowLeft: 'left', ArrowRight: 'right' }[e.key]
+        if (playing || !dir) return
+        setKeyDir(dir)
+        go(dir === 'left' ? -1 : 1)
       }}
+      onKeyUp={() => setKeyDir(null)}
+      onBlur={() => setKeyDir(null)}
     >
-      <ConsoleTitle id="nuevos-ingresos" />
+      <ConsoleTabs id="nuevos-ingresos" playing={playing} onNew={() => setPlaying(false)} onPlay={() => setPlaying(true)} playRef={playTab} />
+      {playing ? (
+        <Suspense fallback={<ArcadeLoading />}>
+          <Arcade products={products} onExit={exitArcade} />
+        </Suspense>
+      ) : (<>
       {/* Bisel: pantalla cuadrada (como las fotos del catálogo; entra entera, sin franjas ni recortes) */}
       <div className="rounded-[8px] rounded-br-[20px] bg-navy p-2.5">
         <div
@@ -161,11 +185,19 @@ export default function Hero({ products, className = '' }) {
 
       {/* Controles: cruceta + COLECCIONAR (o su contador − | n | +) */}
       <div className="mt-3 flex items-center gap-3.5">
-        <DPad onPrev={() => go(-1)} onNext={() => go(1)} disabled={count < 2} />
+        {/* Arriba/abajo repiten anterior/siguiente: para lectores y teclado bastan izquierda y derecha */}
+        <DPad
+          label={t('hero.changeProduct')}
+          labels={{ up: null, down: null, left: t('hero.prev'), right: t('hero.next') }}
+          onPress={(dir) => go(dir === 'up' || dir === 'left' ? -1 : 1)}
+          pressed={keyDir}
+          disabled={count < 2}
+        />
         <div className="flex min-w-0 flex-1 flex-col items-stretch pb-1.5">
           <CartButton product={current} compact variantClass="vv-btn-navy" className="vv-key3d w-full px-2 py-2.5 text-sm uppercase tracking-wide lg:min-h-[46px]" stepperClass="w-full" />
         </div>
       </div>
+      </>)}
     </section>
     {/* Fuera de la consola: las flechas del visor no deben cambiar de producto (eventos de React en portales) */}
     {viewer && <ImageViewer images={images} title={title} start={0} onClose={() => setViewer(false)} />}
@@ -177,7 +209,7 @@ export default function Hero({ products, className = '' }) {
 export function HeroSkeleton({ className = '' }) {
   return (
     <div aria-hidden="true" className={`${CONSOLE_CLASS} ${className}`} style={CONSOLE_STYLE}>
-      <div className="mb-2.5 h-4" />
+      <div className="mb-2.5 h-7" />
       <div className="rounded-[8px] rounded-br-[20px] bg-navy p-2.5">
         <div className="mx-auto flex aspect-square w-full items-center justify-center rounded-[3px] bg-card lg:w-[86%]">
           <span className="font-display text-3xl text-navy">^<span className="vv-blink">_</span>^</span>

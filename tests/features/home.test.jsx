@@ -389,11 +389,13 @@ describe('Explora la vitrina', () => {
     expect(grid.style.getPropertyValue('--tile-rows')).toBe('2')
   })
 
-  it('consola: "NUEVOS INGRESOS" centrado en la franja superior', () => {
+  it('consola: "NUEVOS INGRESOS" y JUGAR centrados en la franja superior', () => {
     renderApp('/')
-    const heading = within(screen.getByTestId('hero')).getByRole('heading', { name: 'NUEVOS INGRESOS' })
-    expect(heading).toHaveClass('justify-center')
-    expect(within(heading).getByText('NUEVOS INGRESOS')).toHaveClass('mx-auto', 'text-center')
+    const tabs = within(screen.getByTestId('hero')).getByTestId('console-tabs')
+    expect(tabs).toHaveClass('justify-center')
+    expect(within(tabs).getByRole('heading', { name: 'NUEVOS INGRESOS' })).toBeInTheDocument()
+    expect(within(tabs).getByRole('button', { name: 'NUEVOS INGRESOS' })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(tabs).getByRole('button', { name: 'JUGAR' })).toHaveAttribute('aria-pressed', 'false')
   })
 })
 
