@@ -1,13 +1,18 @@
+import { readFileSync } from 'node:fs'
 import { fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderApp } from './helpers.jsx'
 import { PRODUCTS } from '../fixtures/products.js'
 import { heroProducts } from '../../src/features/catalog/Hero.jsx'
+import { FILTERS_HIDDEN_KEY } from '../../src/pages/Home.jsx'
 
 const grid = () => screen.getByRole('region', { name: 'CATÁLOGO' })
 const cardCodes = () => within(grid()).queryAllByTestId(/^card-/).map((el) => el.dataset.testid.slice(5))
 
-beforeEach(() => localStorage.clear())
+beforeEach(() => {
+  localStorage.clear()
+  sessionStorage.clear()
+})
 
 describe('Home', () => {
   it('con ?q=db1082 solo se ve DB1082', () => {
@@ -71,6 +76,104 @@ describe('Home', () => {
   })
 })
 
+describe('Ocultar y mostrar filtros (PC)', () => {
+  const aside = () => screen.queryByRole('complementary', { name: 'Filtros' })
+  const list = () => within(grid()).getByTestId('product-grid')
+
+  it('"Ocultar" va en la cabecera del panel, encima de Categoría, y no en la barra del orden', () => {
+    renderApp('/')
+    const hide = within(aside()).getByRole('button', { name: 'Ocultar filtros' })
+    expect(hide).toHaveTextContent('« Ocultar')
+    expect(hide).toHaveAttribute('aria-controls', aside().id)
+    expect(hide).toHaveAttribute('aria-expanded', 'true')
+    const heading = within(aside()).getByRole('heading', { name: 'Filtros' })
+    expect(heading.parentElement).toBe(hide.parentElement)
+    expect(hide.compareDocumentPosition(within(aside()).getByText('Categoría')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getAllByRole('button', { name: 'Ocultar filtros' })).toHaveLength(1)
+    expect(screen.queryByRole('button', { name: /^Mostrar filtros/ })).toBeNull()
+  })
+
+  it('oculto: "Mostrar filtros" es lo primero de la barra; recuerda la preferencia y mueve el foco', async () => {
+    const { unmount } = renderApp('/')
+    expect(list()).toHaveClass('vv-cards', 'vv-cards-grid', 'vv-cards-beside')
+    await userEvent.click(screen.getByRole('button', { name: 'Ocultar filtros' }))
+    expect(aside()).toBeNull()
+    const show = screen.getByRole('button', { name: 'Mostrar filtros' })
+    expect(show).toHaveFocus()
+    expect(show).toHaveClass('hidden', 'lg:inline-flex')
+    expect(show.parentElement.firstElementChild).toBe(show)
+    expect(show.nextElementSibling).toHaveTextContent(/productos/)
+    expect(show.parentElement.lastElementChild).toBe(within(grid()).getByRole('combobox', { name: 'Ordenar' }))
+    expect(list()).toHaveClass('vv-cards', 'vv-cards-grid')
+    expect(list()).not.toHaveClass('vv-cards-beside')
+    expect(JSON.parse(sessionStorage.getItem(FILTERS_HIDDEN_KEY))).toBe(true)
+    unmount()
+
+    renderApp('/')
+    expect(aside()).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Mostrar filtros' }))
+    expect(within(aside()).getByRole('button', { name: 'Ocultar filtros' })).toHaveFocus()
+    expect(JSON.parse(sessionStorage.getItem(FILTERS_HIDDEN_KEY))).toBe(false)
+  })
+
+  it('oculto muestra cuántos filtros hay activos y no los quita; el panel móvil sigue igual', async () => {
+    renderApp('/?cat=dragon-ball&orig=original')
+    const before = cardCodes()
+    await userEvent.click(screen.getByRole('button', { name: 'Ocultar filtros' }))
+    expect(screen.getByRole('button', { name: 'Mostrar filtros (2)' })).toBeInTheDocument()
+    expect(cardCodes()).toEqual(before)
+    await userEvent.click(screen.getByRole('button', { name: /^Filtros/ }))
+    const sheet = screen.getByRole('dialog', { name: 'Filtros' })
+    expect(within(sheet).getByRole('radio', { name: 'Originales' })).toBeChecked()
+    expect(within(sheet).queryByRole('button', { name: 'Ocultar filtros' })).toBeNull()
+  })
+})
+
+describe('Misma tarjeta en el catálogo y la portada', () => {
+  const css = readFileSync('src/index.css', 'utf8')
+
+  it('los 6 estantes usan la misma lista y la misma tarjeta que el catálogo', () => {
+    const types = ['album', 'tazo', 'carta', 'otro']
+    const products = PRODUCTS.filter((p) => p.status === 'published').map((p, i) => ({
+      ...p, product_type: types[i % 4], is_most_requested: true, license_type: 'licenciado',
+    }))
+    renderApp('/', { products })
+    const inCatalog = within(grid()).getAllByTestId(/^card-/)[0]
+    for (const id of ['most-requested', 'albums', 'tazos', 'cards', 'others', 'licensed']) {
+      const shelf = screen.getByTestId(`shelf-${id}`)
+      expect(within(shelf).getByTestId('product-grid')).toHaveClass('vv-cards', 'vv-cards-row')
+      for (const card of within(shelf).getAllByTestId(/^shelf-card-/)) {
+        expect(card.className).toBe(inCatalog.className)
+        expect(card.querySelector('.aspect-square').className).toBe(inCatalog.querySelector('.aspect-square').className)
+      }
+    }
+  })
+
+  it('CSS: 2 columnas, 3 desde 768 px y 4 desde 1024 px (nunca más); grilla y estantes miden --card-w', () => {
+    const block = css.slice(css.indexOf('  .vv-cards {'), css.indexOf('  .vv-scroll-x {'))
+    expect([...block.matchAll(/--cols: (\d+)/g)].map((m) => m[1])).toEqual(['2', '3', '4'])
+    expect(block.match(/--card-w: /g)).toHaveLength(1)
+    expect(block).toContain('grid-template-columns: repeat(var(--cols), var(--card-w))')
+    expect(block).toContain('.vv-cards-row > li { flex: 0 0 var(--card-w); }')
+    expect(block).toContain('.vv-cards > li { min-width: 0; }')
+  })
+
+  it('las flechas del estante aparecen solo si hay más por ver y avanzan tarjetas enteras', async () => {
+    renderApp('/')
+    const shelf = screen.getByTestId('shelf-albums')
+    expect(within(shelf).queryByTestId('shelf-arrows')).toBeNull()
+    const row = within(shelf).getByTestId('product-grid')
+    Object.defineProperty(row, 'scrollWidth', { value: 2000 })
+    Object.defineProperty(row, 'clientWidth', { value: 900 })
+    ;[...row.children].forEach((li, i) => Object.defineProperty(li, 'offsetLeft', { value: i * 200 }))
+    row.scrollBy = vi.fn()
+    fireEvent(window, new Event('resize'))
+    expect(within(shelf).getByRole('button', { name: 'Ver anteriores de ÁLBUMES' })).toHaveAttribute('aria-disabled', 'true')
+    await userEvent.click(within(shelf).getByRole('button', { name: 'Ver más de ÁLBUMES' }))
+    expect(row.scrollBy).toHaveBeenCalledWith(expect.objectContaining({ left: 800 }))
+  })
+})
+
 describe('Consola "Nuevos ingresos"', () => {
   it('muestra los últimos publicados con stock, sin preventas', () => {
     expect(heroProducts(PRODUCTS).map((p) => p.code)).toEqual(['NA0001', 'SS0040', 'VR1149', 'DB1082', 'VR1111', 'PK1511', 'DG0018', 'TMP-3f9a1c2b'])
@@ -106,6 +209,8 @@ describe('Consola "Nuevos ingresos"', () => {
   it('consola: pantalla cuadrada y COLECCIONAR con contador', async () => {
     renderApp('/')
     const hero = screen.getByTestId('hero')
+    expect(hero.querySelector('.aspect-square')).toHaveClass('vv-reveal-zone')
+    expect(within(hero).getByTestId('hero-photo-actions')).toHaveClass('vv-reveal')
     expect(hero.querySelector('.aspect-square img')).toHaveClass('h-full', 'w-full', 'object-contain')
     await userEvent.click(within(hero).getByRole('button', { name: 'COLECCIONAR' }))
     expect(within(hero).getByRole('group', { name: /en tus colecciones/ })).toHaveTextContent('1')

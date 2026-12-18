@@ -119,7 +119,7 @@ export default function Hero({ products, className = '' }) {
       {/* Bisel: pantalla cuadrada (como las fotos del catálogo; entra entera, sin franjas ni recortes) */}
       <div className="rounded-[8px] rounded-br-[20px] bg-navy p-2.5">
         <div
-          className="relative mx-auto aspect-square w-full overflow-hidden rounded-[3px] bg-card lg:w-[86%]"
+          className="vv-reveal-zone relative mx-auto aspect-square w-full overflow-hidden rounded-[3px] bg-card lg:w-[86%]"
           onTouchStart={onTouchStart}
           onTouchEnd={onTouchEnd}
         >
@@ -138,9 +138,9 @@ export default function Hero({ products, className = '' }) {
             {pad(index + 1)}/{pad(count)}
           </span>
           {/* ⭐ arriba a la izquierda (el contador 01/08 va a la derecha) */}
-          <FavoriteButton product={current} className="absolute left-0 top-0 z-10" />
+          <FavoriteButton product={current} className="vv-reveal absolute left-0 top-0 z-10" />
           {/* Lupa (visor ampliado) y 3 rayitas (ficha), como en las tarjetas del catálogo */}
-          <div className="absolute bottom-0 right-0 z-10 flex" data-testid="hero-photo-actions">
+          <div className="vv-reveal absolute bottom-0 right-0 z-10 flex" data-testid="hero-photo-actions">
             {images.length > 0 && (
               <button type="button" onClick={() => setViewer(true)} aria-label={t('card.zoom', { title })} title={t('card.zoomShort')} className="vv-img-action">
                 <span><IconZoomIn width="18" height="18" /></span>

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import userEvent from '@testing-library/user-event'
 import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
@@ -166,6 +167,52 @@ describe('Lupa de la tarjeta', () => {
     const viewer = screen.getByRole('dialog', { name: /Imagen ampliada de/ })
     expect(within(viewer).getByTestId('viewer-counter')).toHaveTextContent('2/2')
     expect(within(viewer).getByRole('img', { name: /foto 2 de 2/ })).toHaveAttribute('src', p.images[1].full)
+  })
+})
+
+describe('Botones sobre la foto: solo al pasar el cursor', () => {
+  const css = readFileSync('src/index.css', 'utf8')
+
+  it('estrella, lupa y 3 rayitas llevan .vv-reveal dentro de la zona de la tarjeta', () => {
+    const card = renderCard({ ...byCode('VR1111'), id: 'p-1' })
+    expect(card).toHaveClass('vv-reveal-zone')
+    expect(within(card).getByTestId('photo-actions')).toHaveClass('vv-reveal')
+    expect(within(card).getByTestId('fav-VR1111')).toHaveClass('vv-reveal', 'vv-fav')
+  })
+
+  it('al marcar favorito la estrella queda en data-on="true" (siempre visible) y la lupa no', async () => {
+    const card = renderCard({ ...byCode('VR1111'), id: 'p-1' })
+    const star = within(card).getByTestId('fav-VR1111')
+    expect(star).toHaveAttribute('data-on', 'false')
+    await userEvent.click(star)
+    expect(star).toHaveAttribute('data-on', 'true')
+    expect(within(card).getByTestId('photo-actions')).not.toHaveAttribute('data-on')
+  })
+
+  it('CSS: se ocultan solo con (hover: hover); cursor, Tab y favorito los muestran (un clic no los deja pegados)', () => {
+    const start = css.indexOf('.vv-reveal { opacity: 0')
+    expect(css.split('.vv-reveal { opacity: 0')).toHaveLength(2)
+    expect(css.slice(0, start).trimEnd().endsWith('@media (hover: hover) {')).toBe(true)
+    const block = css.slice(start, css.indexOf('.vv-btn:disabled', start))
+    for (const rule of ['.vv-lift-zone:hover .vv-reveal', '.vv-reveal-zone:hover .vv-reveal', '.vv-reveal-zone:has(:focus-visible) .vv-reveal', ".vv-reveal.vv-fav[data-on='true']"]) {
+      expect(block).toContain(rule)
+    }
+    // :focus-within solo como respaldo para navegadores sin :has()
+    expect(block.split(':focus-within')).toHaveLength(2)
+    expect(block).toMatch(/@supports not selector\(:has\(\*\)\) \{\s*\.vv-reveal-zone:focus-within/)
+  })
+})
+
+describe('Alto de la tarjeta', () => {
+  it('reserva el mismo espacio para título, precio y aviso, los tenga o no', () => {
+    const heights = (code) => {
+      const card = renderCard(byCode(code))
+      const title = within(card).getByRole('heading', { level: 3 })
+      return [title.className, ...[...title.nextElementSibling.children].map((el) => el.className)]
+    }
+    const base = heights('DB1082') // sin descuento ni aviso de stock
+    expect(base.join(' ')).toMatch(/min-h-\[4\.125em\].*h-\[52px\].*h-\[26px\]/)
+    for (const code of ['VR1149', 'VR1111', 'PV0001', 'PV0002', 'CZ0010', 'TMP-3f9a1c2b']) expect(heights(code)).toEqual(base)
   })
 })
 

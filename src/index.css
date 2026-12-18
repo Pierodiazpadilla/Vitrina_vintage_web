@@ -263,6 +263,20 @@ body {
   @media (hover: hover) {
     .vv-img-action:hover > span { background: var(--color-navy); color: var(--color-card); }
   }
+  /* Botones sobre la foto (estrella, lupa, 3 rayitas): con cursor, solo al pasar o al llegar con Tab
+     (:focus-visible: un clic del mouse no los deja pegados).
+     En pantallas táctiles no se ocultan nunca, y la estrella de un favorito queda siempre a la vista. */
+  @media (hover: hover) {
+    .vv-reveal { opacity: 0; transition: opacity 120ms ease-out; }
+    .vv-lift-zone:hover .vv-reveal,
+    .vv-reveal-zone:hover .vv-reveal,
+    .vv-reveal.vv-fav[data-on='true'] { opacity: 1; }
+    /* Aparte: un navegador sin :has() descartaría la regla entera */
+    .vv-reveal-zone:has(:focus-visible) .vv-reveal { opacity: 1; }
+    @supports not selector(:has(*)) {
+      .vv-reveal-zone:focus-within .vv-reveal { opacity: 1; }
+    }
+  }
   .vv-btn:disabled,
   .vv-btn[aria-disabled='true'] {
     background: var(--color-navy-tint);
@@ -398,6 +412,53 @@ body {
     padding-bottom: 0.375rem;
     font-size: 0.875rem;
   }
+
+  /* ── Tarjetas de producto: un solo ancho para toda la tienda ──
+     --card-w = una columna del catálogo de 4 con los filtros visibles (ancho de la página − panel − separaciones).
+     El catálogo con filtros ocultos y los estantes descuentan el mismo panel, así la tarjeta no cambia de tamaño. */
+  .vv-cards {
+    --aside-w: 0px;
+    --aside-gap: 0px;
+    --cols: 2;
+    --gap: 0.75rem;
+    --card-w: calc((100% - var(--aside-w) - var(--aside-gap) - (var(--cols) - 1) * var(--gap)) / var(--cols));
+    gap: var(--gap);
+  }
+  .vv-cards-grid {
+    display: grid;
+    grid-template-columns: repeat(var(--cols), var(--card-w));
+    justify-content: center;
+  }
+  /* Estantes: una fila que llega a los bordes de la página; el relleno vertical deja sitio a la sombra y al salto del hover */
+  .vv-cards-row {
+    @apply -mx-4 flex overflow-x-auto px-4 pb-4 pt-2 md:-mx-6 md:px-6 lg:-mx-8 lg:px-8;
+  }
+  .vv-cards > li { min-width: 0; } /* un texto que no se parte ("LLEGA: …") no ensancha su tarjeta */
+  .vv-cards-row > li { flex: 0 0 var(--card-w); }
+  /* Celular: 8 px menos por tarjeta para que asome la tercera e invite a deslizar */
+  @media (max-width: 639.98px) {
+    .vv-cards-row > li { flex-basis: calc(var(--card-w) - 8px); }
+  }
+  @media (min-width: 640px) {
+    .vv-cards { --gap: 1.25rem; }
+  }
+  @media (min-width: 768px) {
+    .vv-cards { --cols: 3; }
+  }
+  @media (min-width: 1024px) {
+    .vv-cards { --cols: 4; }
+    .vv-cards, .vv-catalog { --aside-w: 200px; --aside-gap: 20px; }
+    .vv-catalog {
+      display: grid;
+      grid-template-columns: var(--aside-w) minmax(0, 1fr);
+      column-gap: var(--aside-gap);
+    }
+  }
+  @media (min-width: 1280px) {
+    .vv-cards, .vv-catalog { --aside-w: 240px; --aside-gap: 28px; }
+  }
+  /* Con el panel al lado, el ancho disponible ya lo trae descontado */
+  .vv-cards.vv-cards-beside { --aside-w: 0px; --aside-gap: 0px; }
 
   .vv-scroll-x {
     scrollbar-width: none;

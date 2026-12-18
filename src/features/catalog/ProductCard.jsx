@@ -88,7 +88,7 @@ export default function ProductCard({ product, priority = false, testIdPrefix = 
     <>
     <article
       {...swipe}
-      className={`vv-box vv-lift relative flex h-full flex-col overflow-hidden ${sold ? 'opacity-75' : ''}`}
+      className={`vv-box vv-lift vv-reveal-zone relative flex h-full flex-col overflow-hidden ${sold ? 'opacity-75' : ''}`}
       data-testid={`${testIdPrefix}-${product.code}`}
     >
       {/* Mismo cuadro de foto en todas las tarjetas: los avisos van encima, sin empujarlo */}
@@ -103,7 +103,7 @@ export default function ProductCard({ product, priority = false, testIdPrefix = 
           <ProductImage
             image={image}
             alt=""
-            sizes="(min-width: 1024px) 25vw, 50vw"
+            sizes="(min-width: 1024px) 20vw, (min-width: 768px) 33vw, 50vw"
             priority={priority}
             className={`h-full w-full object-contain ${sold ? 'grayscale' : ''}`}
           />
@@ -116,10 +116,11 @@ export default function ProductCard({ product, priority = false, testIdPrefix = 
           )}
         </Link>
         {multi && <PhotoControls count={images.length} index={index} onPick={setPhoto} />}
-        {/* ⭐ arriba a la derecha (los avisos comerciales van a la izquierda) */}
-        <FavoriteButton product={product} className="absolute right-0 top-0 z-20" />
+        {/* Con cursor, la estrella, la lupa y las 3 rayitas aparecen al pasar o enfocar (.vv-reveal); en táctil, siempre.
+            ⭐ arriba a la derecha (los avisos comerciales van a la izquierda); si ya es favorito no se oculta */}
+        <FavoriteButton product={product} className="vv-reveal absolute right-0 top-0 z-20" />
         {/* Lupa (imagen ampliada) y 3 rayitas (ficha completa), juntas abajo a la derecha de la foto */}
-        <div className="absolute bottom-0 right-0 z-20 flex" data-testid="photo-actions">
+        <div className="vv-reveal absolute bottom-0 right-0 z-20 flex" data-testid="photo-actions">
           {images.length > 0 && (
             <button
               type="button"
@@ -148,18 +149,23 @@ export default function ProductCard({ product, priority = false, testIdPrefix = 
       </div>
 
       <div className="flex flex-1 flex-col gap-1.5 p-2.5 sm:p-3">
-        <h3 className="line-clamp-3 break-words font-title text-[15px] font-semibold leading-snug text-navy">
-          <Link to={href} {...quickView(product.code)} className="after:absolute after:inset-0 after:content-['']">
+        {/* Alto fijo (título 2 líneas, 3 donde la tarjeta es angosta; precio 2, aviso 1): todas las tarjetas miden lo mismo tengan o no cada dato */}
+        <h3 className="line-clamp-3 min-h-[4.125em] break-words sm:line-clamp-2 sm:min-h-[2.75em] lg:line-clamp-3 lg:min-h-[4.125em] xl:line-clamp-2 xl:min-h-[2.75em] font-title text-[15px] font-semibold leading-snug text-navy">
+          <Link to={href} {...quickView(product.code)} title={title} className="after:absolute after:inset-0 after:content-['']">
             {title}
           </Link>
         </h3>
 
         <div className="mt-auto space-y-1 pt-1">
-          <Price product={product} />
-          <EtaBadge product={product} />
-          {stock && !sold && (
-            <Sticker tone={stock.tone === 'warm' ? 'warm' : 'plain'} mono>{stockText(t, stock, product)}</Sticker>
-          )}
+          <div className="flex h-[52px] flex-col justify-end">
+            <Price product={product} stacked />
+          </div>
+          <div className="flex h-[26px] items-center">
+            <EtaBadge product={product} />
+            {stock && !sold && (
+              <Sticker tone={stock.tone === 'warm' ? 'warm' : 'plain'} mono>{stockText(t, stock, product)}</Sticker>
+            )}
+          </div>
         </div>
 
         {/* COLECCIONAR (o su contador) queda por encima del enlace que cubre la tarjeta */}

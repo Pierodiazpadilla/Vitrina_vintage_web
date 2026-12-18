@@ -5,7 +5,7 @@
 // Todo a ancho completo con margen lateral chico (px-4 · md:px-6 · lg:px-8).
 // Con una búsqueda activa (?q=) la portada se limpia: sin banners, consola ni estantes; arriba el encabezado
 // "Resultados de búsqueda para: …" y debajo el catálogo filtrado con todos sus filtros.
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useCatalog } from '../lib/catalogContext.jsx'
 import { subcategoryIndex, useCategoryList, withSubcategorySlugs } from '../lib/categories.js'
@@ -15,6 +15,7 @@ import { homeShelves, paginate } from '../shared/homeSections.js'
 import { generalMessage, waLink } from '../shared/whatsapp.js'
 import { IconArrow } from '../features/layout/icons.jsx'
 import { useLocale } from '../lib/locale.jsx'
+import { safeSession } from '../lib/storage.js'
 import Hero, { HeroSkeleton } from '../features/catalog/Hero.jsx'
 import BannerCarousel from '../features/catalog/BannerCarousel.jsx'
 import CategoryTiles from '../features/catalog/CategoryTiles.jsx'
@@ -22,10 +23,16 @@ import ProductGrid from '../features/catalog/ProductGrid.jsx'
 import ProductShelf from '../features/catalog/ProductShelf.jsx'
 import Pagination from '../features/catalog/Pagination.jsx'
 import LoadingFace from '../features/catalog/LoadingFace.jsx'
-import { FilterFields, FilterSheet, FilterToolbar } from '../features/catalog/Filters.jsx'
+import { FilterAsideHeader, FilterFields, FilterSheet, FilterToolbar } from '../features/catalog/Filters.jsx'
 
 /** Margen lateral de todas las secciones de ancho completo. */
 export const PAGE_X = 'w-full px-4 md:px-6 lg:px-8'
+
+/** Panel de filtros de PC oculto (preferencia de la pestaña). */
+export const FILTERS_HIDDEN_KEY = 'vv:filters-hidden'
+const ASIDE_ID = 'filtros-catalogo'
+/** "Ocultar" y "Mostrar filtros" nunca están a la vez: comparten id para devolverles el foco. */
+const ASIDE_TOGGLE_ID = 'filtros-catalogo-boton'
 
 /** Con búsqueda y sin orden elegido se respeta la relevancia (código exacto primero). */
 export function visibleProducts(products, filters) {
@@ -86,6 +93,19 @@ export default function Home() {
   const { t } = useLocale()
   const [params, setParams] = useSearchParams()
   const [sheetOpen, setSheetOpen] = useState(false)
+  const [asideOpen, setAsideOpen] = useState(() => safeSession.get(FILTERS_HIDDEN_KEY, false) !== true)
+  const asideToggled = useRef(false)
+  const toggleAside = () => {
+    safeSession.set(FILTERS_HIDDEN_KEY, asideOpen)
+    asideToggled.current = true
+    setAsideOpen(!asideOpen)
+  }
+  // El botón pulsado desaparece: el foco pasa al que lo reemplaza (teclado y lectores de pantalla)
+  useEffect(() => {
+    if (!asideToggled.current) return
+    asideToggled.current = false
+    document.getElementById(ASIDE_TOGGLE_ID)?.focus({ preventScroll: true })
+  }, [asideOpen])
   const filters = useMemo(() => filtersFromParams(params), [params])
   const results = useMemo(() => visibleProducts(products, filters), [products, filters])
   const { page, pages, items } = paginate(results, params.get('page'))
@@ -139,19 +159,25 @@ export default function Home() {
         <h2 id="catalogo-title" className="vv-section-title">{t('home.catalog')}</h2>
         <hr className="vv-divider mb-5 mt-3" />
 
-        <div className="lg:grid lg:grid-cols-[240px_1fr] lg:gap-8">
-          <aside className="hidden lg:block" aria-label={t('home.filters')}>
-            <div className="sticky top-28">
-              <FilterFields filters={filters} onChange={onChange} products={products} />
-            </div>
-          </aside>
+        <div className={asideOpen ? 'vv-catalog' : ''}>
+          {asideOpen && (
+            <aside id={ASIDE_ID} className="hidden min-w-0 lg:block" aria-label={t('home.filters')}>
+              <div className="sticky top-28">
+                <FilterAsideHeader buttonId={ASIDE_TOGGLE_ID} asideId={ASIDE_ID} onHide={toggleAside} />
+                <FilterFields filters={filters} onChange={onChange} products={products} />
+              </div>
+            </aside>
+          )}
 
-          <div className="space-y-5">
+          <div className="min-w-0 space-y-5">
             <FilterToolbar
               filters={filters}
               onChange={onChange}
               resultCount={results.length}
               onOpenSheet={() => setSheetOpen(true)}
+              asideOpen={asideOpen}
+              onShowAside={toggleAside}
+              showButtonId={ASIDE_TOGGLE_ID}
             />
             <div className="min-h-[60vh] space-y-6" data-testid="catalog-results">
             {loadingFirst ? (
@@ -166,7 +192,7 @@ export default function Home() {
               </div>
             ) : results.length ? (
               <>
-                <ProductGrid products={items} />
+                <ProductGrid products={items} besideFilters={asideOpen} />
                 <Pagination page={page} pages={pages} onPage={onPage} />
               </>
             ) : (

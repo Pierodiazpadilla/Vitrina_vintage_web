@@ -244,14 +244,50 @@ export function FilterSheet({ open, onClose, resultCount, ...fieldProps }) {
   )
 }
 
-/** Barra superior del catálogo: contador, filtros (móvil), orden y vendidos. */
-export function FilterToolbar({ filters, onChange, resultCount, onOpenSheet }) {
+/** Cabecera de la columna de filtros de PC: título y botón para ocultarla. */
+export function FilterAsideHeader({ buttonId, asideId, onHide }) {
+  const { t } = useLocale()
+  return (
+    <div className="flex items-center justify-between gap-2 pb-3">
+      <h3 className="font-title text-lg font-bold">{t('filters.button')}</h3>
+      <button
+        id={buttonId}
+        type="button"
+        onClick={onHide}
+        aria-expanded="true"
+        aria-controls={asideId}
+        aria-label={t('filters.hide')}
+        title={t('filters.hide')}
+        className="vv-btn vv-btn-ghost gap-1.5 px-3 text-sm"
+      >
+        <span aria-hidden="true">«</span> {t('filters.hideShort')}
+      </button>
+    </div>
+  )
+}
+
+/**
+ * Barra superior del catálogo: "Mostrar filtros" (PC, solo con la columna oculta), contador, filtros (móvil),
+ * orden y vendidos.
+ */
+export function FilterToolbar({ filters, onChange, resultCount, onOpenSheet, asideOpen, onShowAside, showButtonId }) {
   const { t, options } = useLocale()
   const chips = activeChips(filters, options, useCategoryList())
   const sortId = useId()
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
+        {!asideOpen && (
+          <button
+            id={showButtonId}
+            type="button"
+            onClick={onShowAside}
+            aria-expanded="false"
+            className="vv-btn vv-btn-ghost mr-2 hidden px-3 text-sm lg:inline-flex"
+          >
+            <IconFilter /> {t('filters.show')}{chips.length > 0 && <span className="font-mono">({chips.length})</span>}
+          </button>
+        )}
         <p className="mr-auto font-mono text-sm text-muted" aria-live="polite">
           {t('count.products', { n: resultCount })}
         </p>

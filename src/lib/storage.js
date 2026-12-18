@@ -1,9 +1,9 @@
 // localStorage que nunca rompe la página: navegadores in-app (Instagram/TikTok),
 // modo privado o cuota llena simplemente dejan de persistir.
-export const safeStorage = {
+const safe = (area) => ({
   get(key, fallback) {
     try {
-      const raw = globalThis.localStorage?.getItem(key)
+      const raw = globalThis[area]?.getItem(key)
       return raw == null ? fallback : JSON.parse(raw)
     } catch {
       return fallback
@@ -11,16 +11,20 @@ export const safeStorage = {
   },
   set(key, value) {
     try {
-      globalThis.localStorage?.setItem(key, JSON.stringify(value))
+      globalThis[area]?.setItem(key, JSON.stringify(value))
     } catch {
       // sin persistencia: la página sigue funcionando en memoria
     }
   },
   remove(key) {
     try {
-      globalThis.localStorage?.removeItem(key)
+      globalThis[area]?.removeItem(key)
     } catch {
       // nada que limpiar
     }
   },
-}
+})
+
+export const safeStorage = safe('localStorage')
+/** Igual, pero solo dura mientras la pestaña está abierta. */
+export const safeSession = safe('sessionStorage')
