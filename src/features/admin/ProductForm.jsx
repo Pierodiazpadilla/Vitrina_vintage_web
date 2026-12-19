@@ -4,12 +4,12 @@
 // Etiquetas, licencia y época sincronizan en segundo plano sus filtros de catalog_filters (grupos estado,
 // licencia y epoca); en "Filtros adicionales" solo se eligen los demás.
 import { createContext, useContext, useEffect, useState } from 'react'
-import { PriceBadge, TAG_LABELS } from '../catalog/Badges.jsx'
+import { TAG_LABELS } from '../catalog/Badges.jsx'
 import { LICENSE_LABEL_KEYS, LICENSE_TYPES, isOriginalFor, licenseOf } from '../../shared/license.js'
 import { useLocale } from '../../lib/locale.jsx'
 import ComplementarySelector from './ComplementarySelector.jsx'
 import { useTaxonomy } from './taxonomy.jsx'
-import { BADGE_LABEL_MAX, BADGE_MODES, badgeModeOf, priceBadge } from '../../shared/priceBadge.js'
+import BadgeBuilder from './BadgeBuilder.jsx'
 import {
   DEFAULT_PRODUCT_TYPE, PRODUCT_TYPES, PRODUCT_TYPE_KEYS, categoryOptions, groupFilters, isBuiltinFilter,
   subcategoryOptions, syncBuiltinFilters, taxonName,
@@ -162,45 +162,6 @@ function MostRequestedToggle({ checked, onChange }) {
       />
       <span aria-hidden="true">{t('admin.mostRequested.short')}</span>
     </label>
-  )
-}
-
-/** Etiqueta bajo el precio: modo, su dato (fecha o texto) y cómo se verá en la tarjeta. */
-function BadgePicker({ value, set, input, inputClass }) {
-  const { t } = useLocale()
-  const mode = badgeModeOf(value)
-  const preview = { ...value, status: 'published' }
-  return (
-    <div className="grid gap-3 rounded-brand bg-card p-3 sm:grid-cols-12" style={{ border: 'var(--border-hard)' }} data-testid="badge-picker">
-      <Field label={t('admin.badge.label')} span={6}>
-        <select value={mode} onChange={(e) => set({ badge_mode: e.target.value })} className={inputClass}>
-          {BADGE_MODES.map((m) => <option key={m} value={m}>{t(`admin.badge.mode.${m}`)}</option>)}
-        </select>
-      </Field>
-      {(value.is_preorder || mode === 'preorder') && (
-        <Field label={t('admin.badge.eta')} span={6} hint={t('admin.badge.etaHint')}>
-          {input('preorder_eta', { type: 'text', placeholder: '15 ene' })}
-        </Field>
-      )}
-      {mode === 'custom' && (
-        <>
-          <Field label={t('admin.badge.text')} span={6} hint={t('admin.badge.textHint', { n: BADGE_LABEL_MAX })}>
-            {input('badge_label', { type: 'text', maxLength: BADGE_LABEL_MAX, placeholder: t('admin.badge.placeholder') })}
-          </Field>
-          <Field label={t('admin.badge.textEn')} span={6}>
-            {input('badge_label_en', { type: 'text', maxLength: BADGE_LABEL_MAX, placeholder: t('admin.badge.placeholderEn') })}
-          </Field>
-        </>
-      )}
-      <div className="sm:col-span-12" data-testid="badge-preview">
-        <span className="mb-1 block text-xs text-muted">{t('admin.badge.preview')}</span>
-        {/* mismo ancho útil que una tarjeta a 360 px */}
-        <div className="vv-badge-row flex h-[26px] w-[134px] items-center">
-          {priceBadge(preview) ? <PriceBadge product={preview} /> : <span className="text-xs text-muted">{t('admin.badge.empty')}</span>}
-        </div>
-        {mode === 'preorder' && !value.is_preorder && <p className="mt-1 text-xs font-bold">{t('admin.badge.notPreorder')}</p>}
-      </div>
-    </div>
   )
 }
 
@@ -370,7 +331,7 @@ export default function ProductForm({ value, onChange, errors = [], compact = fa
         </label>
       </div>
 
-      <BadgePicker value={value} set={set} input={input} inputClass={inputClass} />
+      <BadgeBuilder key={value.id ?? 'new'} value={value} set={set} inputClass={inputClass} />
       {value.courtesy && <CourtesyToggle value={value.courtesy} onChange={(courtesy) => set({ courtesy })} inputClass={inputClass} />}
 
       <Accordion title={t('admin.form.tagsState')} summary={tagSummary || t('admin.form.none')} testId="tags-accordion">

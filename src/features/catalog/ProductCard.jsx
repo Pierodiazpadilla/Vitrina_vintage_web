@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { OverlayBadges, PriceBadge } from './Badges.jsx'
+import { OverlayBadges, PriceBadges } from './Badges.jsx'
 import Price from './Price.jsx'
 import ProductImage, { ProtectLayer } from './ProductImage.jsx'
 import CartButton from './CartButton.jsx'
@@ -142,25 +142,18 @@ export default function ProductCard({ product, priority = false, testIdPrefix = 
         </div>
       </div>
 
-      <div className="flex flex-1 flex-col gap-1.5 p-2.5 sm:p-3">
-        {/* Alto fijo (título 2 líneas, 3 donde la tarjeta es angosta; precio 2, aviso 1): todas las tarjetas miden lo mismo tengan o no cada dato */}
-        <h3 className="line-clamp-3 min-h-[4.125em] break-words sm:line-clamp-2 sm:min-h-[2.75em] lg:line-clamp-3 lg:min-h-[4.125em] xl:line-clamp-2 xl:min-h-[2.75em] font-title text-[15px] font-semibold leading-snug text-navy">
+      <div className="flex flex-1 flex-col p-2.5 sm:p-3">
+        {/* Nombre → precio → etiquetas, juntos: lo que sobre en la fila queda debajo, antes del botón */}
+        <h3 className="line-clamp-3 break-words sm:line-clamp-2 lg:line-clamp-3 xl:line-clamp-2 font-title text-[15px] font-semibold leading-snug text-navy">
           <Link to={href} {...quickView(product.code)} title={title} className="after:absolute after:inset-0 after:content-['']">
             {title}
           </Link>
         </h3>
+        <div className="mt-1.5"><Price product={product} size="card" /></div>
+        <PriceBadges product={product} className="mt-1.5" />
 
-        <div className="mt-auto space-y-1 pt-1">
-          <div className="flex h-[52px] flex-col justify-end">
-            <Price product={product} stacked />
-          </div>
-          <div className="vv-badge-row flex h-[26px] min-w-0 items-center" data-testid="badge-row">
-            <PriceBadge product={product} />
-          </div>
-        </div>
-
-        {/* COLECCIONAR (o su contador) queda por encima del enlace que cubre la tarjeta */}
-        <div className="relative z-10 pt-1">
+        {/* mt-auto: los botones de una fila quedan alineados. Por encima del enlace que cubre la tarjeta */}
+        <div className="relative z-10 mt-auto pt-2.5">
           <CartButton product={product} compact className="w-full px-1 text-[13px] uppercase tracking-wide sm:px-2 sm:text-sm" />
         </div>
       </div>

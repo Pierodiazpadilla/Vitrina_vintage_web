@@ -35,6 +35,7 @@ describe('PUBLIC_COLUMNS', () => {
       'editorial', 'year', 'weight', 'extras', 'variants', 'stock', 'featured_rank', 'is_preorder', 'preorder_eta',
       'images', 'status', 'published_at', 'title_en', 'extras_en', 'condition_en', 'complementary_product_ids',
       'product_type', 'is_most_requested', 'subcategory_id', 'filter_ids', 'badge_mode', 'badge_label', 'badge_label_en',
+      'custom_badges', 'show_auto_badge', 'auto_badge_variant',
     ])
   })
   it('never exposes internal columns', () => {

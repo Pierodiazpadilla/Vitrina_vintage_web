@@ -3,8 +3,14 @@ import userEvent from '@testing-library/user-event'
 import { fakeApi, renderAdmin } from './adminHelpers.jsx'
 
 async function setup(api = fakeApi()) {
-  renderAdmin('/admin/configuracion', { api })
-  await screen.findByRole('heading', { name: 'CONFIGURACIÓN' }, { timeout: 5000 })
+  renderAdmin('/admin/ajustes/tipo-de-cambio', { api })
+  await screen.findByRole('heading', { name: 'TIPO DE CAMBIO' }, { timeout: 5000 })
+  return api
+}
+
+async function setupLook(api = fakeApi()) {
+  renderAdmin('/admin/diseno/apariencia', { api })
+  await screen.findByRole('heading', { name: 'Apariencia' }, { timeout: 5000 })
   return api
 }
 
@@ -15,8 +21,8 @@ const rateInput = () => screen.getByLabelText('Soles por 1 dólar')
 describe('Admin → Configuración (tipo de cambio)', () => {
   it('aparece en la navegación y muestra el valor actual con su ejemplo', async () => {
     await setup()
-    expect(within(screen.getByRole('navigation', { name: 'Panel' })).getByRole('link', { name: 'Configuración' }))
-      .toHaveAttribute('href', '/admin/configuracion')
+    expect(within(screen.getByRole('navigation', { name: 'Subpestañas de Envíos y Ajustes' })).getByRole('link', { name: 'Tipo de cambio' }))
+      .toHaveAttribute('href', '/admin/ajustes/tipo-de-cambio')
     expect(rateInput()).toHaveValue('3.75')
     expect(screen.getByTestId('rate-example')).toHaveTextContent('S/ 100.00 = $ 26.67 USD')
     // sin cambios no hay nada que guardar
@@ -63,9 +69,9 @@ describe('Admin → Configuración (tipo de cambio)', () => {
   })
 })
 
-describe('Admin → Configuración (apariencia)', () => {
+describe('Admin → Apariencia', () => {
   it('alterna la mascota entre navideña y normal', async () => {
-    const api = await setup()
+    const api = await setupLook()
     const christmas = screen.getByRole('button', { name: 'Versión navideña' })
     const normal = screen.getByRole('button', { name: 'Versión normal' })
     expect(christmas).toHaveAttribute('aria-pressed', 'true')
@@ -79,7 +85,7 @@ describe('Admin → Configuración (apariencia)', () => {
   })
 
   it('fondos: lista los predeterminados y los subidos, con el activo marcado', async () => {
-    await setup()
+    await setupLook()
     const list = within(await screen.findByRole('list', { name: 'Fondos disponibles' }))
     expect(list.getAllByRole('listitem')).toHaveLength(3)
     expect(screen.getByTestId('background-current')).toHaveTextContent('Fondo activo: Fondo Nieve.')
@@ -91,7 +97,7 @@ describe('Admin → Configuración (apariencia)', () => {
   })
 
   it('fondos: activar uno deja solo ese activo; "Usar fondo base" desactiva todos', async () => {
-    const api = await setup()
+    const api = await setupLook()
     const list = within(await screen.findByRole('list', { name: 'Fondos disponibles' }))
     await userEvent.click(list.getByRole('button', { name: 'Activar el fondo Fondo Navidad' }))
     await waitFor(() => expect(api.activateBackground).toHaveBeenCalledWith('bg-navidad'))
@@ -106,7 +112,7 @@ describe('Admin → Configuración (apariencia)', () => {
   })
 
   it('fondos: sube uno nuevo con nombre y elimina uno subido (con confirmación)', async () => {
-    const api = await setup()
+    const api = await setupLook()
     await screen.findByRole('list', { name: 'Fondos disponibles' })
     expect(screen.getByRole('button', { name: 'Subir fondo' })).toBeDisabled()
     const file = new File(['x'], 'fondo.png', { type: 'image/png' })
@@ -124,7 +130,7 @@ describe('Admin → Configuración (apariencia)', () => {
   })
 
   it('fondos: un error al activar se muestra en pantalla', async () => {
-    await setup(fakeApi({ activateBackground: vi.fn(async () => { throw new Error('Solo el administrador puede cambiar el fondo.') }) }))
+    await setupLook(fakeApi({ activateBackground: vi.fn(async () => { throw new Error('Solo el administrador puede cambiar el fondo.') }) }))
     const list = within(await screen.findByRole('list', { name: 'Fondos disponibles' }))
     await userEvent.click(list.getByRole('button', { name: 'Activar el fondo Fondo Navidad' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Solo el administrador puede cambiar el fondo.')

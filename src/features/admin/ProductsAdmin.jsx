@@ -1,5 +1,6 @@
 // Listado del panel: búsqueda (incluye borradores y ocultos), vendido, stock, destacar, editar y fotos.
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { searchProducts } from '../../shared/search.js'
 import { STATUSES, useAdminApi } from './adminApi.js'
 import { appendUnique, removedImages } from '../../shared/imageList.js'
@@ -241,6 +242,7 @@ function Row({ row, api, onUpdated, onDeleted, onCreated }) {
 
 export default function ProductsAdmin() {
   const api = useAdminApi()
+  const { t } = useLocale()
   const [rows, setRows] = useState(null)
   const [error, setError] = useState(null)
   const [q, setQ] = useState('')
@@ -273,6 +275,7 @@ export default function ProductsAdmin() {
           </select>
         </label>
         <p className="font-mono text-sm text-muted">{shown.length} de {rows.length}</p>
+        <Link to="/admin/catalogo/nuevo" className="vv-btn vv-btn-primary">{t('admin.nav.newProduct')}</Link>
       </div>
       <ul className="space-y-3">
         {shown.map((row) => (

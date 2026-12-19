@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { fakeApi, renderAdmin } from './adminHelpers.jsx'
 
 async function setup(api = fakeApi()) {
-  renderAdmin('/admin/taxonomia', { api })
+  renderAdmin('/admin/catalogo/categorias', { api })
   await screen.findByRole('heading', { name: 'CATEGORÍAS Y FILTROS' }, { timeout: 5000 })
   return api
 }
@@ -11,11 +11,11 @@ async function setup(api = fakeApi()) {
 const tab = (name) => screen.getByRole('button', { name })
 const newForm = (name) => within(screen.getByRole('form', { name }))
 
-describe('/admin/taxonomia', () => {
+describe('/admin/catalogo/categorias', () => {
   it('aparece en la navegación y lista las categorías de la base', async () => {
     await setup()
-    expect(within(screen.getByRole('navigation', { name: 'Panel' })).getByRole('link', { name: 'Categorías y filtros' }))
-      .toHaveAttribute('href', '/admin/taxonomia')
+    expect(within(screen.getByRole('navigation', { name: 'Subpestañas de Catálogo' })).getByRole('link', { name: 'Categorías y filtros' }))
+      .toHaveAttribute('href', '/admin/catalogo/categorias')
     expect(tab('Categorías')).toHaveAttribute('aria-pressed', 'true')
     const list = within(screen.getByRole('list', { name: 'Categorías' }))
     expect(list.getByText('Fútbol')).toBeInTheDocument()

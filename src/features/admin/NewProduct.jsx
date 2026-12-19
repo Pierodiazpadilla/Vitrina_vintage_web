@@ -11,6 +11,7 @@ import * as browserOcr from './browserOcr.js'
 import ProductForm from './ProductForm.jsx'
 import PhotoEditor from './PhotoEditor.jsx'
 import { licenseFromBool } from '../../shared/license.js'
+import { useLocale } from '../../lib/locale.jsx'
 import { courtesyForm } from '../../shared/courtesies.js'
 
 const isImage = (f) => f.type.startsWith('image/') || /\.(jpe?g|png|webp|heic)$/i.test(f.name)
@@ -41,9 +42,9 @@ export function formFromOcr(reads, md5s) {
     stock: 1,
     is_preorder: false,
     preorder_eta: '',
-    badge_mode: 'auto',
-    badge_label: '',
-    badge_label_en: '',
+    custom_badges: [],
+    show_auto_badge: true,
+    auto_badge_variant: null,
     courtesy: courtesyForm(null),
     raw_ocr_text: raw,
     ocr_warnings: parsed.warnings ?? [],
@@ -54,6 +55,7 @@ export function formFromOcr(reads, md5s) {
 
 export default function NewProduct() {
   const api = useAdminApi()
+  const { t } = useLocale()
   const [items, setItems] = useState([]) // { file, md5, url }
   const [progress, setProgress] = useState(null)
   const [form, setForm] = useState(null)
@@ -184,7 +186,7 @@ export default function NewProduct() {
         {done.warning && <p role="alert" className="mt-3 font-bold">{done.warning}</p>}
         <div className="mt-6 flex flex-col gap-2">
           <button type="button" onClick={reset} className="vv-btn vv-btn-primary">Subir otro producto</button>
-          <Link to="/admin/productos" className="vv-btn vv-btn-ghost">Ver productos</Link>
+          <Link to="/admin/catalogo/productos" className="vv-btn vv-btn-ghost">Ver productos</Link>
         </div>
       </main>
     )
@@ -192,7 +194,10 @@ export default function NewProduct() {
 
   return (
     <main className="mx-auto max-w-5xl space-y-6 px-4 pb-28 pt-6 lg:pb-10">
-      <h1 className="font-display text-2xl">NUEVO PRODUCTO</h1>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="font-display text-2xl">NUEVO PRODUCTO</h1>
+        <Link to="/admin/catalogo/productos" className="vv-btn vv-btn-ghost text-sm">{t('admin.nav.backToProducts')}</Link>
+      </div>
 
       <div className="flex flex-wrap gap-2">
         <label className="vv-btn vv-btn-primary cursor-pointer">

@@ -1,6 +1,6 @@
 // Revisión rápida de borradores: foto + formulario prellenado, "Aprobar y siguiente" y atajos.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useOutletContext } from 'react-router-dom'
 import { validateForPublish } from '../../shared/validation.js'
 import { folderOf, useAdminApi } from './adminApi.js'
 import ProductForm from './ProductForm.jsx'
@@ -54,6 +54,12 @@ export default function ReviewQueue() {
   useEffect(() => {
     api.listDrafts().then(setDrafts, (e) => setLoadError(e.message))
   }, [api])
+
+  // El contador de la subpestaña baja al aprobar u ocultar, sin volver a preguntar a la base.
+  const { setDraftCount } = useOutletContext()
+  useEffect(() => {
+    if (drafts) setDraftCount(drafts.length)
+  }, [drafts, setDraftCount])
 
   const folders = useMemo(() => [...new Set((drafts ?? []).map(folderOf))].sort(), [drafts])
   const queue = useMemo(() => (drafts ?? []).filter((r) => {
@@ -261,7 +267,7 @@ export default function ReviewQueue() {
           <p className="font-display text-4xl" aria-hidden="true">^ ^</p>
           <h1 className="mt-3 font-title text-xl font-bold">No hay borradores por revisar</h1>
           <p className="mt-1 text-muted">Importa más fotos o sube un producto nuevo.</p>
-          <Link to="/admin/nuevo" className="vv-btn vv-btn-primary mt-4">Nuevo producto</Link>
+          <Link to="/admin/catalogo/nuevo" className="vv-btn vv-btn-primary mt-4">Nuevo producto</Link>
         </div>
       </main>
     )

@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { CART_KEY, CartProvider } from '../../src/features/cart/cartStore.js'
 import ProductCard from '../../src/features/catalog/ProductCard.jsx'
 import { WishlistProvider } from '../../src/lib/wishlist.jsx'
+import { BADGE_VARIANTS } from '../../src/shared/priceBadge.js'
 import { byCode } from '../fixtures/products.js'
 
 function renderCard(product) {
@@ -41,22 +42,21 @@ describe('ProductCard', () => {
     const card = renderCard({ ...byCode('PV0002'), preorder_eta: '12 de diciembre' })
     const eta = within(card).getByTestId('price-badge')
     expect(eta).toHaveTextContent('PREVENTA · Llega 12 de diciembre')
-    expect(eta).toHaveClass('vv-eta')
+    expect(eta).toHaveClass('vv-tag-amber_red')
     expect(within(renderCard({ ...byCode('PV0001'), preorder_eta: null })).getByTestId('price-badge')).toHaveTextContent(/^PREVENTA$/)
   })
 
   it.each([
-    ['auto', {}, 'Quedan 5'],
-    ['preorder', { preorder_eta: '15 ene' }, 'PREVENTA · Llega 15 ene'],
-    ['custom', { badge_label: 'Último lote' }, 'Último lote'],
-    ['custom', { badge_label: 'Un texto propio larguísimo que no entra' }, 'Un texto propio larguísimo que no entra'],
-    ['none', {}, ''],
-  ])('etiqueta en modo %s %o: la fila conserva su alto fijo', (badge_mode, extra, text) => {
-    const row = within(renderCard({ ...byCode('VR1111'), badge_mode, ...extra })).getByTestId('badge-row')
-    expect(row.textContent).toBe(text)
-    expect(row).toHaveClass('h-[26px]', 'min-w-0')
-    // recortada si no cabe: nunca estira la tarjeta
-    if (row.querySelector('[data-testid=price-badge]')) expect(row.querySelector('span')).toHaveTextContent(text)
+    [{}, ['Quedan 5']],
+    [{ badge_mode: 'custom', badge_label: 'Último lote' }, ['Último lote']],
+    [{ custom_badges: [{ text_es: 'NUEVO', variant: 'mint_green' }, { text_es: 'Sellado', variant: 'navy_solid' }] }, ['Quedan 5', 'NUEVO', 'Sellado']],
+    [{ show_auto_badge: false, custom_badges: [{ text_es: 'OFERTA', variant: 'coral_red' }] }, ['OFERTA']],
+    [{ show_auto_badge: false }, []],
+  ])('etiquetas bajo el precio %o', (extra, texts) => {
+    const card = renderCard({ ...byCode('VR1111'), ...extra })
+    expect(within(card).queryAllByTestId('price-badge').map((b) => b.textContent)).toEqual(texts)
+    // sin etiquetas no queda una fila vacía
+    if (!texts.length) expect(within(card).queryByTestId('badge-row')).toBeNull()
   })
 
   it('stock 5 → "Quedan 5"', () => {
@@ -218,16 +218,23 @@ describe('Botones sobre la foto: solo al pasar el cursor', () => {
   })
 })
 
+it('cada color de etiqueta tiene su clase escrita completa (si no, Tailwind la quita del CSS)', () => {
+  const jsx = readFileSync('src/features/catalog/Badges.jsx', 'utf8')
+  const css = readFileSync('src/index.css', 'utf8')
+  for (const v of BADGE_VARIANTS) {
+    expect(jsx).toContain(`'vv-tag-${v}'`)
+    expect(css).toContain(`.vv-tag-${v} {`)
+  }
+})
+
 describe('Alto de la tarjeta', () => {
-  it('reserva el mismo espacio para título, precio y aviso, los tenga o no', () => {
-    const heights = (code) => {
-      const card = renderCard(byCode(code))
-      const title = within(card).getByRole('heading', { level: 3 })
-      return [title.className, ...[...title.nextElementSibling.children].map((el) => el.className)]
+  it('nombre, precio y etiquetas sin alturas reservadas; el espacio sobrante queda sobre el botón', () => {
+    for (const code of ['DB1082', 'VR1149', 'VR1111', 'PV0001', 'PV0002', 'CZ0010', 'TMP-3f9a1c2b']) {
+      const body = within(renderCard(byCode(code))).getByRole('heading', { level: 3 }).parentElement
+      expect(body.innerHTML).not.toMatch(/min-h-\[|[" ]h-\[/)
+      const auto = [...body.children].filter((el) => el.classList.contains('mt-auto'))
+      expect(auto).toEqual([body.lastElementChild])
     }
-    const base = heights('DB1082') // sin descuento ni aviso de stock
-    expect(base.join(' ')).toMatch(/min-h-\[4\.125em\].*h-\[52px\].*h-\[26px\]/)
-    for (const code of ['VR1149', 'VR1111', 'PV0001', 'PV0002', 'CZ0010', 'TMP-3f9a1c2b']) expect(heights(code)).toEqual(base)
   })
 })
 

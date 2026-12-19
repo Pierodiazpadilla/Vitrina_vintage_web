@@ -111,7 +111,7 @@ describe('Accesos a Cortesías', () => {
 describe('/admin → Cortesías', () => {
   const setup = async (overrides = {}) => {
     const api = fakeApi({ listCourtesies: vi.fn(async () => structuredClone(LIST)), ...overrides })
-    renderAdmin('/admin/cortesias', { api })
+    renderAdmin('/admin/promos/cortesias', { api })
     await screen.findByTestId('courtesy-row-0', {}, { timeout: 5000 })
     return api
   }
@@ -119,7 +119,7 @@ describe('/admin → Cortesías', () => {
 
   it('lista activas e inactivas, ligadas e independientes', async () => {
     await setup()
-    expect(screen.getByRole('link', { name: 'Cortesías' })).toHaveAttribute('href', '/admin/cortesias')
+    expect(screen.getByRole('link', { name: 'Cortesías' })).toHaveAttribute('href', '/admin/promos/cortesias')
     expect(screen.getByTestId('courtesy-row-0')).toHaveTextContent('Independiente')
     expect(screen.getByTestId('courtesy-row-1')).toHaveTextContent('Ligada a PK0001')
     expect(screen.getByTestId('courtesy-row-2')).toHaveTextContent('Inactiva')
@@ -179,7 +179,7 @@ describe('Editor de producto: cortesía y etiqueta', () => {
   ]
   const edit = async (code, overrides = {}) => {
     const api = fakeApi({ listAll: vi.fn(async () => rows()), ...overrides })
-    renderAdmin('/admin/productos', { api })
+    renderAdmin('/admin/catalogo/productos', { api })
     const row = within(await screen.findByTestId(`row-${code}`, {}, { timeout: 5000 }))
     await userEvent.click(row.getByRole('button', { name: 'Editar' }))
     return { api, row }
@@ -203,28 +203,31 @@ describe('Editor de producto: cortesía y etiqueta', () => {
     expect(await row.findByText(/su cortesía no: sin red/)).toBeInTheDocument()
   })
 
-  it('los 4 modos de etiqueta, con vista previa', async () => {
+  it('etiquetas: automática con color, varias propias en orden y vista previa', async () => {
     const { api, row } = await edit('DB1082')
-    const mode = row.getByLabelText('Etiqueta bajo el precio')
-    const preview = () => row.getByTestId('badge-preview')
-    expect([...mode.options].map((o) => o.value)).toEqual(['auto', 'preorder', 'custom', 'none'])
-    expect(preview()).toHaveTextContent('Quedan 5')
-    await userEvent.selectOptions(mode, 'preorder')
-    await userEvent.type(row.getByLabelText(/Llega \(fecha estimada\)/), '15 ene')
-    expect(preview()).toHaveTextContent('PREVENTA · Llega 15 ene')
-    expect(preview()).toHaveTextContent('marca también “Preventa”')
-    await userEvent.selectOptions(mode, 'none')
-    expect(preview()).toHaveTextContent('Sin etiqueta')
-    await userEvent.selectOptions(mode, 'custom')
-    await userEvent.type(row.getByLabelText(/Texto de la etiqueta/), 'Último lote')
-    expect(preview()).toHaveTextContent('Último lote')
+    const shown = () => within(row.getByTestId('badge-preview')).queryAllByTestId('price-badge').map((b) => b.textContent)
+    expect(shown()).toEqual(['Quedan 5'])
+    await userEvent.click(within(row.getByRole('radiogroup', { name: 'Color de la etiqueta automática' })).getByRole('radio', { name: 'Azul marino' }))
+    await userEvent.click(row.getByRole('button', { name: '+ Agregar etiqueta' }))
+    await userEvent.type(row.getByLabelText('Texto de la etiqueta 1'), 'Último lote')
+    await userEvent.click(row.getByRole('button', { name: '+ Agregar etiqueta' }))
+    await userEvent.type(row.getByLabelText('Texto de la etiqueta 2'), 'NUEVO')
+    await userEvent.click(within(row.getByRole('radiogroup', { name: 'Color de la etiqueta 2' })).getByRole('radio', { name: 'Verde menta' }))
+    await userEvent.click(row.getByRole('button', { name: 'Subir la etiqueta 2' }))
+    expect(shown()).toEqual(['Quedan 5', 'NUEVO', 'Último lote'])
+    await userEvent.click(row.getByRole('switch', { name: /Mostrar la automática/ }))
+    expect(shown()).toEqual(['NUEVO', 'Último lote'])
     await userEvent.click(row.getByRole('button', { name: 'Guardar cambios' }))
-    await waitFor(() => expect(api.saveProduct.mock.calls[0][1]).toMatchObject({ badge_mode: 'custom', badge_label: 'Último lote' }))
+    await waitFor(() => expect(api.saveProduct.mock.calls[0][1]).toMatchObject({
+      show_auto_badge: false,
+      auto_badge_variant: 'navy_solid',
+      custom_badges: [{ text_es: 'NUEVO', text_en: '', variant: 'mint_green' }, { text_es: 'Último lote', text_en: '', variant: 'teal_solid' }],
+    }))
   })
 
   it('un producto nuevo también puede nacer como cortesía', async () => {
     const api = fakeApi()
-    renderAdmin('/admin/nuevo', { api })
+    renderAdmin('/admin/catalogo/nuevo', { api })
     fireEvent.change(await screen.findByTestId('file-input', {}, { timeout: 5000 }), { target: { files: [new File(['x'], 'a.jpg', { type: 'image/jpeg' })] } })
     await userEvent.click(await screen.findByRole('switch', { name: 'Mostrar en Cortesías' }, { timeout: 5000 }))
     await userEvent.click(screen.getByRole('button', { name: 'Guardar borrador' }))

@@ -177,7 +177,7 @@ describe('Admin → Banners', () => {
   })
 
   async function setup(api = fakeApi({ listBanners: vi.fn(async () => rows.map((r) => ({ ...r }))) })) {
-    renderAdmin('/admin/banners', { api })
+    renderAdmin('/admin/diseno/banners', { api })
     await screen.findByRole('heading', { name: 'BANNERS' }, { timeout: 5000 })
     return api
   }
@@ -208,7 +208,7 @@ describe('Admin → Banners', () => {
 
   it('aparece en la navegación del panel y lista los banners', async () => {
     await setup()
-    expect(within(screen.getByRole('navigation', { name: 'Panel' })).getByRole('link', { name: 'Banners' })).toHaveAttribute('href', '/admin/banners')
+    expect(within(screen.getByRole('navigation', { name: 'Subpestañas de Diseño' })).getByRole('link', { name: 'Banners' })).toHaveAttribute('href', '/admin/diseno/banners')
     expect(screen.getByTestId('banner-row-0')).toHaveTextContent('Activo')
     expect(screen.getByTestId('banner-row-1')).toHaveTextContent('Inactivo')
   })

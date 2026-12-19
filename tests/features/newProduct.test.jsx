@@ -14,7 +14,7 @@ import * as browserOcr from '../../src/features/admin/browserOcr.js'
 const photo = (name = 'a.jpg') => new File(['x'], name, { type: 'image/jpeg' })
 
 async function pick(api, files = [photo()]) {
-  renderAdmin('/admin/nuevo', { api })
+  renderAdmin('/admin/catalogo/nuevo', { api })
   const input = await screen.findByTestId('file-input', {}, { timeout: 5000 })
   fireEvent.change(input, { target: { files } })
   return screen.findByRole('textbox', { name: 'Título' }, { timeout: 5000 })

@@ -37,7 +37,7 @@ describe('Peso: base de datos', () => {
 describe('Peso: /admin', () => {
   it('Editar producto: el campo Peso está junto a Año y se envía al guardar', async () => {
     const api = fakeApi({ listAll: vi.fn(async () => [draftRow({ code: 'DB1082', status: 'published', weight: '300 g' })]) })
-    renderAdmin('/admin/productos', { api })
+    renderAdmin('/admin/catalogo/productos', { api })
     const row = await screen.findByTestId('row-DB1082', {}, { timeout: 5000 })
     await userEvent.click(within(row).getByRole('button', { name: 'Editar' }))
     const weight = within(row).getByRole('textbox', { name: 'Peso' })
@@ -54,7 +54,7 @@ describe('Peso: /admin', () => {
 
   it('Revisión rápida: muestra el Peso del borrador y lo publica', async () => {
     const api = fakeApi({ listDrafts: vi.fn(async () => [draftRow({ code: 'DB1082', weight: '1.2 kg' })]) })
-    renderAdmin('/admin/revision', { api })
+    renderAdmin('/admin/catalogo/revision', { api })
     const weight = await screen.findByRole('textbox', { name: 'Peso' }, { timeout: 5000 })
     expect(weight).toHaveValue('1.2 kg')
     await userEvent.type(screen.getByRole('textbox', { name: 'Título' }), '{Enter}')

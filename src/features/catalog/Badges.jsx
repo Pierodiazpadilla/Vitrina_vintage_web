@@ -3,7 +3,7 @@
 import { useLocale } from '../../lib/locale.jsx'
 import { LICENSE_LABEL_KEYS, licenseOf } from '../../shared/license.js'
 import { tagLabel } from '../../shared/labels.js'
-import { priceBadge } from '../../shared/priceBadge.js'
+import { autoBadge, priceBadges } from '../../shared/priceBadge.js'
 
 export { TAG_LABELS } from '../../shared/labels.js'
 
@@ -22,35 +22,37 @@ export function Sticker({ children, tone = 'plain', mono = false, tilt = 0, clas
   )
 }
 
-/** Etiqueta bajo el precio según el modo elegido en /admin, en una línea (si no cabe, se recorta).
- *  La de preventa, en tarjetas angostas, parte en dos líneas cortas dentro del mismo alto (.vv-badge-row). */
-export function PriceBadge({ product, large = false, className = '' }) {
+// Nombres completos: Tailwind descarta del CSS las clases armadas con plantillas.
+const TAG_CLASS = {
+  white_teal: 'vv-tag-white_teal',
+  amber_red: 'vv-tag-amber_red',
+  teal_solid: 'vv-tag-teal_solid',
+  navy_solid: 'vv-tag-navy_solid',
+  coral_red: 'vv-tag-coral_red',
+  mint_green: 'vv-tag-mint_green',
+  amber_soft: 'vv-tag-amber_soft',
+}
+
+/** Etiqueta de la paleta fija (.vv-tag-<variant>): bajo el precio y en las muestras de color de /admin. */
+export function Tag({ variant, large = false, className = '', children, ...rest }) {
+  return <span {...rest} className={`vv-tag ${TAG_CLASS[variant]} ${large ? 'vv-tag-lg' : ''} ${className}`}>{children}</span>
+}
+
+/** Etiquetas bajo el precio: la automática y las propias, en las líneas que hagan falta. autoOnly: solo la automática. */
+export function PriceBadges({ product, large = false, autoOnly = false, className = '' }) {
   const { t, lang } = useLocale()
-  const badge = priceBadge(product, lang)
-  if (!badge) return null
-  if (badge.kind === 'preorder') {
-    const label = badge.eta ? t('product.preorderEta', { eta: badge.eta }) : t('product.preorderTag')
-    return (
-      <p data-testid="price-badge" title={label} className={`vv-eta ${large ? 'vv-eta-lg' : ''} ${className}`}>
-        <span>
-          <span>{t('product.preorderTag')}</span>
-          {badge.eta && <><span className="vv-eta-sep"> · </span><span>{t('product.arrives', { eta: badge.eta })}</span></>}
-        </span>
-      </p>
-    )
+  const auto = autoOnly ? autoBadge(product) : null
+  const badges = autoOnly ? (auto ? [auto] : []) : priceBadges(product, lang)
+  if (!badges.length) return null
+  const label = (b) => {
+    if (b.kind === 'custom') return b.text
+    if (b.kind === 'preorder') return b.eta ? t('product.preorderEta', { eta: b.eta }) : t('product.preorderTag')
+    return b.tone === 'warm' ? t('stock.last') : t('stock.left', { n: Number(product.stock) })
   }
-  if (badge.kind === 'custom') {
-    return (
-      <p data-testid="price-badge" title={badge.text} className={`vv-sticker vv-sticker-cyan max-w-full ${large ? 'text-sm' : ''} ${className}`}>
-        <span className="min-w-0 truncate leading-tight">{badge.text}</span>
-      </p>
-    )
-  }
-  const warm = badge.tone === 'warm'
   return (
-    <Sticker tone={warm ? 'warm' : 'plain'} mono className={className}>
-      {warm ? t('stock.last') : t('stock.left', { n: Number(product.stock) })}
-    </Sticker>
+    <div className={`flex min-w-0 flex-wrap gap-1.5 ${className}`} data-testid="badge-row">
+      {badges.map((b, i) => <Tag key={i} variant={b.variant} large={large} data-testid="price-badge">{label(b)}</Tag>)}
+    </div>
   )
 }
 

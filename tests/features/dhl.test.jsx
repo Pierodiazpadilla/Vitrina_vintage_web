@@ -112,7 +112,7 @@ describe('DHL en Mi lista', () => {
   })
 })
 
-describe('/admin/envios', () => {
+describe('/admin/ajustes/envios', () => {
   const SETTINGS = { id: 1, usd_exchange_rate: '3.7500', dhl_fuel_surcharge_pct: '43.00', dhl_igv_pct: '18.00', dhl_default_item_weight_kg: '0.350' }
   const api = (over = {}) => fakeApi({
     listDhlRates: vi.fn(async () => RATES),
@@ -126,13 +126,13 @@ describe('/admin/envios', () => {
     ...over,
   })
   const open = async (a) => {
-    renderAdmin('/admin/envios', { api: a })
+    renderAdmin('/admin/ajustes/envios', { api: a })
     return screen.findByRole('tab', { name: 'Parámetros y calculadora' }, { timeout: 5000 })
   }
 
   it('calculadora en vivo: país + peso → base, Fuel, IGV, total USD y soles', async () => {
     await open(api())
-    expect(screen.getByRole('link', { name: 'Envíos DHL' })).toHaveAttribute('href', '/admin/envios')
+    expect(screen.getByRole('link', { name: 'Envíos DHL' })).toHaveAttribute('href', '/admin/ajustes/envios')
     const calc = screen.getByTestId('dhl-calculator')
     await userEvent.selectOptions(within(calc).getByLabelText('País de destino'), 'MX')
     const weight = within(calc).getByLabelText('Peso del paquete (kg)')

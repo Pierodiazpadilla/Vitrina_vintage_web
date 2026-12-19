@@ -39,7 +39,15 @@
   --dots-opacity: 0.75; /* patrón de puntos bajo el header */
   --color-arcade-coral: #F0705F; /* minijuegos de la consola: piezas y stickers */
   --color-arcade-mint: #5FCFA8;
-  --color-eta-red: #D7263D; /* filete de la insignia "PREVENTA · Llega …" */
+  --color-eta-red: #D7263D; /* números altos del Buscaminas */
+
+  /* Paleta de etiquetas bajo el precio (.vv-tag-*; se eligen en /admin) */
+  --tag-teal: #127A93; /* más oscuro que el cian del logo: AA con texto blanco pequeño */
+  --tag-coral: #DC2626; /* también el filete de "PREVENTA · Llega …" */
+  --tag-mint: #10B981;
+  --tag-cream: #FEF3C7;
+  --tag-brown: #92400E;
+  --tag-ochre: #D97706;
 
   /* Derivados de interfaz (mezclas de los tokens de marca) */
   --color-primary-tint: color-mix(in srgb, var(--color-primary) 12%, var(--color-card));
@@ -382,25 +390,26 @@ body {
   .vv-sticker-warm { background: var(--color-accent-warm); color: var(--color-ink); border-color: var(--color-ink); }
   .vv-sticker-mono { @apply font-mono font-medium; }
 
-  /* "PREVENTA · Llega …": insignia ámbar con filete rojo, en una línea (o dos muy cortas en tarjetas angostas) */
-  .vv-eta {
-    @apply flex w-fit max-w-full items-center gap-1.5 whitespace-nowrap px-2 py-1 font-mono text-[11px] font-bold leading-none sm:text-xs;
-    background: var(--color-accent-warm);
-    color: var(--color-ink);
-    border: 2px solid var(--color-ink);
-    border-left: 6px solid var(--color-eta-red);
+  /* Etiquetas bajo el precio: paleta fija (--tag-*), igual en claro y oscuro. El texto largo baja de línea, no se corta. */
+  .vv-tag {
+    @apply inline-flex min-h-[22px] max-w-full items-center px-1.5 py-[3px] font-body text-[11px] font-bold leading-[13px];
+    overflow-wrap: anywhere;
+    border: 2px solid var(--color-brand-navy);
     border-radius: 3px;
-    box-shadow: 2px 2px 0 var(--color-ink);
   }
-  .vv-eta > span { @apply min-w-0 truncate; }
-  .vv-eta-lg { @apply px-2.5 py-1.5 text-sm; }
-  /* Fila de la etiqueta en la tarjeta: si es angosta, "PREVENTA" arriba y "Llega …" abajo, en los mismos 26 px */
-  .vv-badge-row { container-type: inline-size; }
-  @container (max-width: 250px) {
-    .vv-eta { @apply h-[26px] px-1.5 py-0 font-body text-[10px] leading-[11px]; }
-    .vv-eta > span > span { @apply block truncate; }
-    .vv-eta > span > .vv-eta-sep { display: none; }
+  .vv-tag-lg { @apply min-h-[30px] px-2.5 py-1 text-sm leading-tight; }
+  .vv-tag-white_teal { background: var(--color-brand-white); color: var(--color-brand-navy); }
+  .vv-tag-amber_red {
+    background: var(--color-accent-warm);
+    color: var(--color-brand-navy);
+    border-left: 6px solid var(--tag-coral);
+    box-shadow: 2px 2px 0 var(--color-brand-navy);
   }
+  .vv-tag-teal_solid { background: var(--tag-teal); color: var(--color-brand-white); }
+  .vv-tag-navy_solid { background: var(--color-brand-navy); color: var(--color-brand-white); }
+  .vv-tag-coral_red { background: var(--tag-coral); color: var(--color-brand-white); }
+  .vv-tag-mint_green { background: var(--tag-mint); color: var(--color-brand-navy); }
+  .vv-tag-amber_soft { background: var(--tag-cream); color: var(--tag-brown); border-color: var(--tag-ochre); }
 
   /* Divisor grueso: eco de la barra del logo */
   .vv-divider {
@@ -448,7 +457,7 @@ body {
   .vv-cards-row {
     @apply -mx-4 flex overflow-x-auto px-4 pb-4 pt-2 md:-mx-6 md:px-6 lg:-mx-8 lg:px-8;
   }
-  .vv-cards > li { min-width: 0; } /* un texto que no se parte ("PREVENTA · Llega …") no ensancha su tarjeta */
+  .vv-cards > li { min-width: 0; } /* un texto que no se parte no ensancha su tarjeta */
   .vv-cards-row > li { flex: 0 0 var(--card-w); }
   /* Celular: 8 px menos por tarjeta para que asome la tercera e invite a deslizar */
   @media (max-width: 639.98px) {

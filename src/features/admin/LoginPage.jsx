@@ -3,8 +3,9 @@ import { Navigate, useSearchParams } from 'react-router-dom'
 import { useAdminSession } from './auth.js'
 import BrandLogo from '../layout/BrandLogo.jsx'
 import DeniedRedirect from './DeniedRedirect.jsx'
+import { ADMIN_HOME } from './navigation.js'
 
-const safeNext = (next) => (next && next.startsWith('/admin') && !next.startsWith('/admin/login') ? next : '/admin/revision')
+const safeNext = (next) => (next && next.startsWith('/admin') && !next.startsWith('/admin/login') ? next : ADMIN_HOME)
 
 export default function LoginPage() {
   const { status, signIn } = useAdminSession()

@@ -78,6 +78,8 @@ export const TAXONOMY = {
 export function fakeApi(overrides = {}) {
   return {
     listDrafts: vi.fn(async () => []),
+    countDrafts: vi.fn(async () => 0),
+    listOrders: vi.fn(async () => []),
     listAll: vi.fn(async () => []),
     saveProduct: vi.fn(async (id, patch) => ({ id, ...patch })),
     createProduct: vi.fn(async (form, status) => ({ id: 'new', ...form, status })),

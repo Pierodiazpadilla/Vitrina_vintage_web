@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { BRAND } from '../../shared/brand.js'
 import { useCart } from '../cart/cartStore.js'
-import Badges, { OverlayBadges, PriceBadge } from '../catalog/Badges.jsx'
+import Badges, { OverlayBadges, PriceBadges } from '../catalog/Badges.jsx'
 import FavoriteButton from '../wishlist/FavoriteButton.jsx'
 import Price from '../catalog/Price.jsx'
 import { buyState, hasVariants } from '../catalog/productActions.js'
@@ -146,7 +146,7 @@ export default function ProductDetail({ product, modal = false, titleId, onLeave
 
           <div className="space-y-2">
             <Price product={product} variant={variant} size="lg" />
-            <PriceBadge product={product} large />
+            <PriceBadges product={product} large />
             <FavoriteButton product={product} withLabel className="mt-1" />
             {sold && <p className="font-bold">{t('detail.soldNote')}</p>}
           </div>

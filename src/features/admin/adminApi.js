@@ -8,7 +8,7 @@ import { parseRate } from '../../shared/currency.js'
 import { parseDhlForm, parseDhlParams, parseUsd } from '../../shared/dhl.js'
 import { DHL_ZONES } from '../../shared/orderTotals.js'
 import { courtesyForm, courtesyPatch, isOwnCourtesyImage, toCourtesyPatch } from '../../shared/courtesies.js'
-import { BADGE_MODES, DEFAULT_BADGE_MODE } from '../../shared/priceBadge.js'
+import { BADGE_MODES, badgeVariant, cleanBadges } from '../../shared/priceBadge.js'
 import { parseCouponForm } from '../../shared/coupons.js'
 import { licenseFromBool } from '../../shared/license.js'
 import { DEFAULT_PRODUCT_TYPE, MASCOT_VARIANTS, PRODUCT_TYPES, TAXON_TABLES, parseTaxonForm } from '../../shared/taxonomy.js'
@@ -49,6 +49,7 @@ export const EDITABLE = [
   'tags', 'variants', 'editorial', 'year', 'weight', 'extras', 'stock', 'is_preorder', 'preorder_eta', 'images', 'image_url',
   'featured_rank', 'file_hashes', 'title_en', 'extras_en', 'condition_en', 'complementary_product_ids',
   'subcategory_id', 'filter_ids', 'product_type', 'is_most_requested', 'badge_mode', 'badge_label', 'badge_label_en',
+  'custom_badges', 'show_auto_badge', 'auto_badge_variant',
 ]
 
 /** Columnas editables de un banner. */
@@ -98,9 +99,11 @@ export function toPatch(form) {
   if ('product_type' in patch) patch.product_type = PRODUCT_TYPES.includes(patch.product_type) ? patch.product_type : DEFAULT_PRODUCT_TYPE
   if ('is_most_requested' in patch) patch.is_most_requested = !!patch.is_most_requested
   if ('badge_mode' in patch) {
-    const empty = patch.badge_mode === 'custom' && 'badge_label' in patch && !patch.badge_label
-    patch.badge_mode = BADGE_MODES.includes(patch.badge_mode) && !empty ? patch.badge_mode : DEFAULT_BADGE_MODE
+    patch.badge_mode = BADGE_MODES.includes(patch.badge_mode) ? patch.badge_mode : 'auto'
   }
+  if ('custom_badges' in patch) patch.custom_badges = cleanBadges(patch.custom_badges)
+  if ('show_auto_badge' in patch) patch.show_auto_badge = patch.show_auto_badge !== false
+  if ('auto_badge_variant' in patch) patch.auto_badge_variant = badgeVariant(patch.auto_badge_variant, null)
   return patch
 }
 
@@ -217,6 +220,13 @@ export function createAdminApi(client = supabase, deps = {}) {
         if (cleanOnly && warned) return false
         return true
       })
+    },
+
+    /** Cuántos borradores quedan por revisar (contador de la subpestaña). */
+    async countDrafts() {
+      const { count, error } = await table().select('id', { count: 'exact', head: true }).eq('status', 'draft')
+      if (error) throw new Error(error.message)
+      return count ?? 0
     },
 
     async listAll() {

@@ -10,7 +10,7 @@ const rows = () => [
 
 async function setup(list = rows(), apiOverrides = {}) {
   const api = fakeApi({ listDrafts: vi.fn(async () => list), ...apiOverrides })
-  renderAdmin('/admin/revision', { api })
+  renderAdmin('/admin/catalogo/revision', { api })
   await screen.findByRole('textbox', { name: 'Título' }, { timeout: 5000 })
   return api
 }
@@ -93,7 +93,7 @@ describe('Revisión rápida', () => {
   })
 
   it('sin borradores invita a subir uno nuevo', async () => {
-    renderAdmin('/admin/revision', { api: fakeApi() })
+    renderAdmin('/admin/catalogo/revision', { api: fakeApi() })
     expect(await screen.findByText('No hay borradores por revisar', {}, { timeout: 5000 })).toBeInTheDocument()
   })
 })

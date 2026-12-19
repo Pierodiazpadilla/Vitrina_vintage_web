@@ -12,7 +12,7 @@ const list = () => [
 
 async function setup(overrides = {}) {
   const api = fakeApi({ listAll: vi.fn(async () => list()), ...overrides })
-  renderAdmin('/admin/productos', { api })
+  renderAdmin('/admin/catalogo/productos', { api })
   await screen.findByTestId('row-DB1082', {}, { timeout: 5000 })
   return api
 }

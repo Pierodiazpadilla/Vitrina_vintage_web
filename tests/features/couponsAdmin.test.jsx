@@ -29,16 +29,16 @@ beforeAll(async () => {
   await import('../../src/features/admin/CouponsAdmin.jsx')
 })
 
-describe('/admin/cupones', () => {
+describe('/admin/promos/cupones', () => {
   it('aparece en el menú del panel', async () => {
-    renderAdmin('/admin/cupones', { api: api() })
-    expect(await screen.findByRole('link', { name: 'Cupones y Clientes' }, { timeout: 5000 })).toHaveAttribute('href', '/admin/cupones')
-    expect(await screen.findByRole('heading', { name: 'CUPONES Y CLIENTES' }, { timeout: 5000 })).toBeInTheDocument()
+    renderAdmin('/admin/promos/cupones', { api: api() })
+    expect(await screen.findByRole('link', { name: 'Cupones' }, { timeout: 5000 })).toHaveAttribute('href', '/admin/promos/cupones')
+    expect(await screen.findByRole('heading', { name: 'CUPONES' }, { timeout: 5000 })).toBeInTheDocument()
   })
 
   it('crea un cupón con las opciones de registro y visibilidad', async () => {
     const a = api()
-    renderAdmin('/admin/cupones', { api: a })
+    renderAdmin('/admin/promos/cupones', { api: a })
     const form = await screen.findByRole('form', { name: 'Nuevo cupón' })
     await userEvent.type(within(form).getByLabelText(/Código/), 'navidad 15')
     await userEvent.click(within(form).getByRole('radio', { name: 'S/ Monto fijo' }))
@@ -56,7 +56,7 @@ describe('/admin/cupones', () => {
 
   it('muestra los errores del formulario sin llamar a la base', async () => {
     const a = api()
-    renderAdmin('/admin/cupones', { api: a })
+    renderAdmin('/admin/promos/cupones', { api: a })
     const form = await screen.findByRole('form', { name: 'Nuevo cupón' })
     await userEvent.click(within(form).getByRole('button', { name: 'Crear cupón' }))
     expect(within(form).getByRole('alert')).toHaveTextContent('Escribe la descripción en español.')
@@ -66,7 +66,7 @@ describe('/admin/cupones', () => {
   it('activa/desactiva, suma usos y elimina', async () => {
     const a = api()
     vi.spyOn(globalThis, 'confirm').mockReturnValue(true)
-    renderAdmin('/admin/cupones', { api: a })
+    renderAdmin('/admin/promos/cupones', { api: a })
     const row = await screen.findByTestId('coupon-VIP10')
     expect(row).toHaveTextContent('Usos 2/5')
     await userEvent.click(within(row).getByRole('button', { name: 'Desactivar' }))
@@ -85,8 +85,8 @@ describe('/admin/cupones', () => {
     URL.createObjectURL = vi.fn(() => 'blob:x')
     URL.revokeObjectURL = vi.fn()
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
-    renderAdmin('/admin/cupones', { api: api() })
-    await userEvent.click(await screen.findByRole('tab', { name: 'Clientes registrados' }))
+    renderAdmin('/admin/promos/cupones', { api: api() })
+    await userEvent.click(await screen.findByRole('link', { name: 'Clientes registrados' }))
     expect(await screen.findByTestId('customer-ana@example.com')).toHaveTextContent('Suscrito')
     expect(screen.getByTestId('customer-luis@example.com')).toHaveTextContent('No')
 
