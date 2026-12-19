@@ -65,9 +65,22 @@ describe('supabase/schema.sql', () => {
     expect(flat).toMatch(/on storage\.objects for insert to authenticated with check \(bucket_id = 'catalog' and public\.is_admin\(\)\)/)
   })
 
+  it('solo el admin puede listar el bucket catalog (las fotos se ven por su URL pública)', () => {
+    expect(flat).toContain('drop policy if exists "catalog_public_select" on storage.objects')
+    expect(flat).not.toContain('create policy "catalog_public_select"')
+    const selects = [...flat.matchAll(/on storage\.objects for select ([^;]*);/g)].map((m) => m[1])
+    expect(selects).toEqual(["to authenticated using (bucket_id = 'catalog' and public.is_admin())"])
+  })
+
   it('is idempotent', () => {
     expect(flat).toContain('create table if not exists public.products')
-    expect((flat.match(/create policy/g) || []).length).toBe((flat.match(/drop policy if exists/g) || []).length)
+    const policies = [...flat.matchAll(/create policy ("[^"]+") on (\S+)/g)]
+    expect(policies.length).toBe((flat.match(/create policy/g) || []).length)
+    for (const [create, name, table] of policies) {
+      const drop = flat.indexOf(`drop policy if exists ${name} on ${table};`)
+      expect(drop, `falta el drop previo de ${name}`).toBeGreaterThan(-1)
+      expect(drop).toBeLessThan(flat.indexOf(create))
+    }
   })
 
   it('admin_users es la fuente de is_admin() y no acepta escrituras desde el cliente', () => {

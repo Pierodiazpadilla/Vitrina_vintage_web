@@ -144,11 +144,6 @@ create policy "products_admin_read" on public.products
   for select to authenticated
   using (public.is_admin());
 
-drop policy if exists "catalog_public_select" on storage.objects;
-create policy "catalog_public_select" on storage.objects
-  for select
-  using (bucket_id = 'catalog');
-  
 drop policy if exists "products_admin_insert" on public.products;
 create policy "products_admin_insert" on public.products
   for insert to authenticated
@@ -988,6 +983,14 @@ create policy "catalog_filters_admin_delete" on public.catalog_filters
 insert into storage.buckets (id, name, public)
 values ('catalog', 'catalog', true)
 on conflict (id) do nothing;
+
+-- Sin SELECT público: las fotos se ven por su URL pública (no pasa por la RLS) y nadie más que el admin lista el bucket.
+-- El admin sí lo necesita: Storage exige SELECT para reemplazar (upsert) y borrar.
+drop policy if exists "catalog_public_select" on storage.objects;
+drop policy if exists "catalog_admin_select" on storage.objects;
+create policy "catalog_admin_select" on storage.objects
+  for select to authenticated
+  using (bucket_id = 'catalog' and public.is_admin());
 
 drop policy if exists "catalog_admin_insert" on storage.objects;
 create policy "catalog_admin_insert" on storage.objects

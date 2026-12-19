@@ -53,6 +53,31 @@ const upload = await supabase.storage
   .upload('rls-test.txt', new Blob(['rls']), { upsert: true })
 if (!upload.error) failures.push('anon pudo subir archivos al bucket catalog')
 
+// Las fotos se ven por su URL pública, pero solo el admin puede listar el bucket (catalog_admin_select).
+const photo = await supabase.from('products').select('images').eq('status', 'published').neq('images', '[]').limit(1).maybeSingle()
+const photoUrl = photo.data?.images?.[0]?.full
+const PUBLIC_PREFIX = '/storage/v1/object/public/catalog/'
+// carpeta de una foto que existe: si el listado sale vacío es por la RLS, no porque no haya archivos
+const photoFolder = photoUrl?.includes(PUBLIC_PREFIX)
+  ? decodeURIComponent(new URL(photoUrl).pathname.split(PUBLIC_PREFIX)[1]).split('/').slice(0, -1).join('/')
+  : null
+if (!photoFolder) failures.push(`no se encontró una foto publicada para probar el bucket catalog${photo.error ? `: ${photo.error.message}` : ''}`)
+else {
+  const res = await fetch(photoUrl)
+  await res.arrayBuffer()
+  if (res.status !== 200) failures.push(`la URL pública de una foto devolvió HTTP ${res.status}`)
+}
+async function checkCatalogListing(client, who) {
+  for (const folder of ['', 'products', photoFolder].filter((f) => f !== null)) {
+    const list = await client.storage.from('catalog').list(folder, { limit: 1 })
+    if (!list.error && list.data?.length) failures.push(`${who} puede listar el bucket catalog (/${folder})`)
+  }
+}
+await checkCatalogListing(supabase, 'anon')
+
+const anonIsAdmin = await supabase.rpc('is_admin')
+if (!anonIsAdmin.error) failures.push('anon pudo ejecutar is_admin()')
+
 // ─────────────── Fase 4: customer_profiles, coupons y validate_coupon ───────────────
 const blocked = (res) => Boolean(res.error) || (Array.isArray(res.data) && res.data.length === 0)
 
@@ -281,6 +306,7 @@ if (customerEmail && customerPassword) {
     await checkDhlWrites(client, 'un cliente')
     await checkTaxonomy(client, 'un cliente')
     await checkCourtesies(client, 'un cliente')
+    await checkCatalogListing(client, 'un cliente')
 
     // Favoritos: solo los propios; no puede escribir a nombre de otro ni editar filas (sin UPDATE)
     const ownWish = await client.from('wishlist_items').select('user_id')
