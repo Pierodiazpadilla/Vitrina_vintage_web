@@ -11,6 +11,7 @@ const AUTH_ERRORS = [
   [/email not confirmed/i, 'account.err.unconfirmed'],
   [/already registered|already been registered|user_already_exists/i, 'account.err.exists'],
   [/signups? not allowed|signup is disabled/i, 'account.err.signupDisabled'],
+  [/same_password|different from the old/i, 'account.err.samePassword'],
   [/password/i, 'account.err.password'],
   [/rate limit|too many/i, 'account.err.rateLimit'],
 ]
@@ -41,6 +42,17 @@ export const oauthRedirect = () => {
 }
 
 const MEMBER_COUPON_COLUMNS = 'id, code, description_es, description_en, discount_type, discount_value, min_purchase_pen, expires_at, requires_login'
+
+/** Lo que muestra "Mis pedidos" (sin los datos internos de la pasarela). */
+const ORDER_COLUMNS = 'id, order_code, status, created_at, delivery_method, delivery_details, items, currency, subtotal_pen, shipping_pen, discount_pen, total_pen, total_charged, coupon_code'
+const ORDERS_MAX = 50
+
+const ADDRESS_COLUMNS = 'id, label, destination, courier, delivery_mode, meeting_point, department, province, district, agency, address, reference, postal_code, country_code, city, dni, is_default'
+
+/** ¿La cuenta entra con correo y contraseña? (las que solo usan Google no tienen contraseña que cambiar). */
+export const hasPassword = (user) => Boolean(
+  user?.identities?.some((i) => i.provider === 'email') || user?.app_metadata?.providers?.includes('email'),
+)
 
 /** Operaciones de la cuenta sobre un cliente de supabase-js. */
 export function createCustomerApi(client) {
@@ -140,6 +152,52 @@ export function createCustomerApi(client) {
       return data
     },
 
+    /** Cambia la contraseña; antes comprueba la actual (una sesión abierta en otro equipo no basta). */
+    async changePassword(email, current, next) {
+      const check = await client.auth.signInWithPassword({ email, password: current })
+      if (check.error) {
+        const key = authErrorKey(check.error)
+        return key === 'account.err.credentials' ? 'account.err.currentPassword' : key
+      }
+      const { error } = await client.auth.updateUser({ password: next })
+      return error ? authErrorKey(error) : null
+    },
+
+    /** Pedidos de la cuenta, del más nuevo al más antiguo. El filtro importa: un admin ve todos por RLS. */
+    async listOrders(userId) {
+      const { data, error } = await client.from('orders').select(ORDER_COLUMNS).eq('user_id', userId)
+        .order('created_at', { ascending: false }).limit(ORDERS_MAX)
+      if (error) throw new Error(error.message)
+      return data ?? []
+    },
+
+    /** Direcciones guardadas: la predeterminada primero, luego las más recientes. */
+    async listAddresses(userId) {
+      const { data, error } = await client.from('customer_addresses').select(ADDRESS_COLUMNS).eq('user_id', userId)
+        .order('is_default', { ascending: false }).order('created_at', { ascending: false })
+      if (error) throw new Error(error.message)
+      return data ?? []
+    },
+
+    /** Crea (sin id) o edita una dirección. El trigger de la base deja una sola predeterminada. */
+    async saveAddress(userId, row, id = null) {
+      const table = client.from('customer_addresses')
+      const { error } = await (id
+        ? table.update(row).eq('id', id).eq('user_id', userId)
+        : table.insert({ ...row, user_id: userId }))
+      if (error) throw new Error(error.message)
+    },
+
+    async setDefaultAddress(userId, id) {
+      const { error } = await client.from('customer_addresses').update({ is_default: true }).eq('id', id).eq('user_id', userId)
+      if (error) throw new Error(error.message)
+    },
+
+    async deleteAddress(userId, id) {
+      const { error } = await client.from('customer_addresses').delete().eq('id', id).eq('user_id', userId)
+      if (error) throw new Error(error.message)
+    },
+
     /** La RLS solo devuelve los activos, vigentes y visibles para miembros. */
     async listMemberCoupons() {
       const { data, error } = await client.from('coupons').select(MEMBER_COUPON_COLUMNS).order('created_at', { ascending: false })
@@ -157,6 +215,8 @@ export function createCustomerApi(client) {
 
 const unconfigured = async () => { throw new Error('Supabase no está configurado') }
 
+const emptyList = async () => []
+
 /** Sesión fija sin red (pruebas). */
 export function staticCustomer(overrides = {}) {
   return {
@@ -171,7 +231,13 @@ export function staticCustomer(overrides = {}) {
     googleEnabled: async () => false,
     acceptTerms: unconfigured,
     updateProfile: unconfigured,
-    listMemberCoupons: async () => [],
+    listMemberCoupons: emptyList,
+    changePassword: async () => 'account.err.generic',
+    listOrders: emptyList,
+    listAddresses: emptyList,
+    saveAddress: unconfigured,
+    setDefaultAddress: unconfigured,
+    deleteAddress: unconfigured,
     validateCoupon: async () => ({ valid: false, reason: 'not_found' }),
     refreshProfile: async () => {},
     ...overrides,
@@ -247,6 +313,12 @@ function LiveCustomer({ client: injected, children }) {
         return profile
       },
       listMemberCoupons: api.listMemberCoupons,
+      changePassword: api.changePassword,
+      listOrders: api.listOrders,
+      listAddresses: api.listAddresses,
+      saveAddress: api.saveAddress,
+      setDefaultAddress: api.setDefaultAddress,
+      deleteAddress: api.deleteAddress,
       validateCoupon: api.validateCoupon,
       refreshProfile,
       updateProfile: async (form) => {

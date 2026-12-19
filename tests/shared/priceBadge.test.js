@@ -5,7 +5,7 @@ const texts = (p, lang) => priceBadges(p, lang).map((b) => b.text ?? b.kind)
 describe('priceBadges: etiquetas bajo el precio', () => {
   it('automática: stock para lo normal y PREVENTA para las preventas, con su color', () => {
     expect(autoBadge({ stock: 5 })).toEqual({ kind: 'stock', tone: 'neutral', variant: 'white_teal' })
-    expect(autoBadge({ stock: 2 })).toEqual({ kind: 'stock', tone: 'warm', variant: 'amber_red' })
+    expect(autoBadge({ stock: 2 })).toEqual({ kind: 'stock', tone: 'warm', variant: 'amber_solid' })
     expect(autoBadge({ stock: 1 })).toBe(null)
     expect(autoBadge({ is_preorder: true, preorder_eta: 'Enero 2027' })).toEqual({ kind: 'preorder', eta: 'enero 2027', variant: 'amber_red' })
     expect(autoBadge({ stock: 5, auto_badge_variant: 'mint_green' }).variant).toBe('mint_green')

@@ -22,26 +22,47 @@ async function client() {
   return supabase
 }
 
-/** Respuesta de supabase.functions.invoke → datos o IzipayError con el código del servidor. */
-async function invoke(name, body) {
-  const supabase = await client()
-  const { data, error } = await supabase.functions.invoke(name, { body })
-  if (!error) return data
-  let payload = null
+/** Token de la sesión (renovado si hacía falta) o null si compra como invitado. */
+async function accessToken(supabase) {
   try {
-    payload = await error.context?.json?.()
+    return (await supabase.auth.getSession()).data.session?.access_token ?? null
   } catch {
-    payload = null
+    return null
   }
+}
+
+async function errorPayload(error) {
+  try {
+    return await error.context?.json?.()
+  } catch {
+    return null
+  }
+}
+
+/** Respuesta de supabase.functions.invoke → datos o IzipayError con el código del servidor. */
+async function invoke(name, body, { withSession = false } = {}) {
+  const supabase = await client()
+  const token = withSession ? await accessToken(supabase) : null
+  const send = (auth) => supabase.functions.invoke(name, { body, ...(auth ? { headers: { Authorization: `Bearer ${auth}` } } : {}) })
+  let { data, error } = await send(token)
+  let payload = error ? await errorPayload(error) : null
+  // Sesión vencida o revocada: el gateway de Supabase responde 401 sin llegar a la función (sin `error` propio, así
+  // que no hay pedido creado). No se pierde la venta: se repite una vez como invitado, con la anon key.
+  if (error?.context?.status === 401 && !payload?.error && supabase.supabaseKey) {
+    ({ data, error } = await send(supabase.supabaseKey))
+    payload = error ? await errorPayload(error) : null
+  }
+  if (!error) return data
   if (payload?.error) throw new IzipayError(payload.error, payload)
   throw new IzipayError(error.name === 'FunctionsFetchError' ? 'network' : 'server_error')
 }
 
 /**
+ * Con sesión viaja el access_token: el servidor lo verifica y vincula el pedido a la cuenta ("Mis pedidos").
  * @param {{ lines: Array<{code, variant, qty}>, checkout: object, couponCode: string|null, currency: 'PEN'|'USD', lang: string }} order
  * @returns {Promise<{ formToken, orderCode, amountCharged, currency, cancelToken }>}
  */
-export const createIzipayPayment = (order) => invoke('izipay-create-payment', order)
+export const createIzipayPayment = (order) => invoke('izipay-create-payment', order, { withSession: true })
 
 /** Libera la reserva de un pedido que el comprador dejó sin pagar (volvió atrás o cerró). */
 export const cancelIzipayPayment = ({ orderCode, cancelToken }) =>

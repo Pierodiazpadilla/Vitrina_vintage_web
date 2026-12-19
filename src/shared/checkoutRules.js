@@ -202,11 +202,8 @@ function shippingFieldOk(key, value, deliveryId) {
   return Boolean(String(value ?? '').trim())
 }
 
-/**
- * Lo que falta para poder enviar o pagar, como claves de i18n ('missing.*'); vacío = listo.
- * El celular se pide siempre; el correo es obligatorio con Izipay y opcional por WhatsApp (si se escribe, válido).
- */
-export function checkoutProblems(state) {
+/** Lo que falta de la entrega (modalidad, punto o país y datos del destino): checkout y libreta de direcciones. */
+export function deliveryProblems(state) {
   const missing = []
   if (!state.deliveryId) missing.push('missing.delivery')
   if (state.deliveryId === 'punto-lima' && !state.pickupPoint) missing.push('missing.pickup')
@@ -214,6 +211,15 @@ export function checkoutProblems(state) {
   for (const key of shippingFieldsFor(state).required) {
     if (!shippingFieldOk(key, state[key], state.deliveryId)) missing.push(missingShippingKey(key, state.location))
   }
+  return missing
+}
+
+/**
+ * Lo que falta para poder enviar o pagar, como claves de i18n ('missing.*'); vacío = listo.
+ * El celular se pide siempre; el correo es obligatorio con Izipay y opcional por WhatsApp (si se escribe, válido).
+ */
+export function checkoutProblems(state) {
+  const missing = deliveryProblems(state)
   if (!state.paymentId) missing.push('missing.payment')
   if (!String(state.name ?? '').trim()) missing.push('missing.name')
   if (!isValidPhone(state.phone)) missing.push('missing.phone')

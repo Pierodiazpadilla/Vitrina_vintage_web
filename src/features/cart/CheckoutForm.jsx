@@ -17,6 +17,7 @@ import {
   PHONE_MAX,
   SHIPPING_FIELD_MAX,
 } from '../../shared/checkoutRules.js'
+import { DELIVERY_KEYS, addressToCheckout } from '../../shared/addresses.js'
 import { translator } from '../../shared/i18n/index.js'
 import { countryLabel, deliveryLabel, deliveryNote, locationLabel, paymentLabel, paymentNote } from '../../shared/labels.js'
 import { OTHER_COUNTRY, dhlCountryOptions, formatKg } from '../../shared/dhl.js'
@@ -80,6 +81,28 @@ export function clearProfile(state) {
   const next = { ...state, prefilled: {} }
   for (const key of keys) if (state[key] === prefilled[key]) next[key] = ''
   return next
+}
+
+const pickDelivery = (state) => Object.fromEntries(DELIVERY_KEYS.map((k) => [k, state[k] ?? '']))
+
+/** ¿La entrega sigue como al abrir por primera vez? Solo entonces se precarga la dirección predeterminada. */
+export const isDeliveryEmpty = (state) => DELIVERY_KEYS.every((k) => (state[k] ?? '') === INITIAL_CHECKOUT[k])
+
+/** Llena la entrega con una dirección guardada y recuerda de qué cuenta salió (para limpiarla al cerrar sesión). */
+export function applyAddress(state, row, owner) {
+  const next = updateCheckout(state, addressToCheckout(row))
+  return { ...next, addressFill: { owner, values: pickDelivery(next) } }
+}
+
+/** Al cerrar sesión: borra lo que vino de la libreta y el comprador no cambió. */
+export function clearAddress(state) {
+  if (!state.addressFill) return state
+  const { addressFill, ...rest } = state
+  const untouched = (k) => (rest[k] ?? '') === addressFill.values[k]
+  if (DELIVERY_KEYS.every(untouched)) return updateCheckout(rest, pickDelivery(INITIAL_CHECKOUT))
+  const patch = {}
+  for (const k of ['pickupPoint', 'city', 'address', 'reference', 'postalCode', 'docId', 'agency']) if (untouched(k)) patch[k] = ''
+  return updateCheckout(rest, patch)
 }
 
 /** Aplica un cambio y mantiene entrega/pago coherentes con la ubicación (políticas §4–§5). Izipay por defecto. */
@@ -178,8 +201,11 @@ export function dhlHelpText(t, shipping, country) {
   return t(country === OTHER_COUNTRY ? 'dhl.quote' : 'dhl.choose')
 }
 
-/** `shipping`: el envío DHL ya calculado por el panel (dhlQuote), para no repetir el cálculo aquí. */
-export default function CheckoutForm({ value, onChange, hasPreorder, rates = [], shipping = null }) {
+/**
+ * ¿Dónde recibes? + Entrega: los mismos campos y reglas en el carrito y en la libreta de /cuenta.
+ * `quoted`: muestra la ayuda del envío DHL (solo tiene sentido con productos en la lista).
+ */
+export function DeliveryFields({ value, onChange, rates = [], shipping = null, quoted = true }) {
   const id = useId()
   const { t, lang } = useLocale()
   // Sin tarifas cargadas se ofrecen todos los países con el envío a cotizar.
@@ -188,16 +214,13 @@ export default function CheckoutForm({ value, onChange, hasPreorder, rates = [],
     : COUNTRIES.map((c) => ({ code: c.code, name: countryLabel(t, c.code), zone: null }))
   const set = (patch) => onChange(updateCheckout(value, patch))
   const deliveries = deliveryOptionsFor(value.location)
-  const payments = paymentMethodsFor(value.location, value.deliveryId)
   const delivery = deliveryById(value.deliveryId)
-  const online = payments.filter((m) => m.online)
-  const manual = payments.filter((m) => !m.online)
-  const isOnline = isOnlinePayment(value.paymentId)
   const fields = shippingFieldsFor(value)
   const agencyModes = fields.required.includes('agencyMode') ? agencyModesFor(value.deliveryId) : []
   const shippingKeys = [...fields.required, ...fields.optional].filter((k) => k !== 'agencyMode')
+  const showQuote = quoted && rates.length > 0
   return (
-    <div className="space-y-6">
+    <>
       <Step title={t('checkout.where')}>
         <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label={t('checkout.location')}>
           {LOCATIONS.map((loc) => {
@@ -220,7 +243,7 @@ export default function CheckoutForm({ value, onChange, hasPreorder, rates = [],
           <div className="pt-2">
           <label className="block">
             <span className="mb-1 block text-sm font-bold">{t('checkout.country')}</span>
-            <select aria-describedby={rates.length ? `${id}-dhl-help` : undefined} value={value.country} onChange={(e) => set({ country: e.target.value })} className="vv-input">
+            <select aria-describedby={showQuote ? `${id}-dhl-help` : undefined} value={value.country} onChange={(e) => set({ country: e.target.value })} className="vv-input">
               <option value="">{t('checkout.chooseCountry')}</option>
               {countries.map((c) => (
                 <option key={c.code} value={c.code}>
@@ -229,7 +252,7 @@ export default function CheckoutForm({ value, onChange, hasPreorder, rates = [],
               ))}
             </select>
           </label>
-            {rates.length > 0 && (
+            {showQuote && (
               <span
                 id={`${id}-dhl-help`}
                 className={`mt-1 block text-sm ${shipping?.exceedsMaxWeight ? 'font-bold' : 'text-muted'}`}
@@ -312,6 +335,26 @@ export default function CheckoutForm({ value, onChange, hasPreorder, rates = [],
           </div>
         )}
       </Step>
+    </>
+  )
+}
+
+/**
+ * `shipping`: el envío DHL ya calculado por el panel (dhlQuote), para no repetir el cálculo aquí.
+ * `afterDelivery`: contenido tras los datos de entrega (guardar en la libreta).
+ */
+export default function CheckoutForm({ value, onChange, hasPreorder, rates = [], shipping = null, afterDelivery = null }) {
+  const id = useId()
+  const { t } = useLocale()
+  const set = (patch) => onChange(updateCheckout(value, patch))
+  const payments = paymentMethodsFor(value.location, value.deliveryId)
+  const online = payments.filter((m) => m.online)
+  const manual = payments.filter((m) => !m.online)
+  const isOnline = isOnlinePayment(value.paymentId)
+  return (
+    <div className="space-y-6">
+      <DeliveryFields value={value} onChange={onChange} rates={rates} shipping={shipping} />
+      {afterDelivery}
 
       <Step title={t('checkout.yourData')}>
         <Field

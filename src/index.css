@@ -405,6 +405,7 @@ body {
     border-left: 6px solid var(--tag-coral);
     box-shadow: 2px 2px 0 var(--color-brand-navy);
   }
+  .vv-tag-amber_solid { background: var(--color-accent-warm); color: var(--color-brand-navy); }
   .vv-tag-teal_solid { background: var(--tag-teal); color: var(--color-brand-white); }
   .vv-tag-navy_solid { background: var(--color-brand-navy); color: var(--color-brand-white); }
   .vv-tag-coral_red { background: var(--tag-coral); color: var(--color-brand-white); }

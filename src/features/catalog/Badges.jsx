@@ -26,6 +26,7 @@ export function Sticker({ children, tone = 'plain', mono = false, tilt = 0, clas
 const TAG_CLASS = {
   white_teal: 'vv-tag-white_teal',
   amber_red: 'vv-tag-amber_red',
+  amber_solid: 'vv-tag-amber_solid',
   teal_solid: 'vv-tag-teal_solid',
   navy_solid: 'vv-tag-navy_solid',
   coral_red: 'vv-tag-coral_red',

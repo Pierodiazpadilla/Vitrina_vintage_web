@@ -1,53 +1,23 @@
-// /cuenta: iniciar sesión / crear cuenta (correo o Google) y, ya dentro, datos del comprador + cupones para miembros.
+// /cuenta: iniciar sesión / crear cuenta (correo o Google) y, ya dentro, cuatro pestañas:
+// Perfil, Mis pedidos, Direcciones y Mis cupones.
 // Fase 4: crear la cuenta exige aceptar Políticas, Términos y cookies esenciales; la publicidad es opcional y aparte.
 // Si la sesión no tiene aceptación registrada (primer ingreso con Google), se pide ese paso antes de operar.
 import { useEffect, useId, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useCustomer } from '../../lib/customer.jsx'
 import { useLocale } from '../../lib/locale.jsx'
 import { PASSWORD_MIN, NAME_MAX, PHONE_MAX, consentErrors, signUpErrors } from '../../shared/customers.js'
 import { needsTermsAcceptance } from '../../shared/legal.js'
 import { MarketingCheckbox, TermsCheckbox } from './LegalConsent.jsx'
-import { couponDescription, couponValueLabel } from '../../shared/coupons.js'
+import AddressesTab from './AddressesTab.jsx'
+import CouponsTab from './CouponsTab.jsx'
+import OrdersTab from './OrdersTab.jsx'
+import ProfileTab from './ProfileTab.jsx'
+import { Alert, Field } from './ui.jsx'
 import LoadingFace from '../catalog/LoadingFace.jsx'
-import { copyText } from '../../lib/clipboard.js'
 import { IconGoogle, IconStar } from '../layout/icons.jsx'
 import { useCatalog } from '../../lib/catalogContext.jsx'
 import { useFavoriteCount } from '../../lib/wishlist.jsx'
-
-const dateLocale = (lang) => (lang === 'en' ? 'en-US' : 'es-PE')
-
-function formatDate(iso, lang) {
-  if (!iso) return ''
-  try {
-    return new Date(iso).toLocaleDateString(dateLocale(lang), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'America/Lima' })
-  } catch {
-    return String(iso).slice(0, 10)
-  }
-}
-
-function Field({ label, hint, ...input }) {
-  const id = useId()
-  return (
-    <div>
-      <label htmlFor={id} className="mb-1 block text-sm font-bold">{label}</label>
-      <input id={id} className="vv-input" aria-describedby={hint ? `${id}-hint` : undefined} {...input} />
-      {hint && <p id={`${id}-hint`} className="mt-1 text-xs text-muted">{hint}</p>}
-    </div>
-  )
-}
-
-function Alert({ children, tone = 'error' }) {
-  return (
-    <p
-      role={tone === 'error' ? 'alert' : 'status'}
-      className={`rounded-brand p-3 text-sm font-bold ${tone === 'error' ? 'bg-[var(--color-accent-tint)]' : 'bg-[var(--color-primary-tint)]'}`}
-      style={{ border: 'var(--border-hard)' }}
-    >
-      {children}
-    </p>
-  )
-}
 
 function SignInForm({ initialEmail = '', notice }) {
   const { t } = useLocale()
@@ -290,167 +260,63 @@ function AuthTabs() {
   )
 }
 
-function ProfileCard() {
-  const { t, lang } = useLocale()
-  const { user, profile, updateProfile } = useCustomer()
-  const [form, setForm] = useState(() => ({
-    fullName: profile?.full_name ?? '',
-    phone: profile?.phone ?? '',
-    acceptsMarketing: profile?.accepts_marketing === true,
-  }))
-  const [state, setState] = useState({ busy: false, error: null, saved: false })
+const TABS = [
+  { id: 'perfil', label: 'account.tab.profile', Panel: ProfileTab },
+  { id: 'pedidos', label: 'account.tab.orders', Panel: OrdersTab },
+  { id: 'direcciones', label: 'account.tab.addresses', Panel: AddressesTab },
+  { id: 'cupones', label: 'account.tab.coupons', Panel: CouponsTab },
+]
 
-  useEffect(() => {
-    if (profile) setForm({ fullName: profile.full_name, phone: profile.phone ?? '', acceptsMarketing: profile.accepts_marketing })
-  }, [profile])
-
-  if (!profile) {
-    return (
-      <section className="vv-box p-4" aria-labelledby="profile-title">
-        <h2 id="profile-title" className="font-title text-lg font-bold">{t('account.yourData')}</h2>
-        <p className="mt-1 font-mono text-sm">{user?.email}</p>
-        <p className="mt-2 text-sm text-muted">{t('account.noProfile')}</p>
-      </section>
-    )
-  }
-
-  const set = (patch) => {
-    setForm((f) => ({ ...f, ...patch }))
-    setState((s) => ({ ...s, saved: false, error: null }))
-  }
-
-  async function onSubmit(e) {
-    e.preventDefault()
-    const errors = signUpErrors({ ...form, email: profile.email, password: 'x'.repeat(PASSWORD_MIN) })
-    if (errors.length) return setState({ busy: false, error: t(errors[0]), saved: false })
-    setState({ busy: true, error: null, saved: false })
-    try {
-      await updateProfile(form)
-      setState({ busy: false, error: null, saved: true })
-    } catch {
-      setState({ busy: false, error: t('account.err.generic'), saved: false })
-    }
-  }
-
-  return (
-    <section className="vv-box p-4 sm:p-6" aria-labelledby="profile-title">
-      <h2 id="profile-title" className="font-title text-lg font-bold">{t('account.yourData')}</h2>
-      <p className="mt-1 text-sm text-muted">{t('account.memberSince', { date: formatDate(profile.created_at, lang) })}</p>
-      <form onSubmit={onSubmit} className="mt-4 space-y-4" noValidate>
-        <div>
-          <span className="mb-1 block text-sm font-bold">{t('account.email')}</span>
-          <p className="break-all rounded-brand bg-[var(--color-navy-tint)] px-3 py-2.5 font-mono text-sm" data-testid="profile-email">{profile.email}</p>
-        </div>
-        <Field label={t('account.fullName')} type="text" autoComplete="name" maxLength={NAME_MAX} value={form.fullName} onChange={(e) => set({ fullName: e.target.value })} />
-        <Field label={t('account.phone')} type="tel" autoComplete="tel" inputMode="tel" maxLength={PHONE_MAX} value={form.phone} onChange={(e) => set({ phone: e.target.value })} />
-        <label className="flex cursor-pointer items-start gap-3 text-[15px]">
-          <input
-            type="checkbox"
-            checked={form.acceptsMarketing}
-            onChange={(e) => set({ acceptsMarketing: e.target.checked })}
-            className="mt-0.5 h-6 w-6 shrink-0 accent-[var(--color-primary-dark)]"
-          />
-          <span>{t('account.marketing')}</span>
-        </label>
-        {profile.accepted_terms_at && (
-          <p className="text-xs text-muted" data-testid="consent-record">
-            {t('account.consentRecord', { version: profile.terms_version, date: formatDate(profile.accepted_terms_at, lang) })}
-            {profile.accepts_marketing && profile.marketing_consent_at && (
-              <> {t('account.marketingSince', { date: formatDate(profile.marketing_consent_at, lang) })}</>
-            )}
-          </p>
-        )}
-        {state.error && <Alert>{state.error}</Alert>}
-        {state.saved && <Alert tone="info">{t('account.saved')}</Alert>}
-        <button type="submit" disabled={state.busy} className="vv-btn vv-btn-navy w-full sm:w-auto">
-          {state.busy ? t('account.busy') : t('account.save')}
-        </button>
-      </form>
-    </section>
-  )
-}
-
-function CouponTicket({ coupon, index }) {
-  const { t, lang, money } = useLocale()
-  const [copied, setCopied] = useState(false)
-  const timer = useRef(null)
-  useEffect(() => () => clearTimeout(timer.current), [])
-
-  async function onCopy() {
-    if (await copyText(coupon.code)) {
-      setCopied(true)
-      clearTimeout(timer.current)
-      timer.current = setTimeout(() => setCopied(false), 2000)
-    }
-  }
-
-  const min = Number(coupon.min_purchase_pen) || 0
-  return (
-    <li className="relative rounded-brand bg-card p-4" style={{ border: 'var(--border-hard)', boxShadow: 'var(--shadow-hard-sm)' }} data-testid={`member-coupon-${coupon.code}`}>
-      <span
-        className="vv-sticker vv-sticker-cyan absolute -top-3 right-3 text-xs"
-        style={{ transform: `rotate(${index % 2 ? 2 : -2}deg)` }}
-      >
-        {t('members.off', { value: couponValueLabel(coupon, money) })}
-      </span>
-      <p className="pr-2 text-[15px]">{couponDescription(coupon, lang)}</p>
-      <p className="mt-2 space-x-3 font-mono text-xs text-muted">
-        {min > 0 && <span>{t('members.min', { amount: money(min) })}</span>}
-        {coupon.expires_at && <span>{t('members.expires', { date: formatDate(coupon.expires_at, lang) })}</span>}
-      </p>
-      <div className="mt-3 flex items-stretch gap-2">
-        <code translate="no" className="notranslate flex min-h-[44px] flex-1 items-center justify-center rounded-brand border-2 border-dashed border-[var(--color-navy)] bg-[var(--color-primary-tint)] px-3 font-mono text-lg font-bold tracking-wider">
-          {coupon.code}
-        </code>
-        <button type="button" onClick={onCopy} className="vv-btn vv-btn-primary shrink-0 px-3" aria-label={t('members.copyLabel', { code: coupon.code })}>
-          <span aria-live="polite">{copied ? t('members.copied') : t('members.copy')}</span>
-        </button>
-      </div>
-    </li>
-  )
-}
-
-function MemberCoupons() {
+/** Las cuatro secciones de la cuenta. La activa vive en ?tab=, para enlazarla y conservarla al recargar. */
+function MemberTabs() {
   const { t } = useLocale()
-  const { listMemberCoupons, user } = useCustomer()
-  const [state, setState] = useState({ loading: true, coupons: [], error: false })
+  const id = useId()
+  const [params, setParams] = useSearchParams()
+  const refs = useRef({})
+  const index = Math.max(0, TABS.findIndex((x) => x.id === params.get('tab')))
+  const { id: active, Panel } = TABS[index]
+  const select = (next) => setParams(next === TABS[0].id ? {} : { tab: next }, { replace: true, preventScrollReset: true })
 
-  useEffect(() => {
-    let alive = true
-    listMemberCoupons().then(
-      (coupons) => alive && setState({ loading: false, coupons, error: false }),
-      () => alive && setState({ loading: false, coupons: [], error: true }),
-    )
-    return () => {
-      alive = false
-    }
-  }, [listMemberCoupons, user?.id])
+  function onKeyDown(e) {
+    const to = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: TABS.length - 1 }[e.key]
+    if (to === undefined) return
+    e.preventDefault()
+    const next = TABS[(to + TABS.length) % TABS.length].id
+    select(next)
+    refs.current[next]?.focus()
+  }
 
   return (
-    <section className="vv-box p-4 sm:p-6" aria-labelledby="members-title">
-      <h2 id="members-title" className="font-display text-lg">{t('members.title')}</h2>
-      <p className="mt-1 text-sm text-muted">{t('members.subtitle')}</p>
-      {state.loading ? (
-        <LoadingFace label={t('layout.loading')} />
-      ) : state.error ? (
-        <p className="mt-4 text-sm font-bold">{t('members.loadError')}</p>
-      ) : state.coupons.length === 0 ? (
-        <div className="mt-4 text-center">
-          <p className="font-display text-3xl" aria-hidden="true">^ ^</p>
-          <p className="mt-2 text-sm text-muted">{t('members.empty')}</p>
-        </div>
-      ) : (
-        <ul className="mt-6 space-y-5">
-          {state.coupons.map((c, i) => <CouponTicket key={c.id ?? c.code} coupon={c} index={i} />)}
-        </ul>
-      )}
-    </section>
+    <div>
+      <div role="tablist" aria-label={t('account.sections')} className="mb-5 grid grid-cols-2 gap-2 sm:grid-cols-4" onKeyDown={onKeyDown}>
+        {TABS.map((x) => (
+          <button
+            key={x.id}
+            ref={(el) => { refs.current[x.id] = el }}
+            type="button"
+            role="tab"
+            id={`${id}-${x.id}`}
+            aria-selected={x.id === active}
+            aria-controls={`${id}-panel`}
+            tabIndex={x.id === active ? 0 : -1}
+            onClick={() => select(x.id)}
+            className={`min-h-[48px] rounded-brand px-2 text-sm font-bold ${x.id === active ? 'bg-navy text-card' : 'bg-card text-navy'}`}
+            style={{ border: 'var(--border-hard)', boxShadow: x.id === active ? 'none' : 'var(--shadow-hard-sm)' }}
+          >
+            {t(x.label)}
+          </button>
+        ))}
+      </div>
+      <div role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-${active}`}>
+        <Panel />
+      </div>
+    </div>
   )
 }
 
 export default function AccountPage() {
   const { t } = useLocale()
-  const { status, profile, profileReady, signOut } = useCustomer()
+  const { status, profile, profileReady } = useCustomer()
   const gate = status === 'signed-in' && profileReady !== false && needsTermsAcceptance(profile)
 
   useEffect(() => {
@@ -476,16 +342,7 @@ export default function AccountPage() {
       {status === 'anon' && <AuthTabs />}
       {status === 'signed-in' && profileReady === false && <LoadingFace label={t('account.loading')} />}
       {gate && <ConsentGate />}
-      {status === 'signed-in' && profileReady !== false && !gate && (
-        <>
-          <MemberCoupons />
-          <ProfileCard />
-          <div className="flex flex-wrap gap-3">
-            <Link to="/#catalogo" className="vv-btn vv-btn-primary">{t('account.goShop')}</Link>
-            <button type="button" onClick={() => signOut()} className="vv-btn vv-btn-ghost">{t('account.signOut')}</button>
-          </div>
-        </>
-      )}
+      {status === 'signed-in' && profileReady !== false && !gate && <MemberTabs />}
     </div>
   )
 }

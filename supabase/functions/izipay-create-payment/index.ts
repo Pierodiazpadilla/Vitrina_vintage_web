@@ -23,6 +23,21 @@ import { cancelTokenFor, safeEqual } from '../../../src/shared/izipayHash.js'
 const PRODUCT_COLUMNS = 'id, code, title, price, discount_percent, variants, stock, is_preorder, status, weight'
 const SETTINGS_COLUMNS = 'usd_exchange_rate, dhl_fuel_surcharge_pct, dhl_igv_pct, dhl_default_item_weight_kg'
 
+/**
+ * Comprador con sesión: el id sale SOLO del JWT verificado por Supabase Auth, nunca del body.
+ * Invitado (viaja la anon key), token vencido o Auth caído → null: el pedido sigue sin vincularse.
+ */
+async function verifiedUserId(admin: ReturnType<typeof createClient>, req: Request, anonKey: string): Promise<string | null> {
+  const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '').trim()
+  if (!token || token === anonKey) return null
+  try {
+    const { data, error } = await admin.auth.getUser(token)
+    return error ? null : data.user?.id ?? null
+  } catch {
+    return null
+  }
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
   if (req.method !== 'POST') return json({ error: 'method_not_allowed' }, 405)
@@ -82,12 +97,15 @@ Deno.serve(async (req: Request) => {
   const priced = priceLines(lines, productsRes.data)
   if (!priced.ok) return json({ error: 'items_unavailable', items: priced.problems }, 409)
 
+  const userId = await verifiedUserId(admin, req, anonKey)
+
   // Cupón: el mismo RPC del carrito, con la sesión del comprador (requires_login usa auth.uid()).
+  // Un token que no se pudo verificar no se reenvía (PostgREST respondería 401): se valida como invitado.
   let coupon: { code: string; discountPen: number } | null = null
   if (couponCode) {
     const userClient = createClient(supabaseUrl, anonKey || serviceKey, {
       auth: { persistSession: false },
-      global: { headers: { Authorization: req.headers.get('Authorization') ?? `Bearer ${anonKey}` } },
+      global: { headers: { Authorization: (userId && req.headers.get('Authorization')) || `Bearer ${anonKey}` } },
     })
     const { data, error } = await userClient.rpc('validate_coupon', { p_code: couponCode, p_subtotal_pen: priced.subtotalPen })
     if (error) {
@@ -116,6 +134,7 @@ Deno.serve(async (req: Request) => {
   const { data: order, error: insertError } = await admin
     .from('orders')
     .insert({
+      user_id: userId,
       customer_name: checkout.name,
       customer_email: checkout.email,
       customer_phone: checkout.phone,

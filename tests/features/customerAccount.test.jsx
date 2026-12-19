@@ -58,6 +58,10 @@ async function openPanel() {
   return screen.findByRole('dialog', { name: /MIS COLECCIONES|MY COLLECTIONS/ }, { timeout: 5000 })
 }
 
+// precarga las páginas diferidas: la primera prueba no depende de lo que tarde el módulo
+beforeAll(async () => {
+  await Promise.all([import('../../src/features/account/AccountPage.jsx'), import('../../src/features/cart/CartPanel.jsx')])
+}, 30000)
 beforeEach(() => localStorage.clear())
 
 describe('Header: Ingresar / Mi cuenta', () => {
@@ -133,6 +137,8 @@ describe('/cuenta', () => {
     expect(await screen.findByText('¡Hola, Ana!')).toBeInTheDocument()
     expect(screen.getByTestId('profile-email')).toHaveTextContent('ana@example.com')
     expect(screen.getByLabelText('Nombre completo')).toHaveValue('Ana Ruiz')
+    expect(screen.getByLabelText('País del teléfono')).toHaveValue('PE')
+    await userEvent.click(screen.getByRole('tab', { name: 'Mis cupones' }))
     const ticket = await screen.findByTestId('member-coupon-VIP100')
     expect(within(ticket).getByText('10 % de descuento')).toBeInTheDocument()
     expect(within(ticket).getByText('Compra mínima S/ 100.00')).toBeInTheDocument()
@@ -140,9 +146,93 @@ describe('/cuenta', () => {
     await userEvent.click(within(ticket).getByRole('button', { name: 'Copiar el código VIP100' }))
     expect(writeText).toHaveBeenCalledWith('VIP100')
     expect(await within(ticket).findByText('¡Copiado!')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('tab', { name: 'Perfil' }))
     await userEvent.click(screen.getByRole('button', { name: 'Cerrar sesión' }))
     expect(customer.signOut).toHaveBeenCalled()
   })
+
+  it('Mis pedidos: pide solo los de la cuenta y muestra estado, comisión y total; vacío explica lo de invitado', async () => {
+    const order = {
+      id: 'o1', order_code: 'VV-2026-0009', status: 'expired', created_at: '2026-12-18T15:00:00Z', delivery_method: 'shalom',
+      delivery_details: { location: 'lima', city: 'Los Olivos', agency: 'Shalom Los Olivos', payment_fee: 5, payment_fee_pct: 5 },
+      items: [{ code: 'VR1111', title: 'Álbum X', qty: 2, unit_price_pen: 50 }], currency: 'PEN',
+      subtotal_pen: 100, shipping_pen: 0, discount_pen: 0, total_pen: 105, total_charged: 105, coupon_code: null,
+    }
+    const listOrders = vi.fn(async () => [order])
+    const first = renderStore('/cuenta?tab=pedidos', { ...fakeCustomer(signedIn()), listOrders })
+    const card = await screen.findByTestId('my-order-VV-2026-0009')
+    expect(listOrders).toHaveBeenCalledWith('u1')
+    expect(card).toHaveTextContent('Cancelado')
+    expect(card).toHaveTextContent('Comisión por tarjeta (5 %)S/ 5.00')
+    expect(card).toHaveTextContent('TotalS/ 105.00')
+    first.unmount()
+    renderStore('/cuenta?tab=pedidos', { ...fakeCustomer(signedIn()), listOrders: async () => [] })
+    expect(await screen.findByText(/solo aparecen los pedidos pagados en línea con tu sesión iniciada/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Escríbenos: 941 392 619/ }).getAttribute('href')).toContain('wa.me/51941392619')
+  })
+})
+
+describe('Libreta de direcciones', () => {
+  const HOME = {
+    id: 'a1', label: 'Casa', destination: 'provincia', courier: 'olva', delivery_mode: 'domicilio', meeting_point: null,
+    department: 'Arequipa', province: 'Arequipa', district: 'Cayma', agency: null, address: 'Calle 1', reference: null,
+    postal_code: null, country_code: null, city: null, dni: '12345678', is_default: true,
+  }
+  const book = (rows) => ({ listAddresses: vi.fn(async () => rows), saveAddress: vi.fn(async () => {}) })
+
+  it('crea una dirección de agencia Shalom con las reglas del checkout', async () => {
+    const api = book([])
+    renderStore('/cuenta?tab=direcciones', { ...fakeCustomer(signedIn()), ...api })
+    await userEvent.click(await screen.findByRole('button', { name: 'Agregar dirección' }))
+    const form = within(screen.getByTestId('address-form'))
+    await userEvent.click(form.getByRole('radio', { name: 'Provincias (Perú)' }))
+    await userEvent.click(form.getByRole('radio', { name: /^Shalom/ }))
+    await userEvent.click(form.getByRole('button', { name: 'Guardar dirección' }))
+    expect(form.getByRole('alert')).toHaveTextContent('nombre de la dirección')
+    expect(api.saveAddress).not.toHaveBeenCalled()
+    await userEvent.type(form.getByLabelText('Nombre de la dirección'), 'Agencia')
+    await userEvent.type(form.getByRole('textbox', { name: 'Departamento / Provincia / Distrito' }), 'Cusco / Cusco / Wanchaq')
+    await userEvent.type(form.getByRole('textbox', { name: 'Agencia / Sede de recojo' }), 'Shalom Wanchaq')
+    await userEvent.type(form.getByRole('textbox', { name: 'DNI / Carnet de Extranjería' }), '12345678')
+    await userEvent.click(form.getByRole('button', { name: 'Guardar dirección' }))
+    expect(api.saveAddress).toHaveBeenCalledWith('u1', expect.objectContaining({
+      label: 'Agencia', destination: 'provincia', courier: 'shalom', delivery_mode: 'agencia', department: 'Cusco', province: 'Cusco',
+      district: 'Wanchaq', agency: 'Shalom Wanchaq', dni: '12345678', address: null, is_default: true,
+    }), null)
+  }, 15000)
+
+  it('en el carrito precarga la predeterminada solo si la entrega está vacía y guarda una nueva al enviar', async () => {
+    localStorage.setItem(CART_KEY, JSON.stringify([{ code: 'VR1111', variant: null, qty: 1 }]))
+    const api = book([HOME])
+    const first = renderStore('/', { ...fakeCustomer(signedIn()), ...api })
+    let dialog = await openPanel()
+    expect(await within(dialog).findByRole('textbox', { name: 'Departamento / Provincia / Distrito' })).toHaveValue('Arequipa / Arequipa / Cayma')
+    expect(within(dialog).getByRole('button', { name: /^Casa/ })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(dialog).queryByTestId('save-address')).toBeNull()
+    const street = within(dialog).getByRole('textbox', { name: 'Dirección exacta y referencia' })
+    await userEvent.clear(street)
+    await userEvent.type(street, 'Calle 2')
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Guardar en mi libreta de envío' }))
+    await userEvent.click(within(dialog).getByRole('radio', { name: /^Yape/ }))
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: /acepto las Políticas/ }))
+    await userEvent.click(within(dialog).getByRole('link', { name: /WhatsApp/ }))
+    expect(api.saveAddress).toHaveBeenCalledWith('u1', expect.objectContaining({ address: 'Calle 2', label: 'Cayma', is_default: false }), null)
+    first.unmount()
+
+    // lo escrito a mano no se pisa al volver; al cerrar sesión se borra lo que vino de la libreta
+    const second = renderStore('/', { ...fakeCustomer(signedIn()), ...api })
+    dialog = await openPanel()
+    await within(dialog).findByTestId('saved-addresses')
+    expect(within(dialog).getByRole('textbox', { name: 'Dirección exacta y referencia' })).toHaveValue('Calle 2')
+    await userEvent.click(within(dialog).getByRole('button', { name: /^Casa/ }))
+    expect(within(dialog).getByRole('textbox', { name: 'Dirección exacta y referencia' })).toHaveValue('Calle 1')
+    second.unmount()
+    renderStore('/', fakeCustomer())
+    dialog = await openPanel()
+    expect(within(dialog).getByRole('radio', { name: 'Lima' })).toBeChecked()
+    expect(within(dialog).queryByTestId('saved-addresses')).toBeNull()
+    expect(localStorage.getItem('vv:checkout:v2')).not.toContain('12345678')
+  }, 20000)
 })
 
 describe('Cupón en Mi lista', () => {

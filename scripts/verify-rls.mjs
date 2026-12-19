@@ -206,6 +206,17 @@ if (!wishInsert.error) failures.push('anon pudo insertar en wishlist_items')
 const wishDelete = await supabase.from('wishlist_items').delete().neq('id', '00000000-0000-0000-0000-000000000000').select('id')
 if (!wishDelete.error && wishDelete.data?.length) failures.push('anon pudo borrar favoritos')
 
+// ─────────────── Libreta de direcciones (customer_addresses) ───────────────
+const addressRead = await supabase.from('customer_addresses').select('id').limit(1)
+if (!blocked(addressRead)) failures.push('anon puede leer customer_addresses (direcciones de los clientes expuestas)')
+const addressInsert = await supabase.from('customer_addresses')
+  .insert({ user_id: '00000000-0000-0000-0000-000000000000', label: 'rls', destination: 'lima' })
+if (!addressInsert.error) failures.push('anon pudo insertar en customer_addresses')
+const addressUpdate = await supabase.from('customer_addresses').update({ label: 'rls' }).neq('id', '00000000-0000-0000-0000-000000000000').select('id')
+if (!addressUpdate.error) failures.push('anon tiene permiso de UPDATE en customer_addresses')
+const addressDelete = await supabase.from('customer_addresses').delete().neq('id', '00000000-0000-0000-0000-000000000000').select('id')
+if (!addressDelete.error) failures.push('anon tiene permiso de DELETE en customer_addresses')
+
 // ─────────────── Pagos Izipay: pedidos (orders) y RPC de stock ───────────────
 const ordersRead = await supabase.from('orders').select('id, customer_email').limit(1)
 if (!blocked(ordersRead)) failures.push('anon puede leer orders (datos de compradores expuestos)')
@@ -327,8 +338,32 @@ if (customerEmail && customerPassword) {
         if (undo.error || !undo.data?.length) failures.push('el cliente no pudo quitar su propio favorito')
       }
     }
-    const customerOrders = await client.from('orders').select('id').limit(1)
-    if (!customerOrders.error && customerOrders.data?.length) failures.push('un cliente (no admin) puede leer pedidos')
+    // Pedidos: solo los suyos (user_id = auth.uid()) y solo lectura
+    const customerOrders = await client.from('orders').select('user_id')
+    if (customerOrders.error) failures.push(`el cliente no puede leer sus pedidos: ${customerOrders.error.message}`)
+    else if (customerOrders.data.some((r) => r.user_id !== uid)) failures.push('un cliente ve pedidos que no son suyos')
+    const customerUpdate = await client.from('orders').update({ status: 'paid' }).neq('id', '00000000-0000-0000-0000-000000000000').select('id')
+    if (!customerUpdate.error && customerUpdate.data?.length) failures.push('un cliente (no admin) pudo marcar pedidos como pagados')
+    const customerOrder = await client.from('orders').insert({ user_id: uid, customer_name: 'rls' })
+    if (customerOrder.error?.code !== '42501') failures.push('un cliente tiene permiso de INSERT en orders')
+
+    // Libreta: crea, edita y borra solo lo suyo; nunca a nombre de otro
+    const nobody = '00000000-0000-0000-0000-000000000000'
+    const ownAddresses = await client.from('customer_addresses').select('user_id')
+    if (ownAddresses.error) failures.push(`el cliente no puede leer sus direcciones: ${ownAddresses.error.message}`)
+    else if (ownAddresses.data.some((r) => r.user_id !== uid)) failures.push('un cliente ve direcciones de otros clientes')
+    const forgedAddress = await client.from('customer_addresses').insert({ user_id: nobody, label: 'rls', destination: 'lima' })
+    if (!forgedAddress.error) failures.push('un cliente pudo crear una dirección a nombre de otra cuenta')
+    const myAddress = await client.from('customer_addresses').insert({ user_id: uid, label: 'RLS-TEST', destination: 'lima' }).select('id').single()
+    if (myAddress.error) failures.push(`el cliente no pudo guardar una dirección: ${myAddress.error.message}`)
+    else {
+      const given = await client.from('customer_addresses').update({ user_id: nobody }).eq('id', myAddress.data.id).select('id')
+      if (!given.error) failures.push('un cliente pudo traspasar una dirección a otra cuenta')
+      const edited = await client.from('customer_addresses').update({ label: 'RLS-TEST 2' }).eq('id', myAddress.data.id).select('id')
+      if (edited.error || !edited.data?.length) failures.push('el cliente no pudo editar su dirección')
+      const erased = await client.from('customer_addresses').delete().eq('id', myAddress.data.id).select('id')
+      if (erased.error || !erased.data?.length) failures.push('el cliente no pudo borrar su dirección de prueba (RLS-TEST)')
+    }
     const customerDelete = await client.from('orders').delete().neq('id', '00000000-0000-0000-0000-000000000000').select('id')
     if (!customerDelete.error && customerDelete.data?.length) failures.push('un cliente (no admin) pudo borrar pedidos')
     await client.auth.signOut()

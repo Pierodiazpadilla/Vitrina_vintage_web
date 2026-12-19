@@ -5,7 +5,7 @@
 import { stockBadge } from './pricing.js'
 
 /** Paleta fija: cada clave es una clase .vv-tag-<clave> de src/index.css y un valor permitido en la base. */
-export const BADGE_VARIANTS = ['white_teal', 'amber_red', 'teal_solid', 'navy_solid', 'coral_red', 'mint_green', 'amber_soft']
+export const BADGE_VARIANTS = ['white_teal', 'amber_red', 'amber_solid', 'teal_solid', 'navy_solid', 'coral_red', 'mint_green', 'amber_soft']
 export const DEFAULT_BADGE_VARIANT = 'teal_solid'
 export const BADGE_LABEL_MAX = 30
 
@@ -50,7 +50,7 @@ export function autoBadge(p) {
   if (!showAuto) return null
   if (forcePreorder || p.is_preorder) return { kind: 'preorder', eta: etaText(p.preorder_eta), variant: autoVariant ?? 'amber_red' }
   const stock = stockBadge(p)
-  return stock && { kind: 'stock', tone: stock.tone, variant: autoVariant ?? (stock.tone === 'warm' ? 'amber_red' : 'white_teal') }
+  return stock && { kind: 'stock', tone: stock.tone, variant: autoVariant ?? (stock.tone === 'warm' ? 'amber_solid' : 'white_teal') }
 }
 
 /** Todas las etiquetas en orden: primero la automática y luego las propias. Los vendidos no llevan. */

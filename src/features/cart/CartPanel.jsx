@@ -7,14 +7,18 @@ import { buildOrderMessage, waLink } from '../../shared/whatsapp.js'
 import { useLocale } from '../../lib/locale.jsx'
 import { useCart } from './cartStore.js'
 import CheckoutForm, {
-  INITIAL_CHECKOUT, PROFILE_FIELDS, applyProfile, clearProfile, missingFields, profileValues, updateCheckout,
+  INITIAL_CHECKOUT, PROFILE_FIELDS, applyAddress, applyProfile, clearAddress, clearProfile, isDeliveryEmpty, missingFields,
+  profileValues, updateCheckout,
 } from './CheckoutForm.jsx'
+import { SaveAddressOption, SavedAddressPicker } from './AddressBook.jsx'
 import OrderSummary, { orderTotals } from './OrderSummary.jsx'
 import CouponBox, { useCoupon } from './CouponBox.jsx'
 import { useDhlRates } from '../../lib/dhlRates.js'
 import { OTHER_COUNTRY, dhlQuote } from '../../shared/dhl.js'
 import { useSettings } from '../../lib/storeSettings.js'
 import { useCustomer } from '../../lib/customer.jsx'
+import { useAddresses } from '../../lib/useAddresses.js'
+import { ADDRESS_LABEL_MAX, DELIVERY_KEYS, checkoutToAddress, sameDelivery, suggestLabel } from '../../shared/addresses.js'
 import { subtotal } from '../../shared/pricing.js'
 import ProductImage from '../catalog/ProductImage.jsx'
 import { IconClose, IconTrash, IconWhatsApp } from '../layout/icons.jsx'
@@ -43,13 +47,19 @@ function loadDraft() {
   if (saved.prefilled && typeof saved.prefilled === 'object') {
     for (const key of PROFILE_FIELDS) if (typeof saved.prefilled[key] === 'string') prefilled[key] = saved.prefilled[key]
   }
+  // entrega que vino de la libreta de una cuenta: se recuerda para limpiarla al cerrar sesión
+  const fill = saved.addressFill
+  const addressFill = fill && typeof fill.owner === 'string' && fill.values && typeof fill.values === 'object'
+    ? { owner: fill.owner, values: Object.fromEntries(DELIVERY_KEYS.map((k) => [k, String(fill.values[k] ?? '')])) }
+    : null
   // el punto o la modalidad guardados se validan contra las reglas actuales
-  return { ...updateCheckout(INITIAL_CHECKOUT, patch), prefilled }
+  return { ...updateCheckout(INITIAL_CHECKOUT, patch), prefilled, ...(addressFill ? { addressFill } : {}) }
 }
 
 function saveDraft(form) {
   const out = { prefilled: form.prefilled ?? {} }
   for (const key of Object.keys(DRAFT_FIELDS)) out[key] = form[key] ?? ''
+  if (form.addressFill) out.addressFill = form.addressFill
   safeStorage.set(DRAFT_KEY, out)
 }
 
@@ -134,12 +144,38 @@ export default function CartPanel() {
     if (signedIn && userId && customer.profileReady && prefilledFor.current !== userId) {
       prefilledFor.current = userId
       // lo precargado de otra cuenta se reemplaza; lo escrito a mano se respeta
-      setForm((f) => applyProfile(clearProfile(f), profileValues(customer.user, customer.profile)))
+      setForm((f) => applyProfile(
+        clearProfile(f.addressFill && f.addressFill.owner !== userId ? clearAddress(f) : f),
+        profileValues(customer.user, customer.profile),
+      ))
     } else if (customer.status === 'anon' || customer.status === 'unconfigured') {
       prefilledFor.current = null
-      setForm((f) => clearProfile(f))
+      setForm((f) => clearAddress(clearProfile(f)))
     }
   }, [signedIn, userId, customer.status, customer.profileReady, customer.user, customer.profile])
+
+  // Libreta de direcciones: la predeterminada se aplica sola únicamente si la entrega está sin tocar.
+  const book = useAddresses()
+  const [bookSave, setBookSave] = useState({ on: false, label: '' })
+  const [bookNotice, setBookNotice] = useState(null)
+  const selectedAddress = book.rows.find((r) => sameDelivery(form, r)) ?? null
+  useEffect(() => {
+    const preferred = book.rows.find((r) => r.is_default)
+    if (preferred) setForm((f) => (isDeliveryEmpty(f) ? applyAddress(f, preferred, book.userId) : f))
+    // solo al llegar las direcciones: si el comprador vacía un campo, no se le vuelve a llenar
+  }, [book.rows, book.userId])
+  const canSaveAddress = Boolean(book.userId) && !book.loading && !book.error && !selectedAddress
+    && !isDeliveryEmpty(form) && form.deliveryId !== 'motorizado-propio'
+
+  /** Al pagar o enviar: guarda la entrega si lo pidió. Nunca frena el pedido; si falla, solo avisa. */
+  function saveAddressIfAsked() {
+    if (!bookSave.on || !canSaveAddress) return
+    const label = bookSave.label.trim().slice(0, ADDRESS_LABEL_MAX) || suggestLabel(form, t('address.fallback'))
+    book.save({ ...checkoutToAddress(form), label, is_default: book.rows.length === 0 }).then(
+      () => { setBookSave({ on: false, label: '' }); setBookNotice(t('address.savedFromCart', { label })) },
+      () => setBookNotice(t('address.saveError')),
+    )
+  }
   const couponState = useCoupon(subtotal(items), {
     validateCoupon: customer.validateCoupon,
     userId: customer.user?.id ?? null,
@@ -168,6 +204,7 @@ export default function CartPanel() {
 
   async function startPayment() {
     if (!ready || pay.phase === 'creating') return
+    saveAddressIfAsked()
     setPay({ phase: 'creating', session: null, error: null })
     try {
       const session = await createIzipayPayment({
@@ -258,6 +295,8 @@ export default function CartPanel() {
             </div>
           )}
 
+          {bookNotice && <p role="status" className="text-sm font-bold" data-testid="book-notice">{bookNotice}</p>}
+
           {receipt ? (
             <IzipayReceipt receipt={receipt} onClose={() => { setReceipt(null); closePanel() }} />
           ) : pay.phase === 'form' && pay.session ? (
@@ -315,7 +354,21 @@ export default function CartPanel() {
               </ul>
 
               <hr className="vv-divider" />
-              <CheckoutForm value={form} onChange={setForm} hasPreorder={hasPreorder} rates={rates} shipping={shipping} />
+              <SavedAddressPicker
+                rows={book.rows}
+                selectedId={selectedAddress?.id ?? null}
+                onPick={(row) => setForm((f) => applyAddress(f, row, book.userId))}
+              />
+              <CheckoutForm
+                value={form}
+                onChange={setForm}
+                hasPreorder={hasPreorder}
+                rates={rates}
+                shipping={shipping}
+                afterDelivery={canSaveAddress ? (
+                  <SaveAddressOption value={bookSave} onChange={setBookSave} placeholder={suggestLabel(form, t('address.fallback'))} />
+                ) : null}
+              />
               <CouponBox state={couponState} onNavigateAway={closePanel} />
               <div className="vv-box p-4">
                 <h3 className="mb-2 font-title text-base font-bold">{t('cart.summary')}</h3>
@@ -354,7 +407,7 @@ export default function CartPanel() {
                 href={waLink(message)}
                 target="_blank"
                 rel="noopener noreferrer"
-                onClick={() => setSent(true)}
+                onClick={() => { saveAddressIfAsked(); setSent(true) }}
                 className="vv-btn vv-btn-primary w-full text-base"
               >
                 <IconWhatsApp /> {t('cart.send')}
