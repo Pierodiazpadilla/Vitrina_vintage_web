@@ -1,7 +1,8 @@
 // Portada (Fase 2), de arriba abajo:
 //  1. Header (Layout)  2. Banners de preventas/campañas a todo el ancho  3. Consola "Nuevos ingresos" en paralelo
-//  con "Explora tu vitrina"  4. Catálogo (16 por página, con filtros)  5. Los más solicitados  6. Álbumes
-//  7. Tazos  8. Cartas  9. Otros productos  10. Colecciones licenciadas. Los estantes vacíos no se muestran.
+//  con "Explora tu vitrina"  · Destacados (featured_rank)  4. Catálogo (16 por página, con filtros)  · la campaña
+//  ("Ofertas" o su nombre)  5. Los más solicitados  6. Álbumes  7. Tazos  8. Cartas  9. Otros productos
+//  10. Colecciones licenciadas. Los estantes vacíos no se muestran.
 // Todo a ancho completo con margen lateral chico (px-4 · md:px-6 · lg:px-8).
 // Con una búsqueda activa (?q=) la portada se limpia: sin banners, consola ni estantes; arriba el encabezado
 // "Resultados de búsqueda para: …" y debajo el catálogo filtrado con todos sus filtros.
@@ -11,10 +12,12 @@ import { useCatalog } from '../lib/catalogContext.jsx'
 import { subcategoryIndex, useCategoryList, withSubcategorySlugs } from '../lib/categories.js'
 import { useBannerList } from '../lib/banners.js'
 import { filterProducts, filtersFromParams, filtersToParams, sortProducts } from '../shared/search.js'
-import { homeShelves, paginate } from '../shared/homeSections.js'
+import { featuredShelf, homeShelves, paginate, promoShelf } from '../shared/homeSections.js'
+import { promoTitle } from '../shared/promo.js'
 import { generalMessage, waLink } from '../shared/whatsapp.js'
 import { IconArrow } from '../features/layout/icons.jsx'
 import { useLocale } from '../lib/locale.jsx'
+import { useSettings } from '../lib/storeSettings.js'
 import { safeSession } from '../lib/storage.js'
 import Hero from '../features/catalog/Hero.jsx'
 import BannerCarousel from '../features/catalog/BannerCarousel.jsx'
@@ -36,8 +39,8 @@ const ASIDE_ID = 'filtros-catalogo'
 const ASIDE_TOGGLE_ID = 'filtros-catalogo-boton'
 
 /** Con búsqueda y sin orden elegido se respeta la relevancia (código exacto primero). */
-export function visibleProducts(products, filters) {
-  const filtered = filterProducts(products, filters)
+export function visibleProducts(products, filters, promo) {
+  const filtered = filterProducts(products, filters, promo)
   if (filters.q && !filters.sort) {
     return [...filtered].sort((a, b) => (a.status === 'sold') - (b.status === 'sold'))
   }
@@ -91,7 +94,9 @@ export default function Home() {
     [catalogProducts, categories],
   )
   const banners = useBannerList()
-  const { t } = useLocale()
+  const { t, lang } = useLocale()
+  const settings = useSettings()
+  const promoOn = settings.promo_section_enabled
   const [params, setParams] = useSearchParams()
   const [sheetOpen, setSheetOpen] = useState(false)
   const [asideOpen, setAsideOpen] = useState(() => safeSession.get(FILTERS_HIDDEN_KEY, false) !== true)
@@ -107,10 +112,19 @@ export default function Home() {
     asideToggled.current = false
     document.getElementById(ASIDE_TOGGLE_ID)?.focus({ preventScroll: true })
   }, [asideOpen])
-  const filters = useMemo(() => filtersFromParams(params), [params])
-  const results = useMemo(() => visibleProducts(products, filters), [products, filters])
+  // Con la campaña oculta, un enlace viejo con ?discount=1 muestra el catálogo completo
+  const filters = useMemo(() => {
+    const { discount, ...rest } = filtersFromParams(params)
+    return discount && promoOn ? { ...rest, discount } : rest
+  }, [params, promoOn])
+  const results = useMemo(() => visibleProducts(products, filters, settings), [products, filters, settings])
   const { page, pages, items } = paginate(results, params.get('page'))
-  const shelves = useMemo(() => homeShelves(products), [products])
+  const featured = useMemo(() => featuredShelf(products), [products])
+  const shelves = useMemo(
+    // con la campaña ya filtrada en el catálogo, su estante la repetiría
+    () => [!filters.discount && promoShelf(products, settings, lang), ...homeShelves(products)].filter(Boolean),
+    [products, settings, lang, filters.discount],
+  )
 
   // Cambiar filtros vuelve a la página 1 (filtersToParams no lleva "page")
   const onChange = useCallback(
@@ -154,9 +168,12 @@ export default function Home() {
       {/* Franja de cortesías (solo si hay alguna activa), justo debajo de "Explora tu vitrina" */}
       {!searching && <CourtesyStrip className={`${PAGE_X} pb-2`} />}
 
-      {/* 4. Catálogo general */}
+      {/* Destacados (products.featured_rank); sin ninguno, la sección no existe */}
+      {!searching && featured && <ProductShelf shelf={featured} />}
+
+      {/* 4. Catálogo general; con la campaña filtrada lleva su nombre */}
       <section id="catalogo" aria-labelledby="catalogo-title" className={`${PAGE_X} scroll-mt-36 py-8`}>
-        <h2 id="catalogo-title" className="vv-section-title">{t('home.catalog')}</h2>
+        <h2 id="catalogo-title" className="vv-section-title">{filters.discount ? promoTitle(settings, lang) : t('home.catalog')}</h2>
         <hr className="vv-divider mb-5 mt-3" />
 
         <div className={asideOpen ? 'vv-catalog' : ''}>
@@ -203,7 +220,7 @@ export default function Home() {
         </div>
       </section>
 
-      {/* 5–10. Estantes: más solicitados, álbumes, tazos, cartas, otros y colecciones licenciadas */}
+      {/* 5–10. Estantes: campaña, más solicitados, álbumes, tazos, cartas, otros y colecciones licenciadas */}
       {!searching && shelves.map((shelf) => <ProductShelf key={shelf.id} shelf={shelf} />)}
 
       <FilterSheet

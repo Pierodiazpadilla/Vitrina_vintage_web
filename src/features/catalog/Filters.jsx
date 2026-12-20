@@ -7,6 +7,8 @@ import { fromDisplayAmount, toDisplayAmount, toUsd } from '../../shared/currency
 import { useLocale } from '../../lib/locale.jsx'
 import { useCategoryList } from '../../lib/categories.js'
 import { taxonName } from '../../shared/taxonomy.js'
+import { promoTitle } from '../../shared/promo.js'
+import { useSettings } from '../../lib/storeSettings.js'
 import { LICENSE_TYPES } from '../../shared/license.js'
 import { IconClose, IconFilter } from '../layout/icons.jsx'
 
@@ -24,8 +26,9 @@ const toggle = (list = [], value) => (list.includes(value) ? list.filter((v) => 
 /**
  * Chips de filtros activos (cada uno se quita con un toque).
  * @param {{ lang?, currency?, rate? }} [locale]  idioma y moneda de las etiquetas (por defecto español y soles)
+ * @param {string} [promoLabel]  nombre de la campaña ("Ofertas")
  */
-export function activeChips(filters, { lang = 'es', currency = 'PEN', rate } = {}, categories = []) {
+export function activeChips(filters, { lang = 'es', currency = 'PEN', rate } = {}, categories = [], promoLabel) {
   const t = translator(lang)
   const price = (pen) => filterPrice(pen, { currency, rate })
   const chips = []
@@ -52,7 +55,7 @@ export function activeChips(filters, { lang = 'es', currency = 'PEN', rate } = {
   if (filters.type) chips.push({ key: 'type', label: t(`type.${filters.type}`), clear: (f) => ({ ...f, type: undefined }) })
   if (filters.most) chips.push({ key: 'most', label: t('filters.mostRequested'), clear: (f) => ({ ...f, most: undefined }) })
   if (filters.preorder) chips.push({ key: 'pre', label: t('filters.preorders'), clear: (f) => ({ ...f, preorder: undefined }) })
-  if (filters.discount) chips.push({ key: 'off', label: t('filters.withDiscount'), clear: (f) => ({ ...f, discount: undefined }) })
+  if (filters.discount) chips.push({ key: 'off', label: promoLabel ?? t('nav.ofertas'), clear: (f) => ({ ...f, discount: undefined }) })
   if (filters.min != null) chips.push({ key: 'min', label: t('filters.minChip', { price: price(filters.min) }), clear: (f) => ({ ...f, min: undefined }) })
   if (filters.max != null) chips.push({ key: 'max', label: t('filters.maxChip', { price: price(filters.max) }), clear: (f) => ({ ...f, max: undefined }) })
   return chips
@@ -123,6 +126,7 @@ export function FilterFields({ filters, onChange, products }) {
   const name = useId()
   const years = availableYears(products)
   const { t, currency, lang } = useLocale()
+  const settings = useSettings()
   const set = (patch) => onChange({ ...filters, ...patch })
   const subsOf = Object.fromEntries(useCategoryList().map((c) => [c.slug, c.subcategories ?? []]))
   // La categoría entera y sus subcategorías se excluyen: marcar una subcategoría desmarca la categoría y viceversa.
@@ -192,7 +196,9 @@ export function FilterFields({ filters, onChange, products }) {
       )}
       <Group title={t('filters.purchase')}>
         <Check checked={!!filters.preorder} onChange={() => set({ preorder: filters.preorder ? undefined : true })}>{t('filters.onlyPreorders')}</Check>
-        <Check checked={!!filters.discount} onChange={() => set({ discount: filters.discount ? undefined : true })}>{t('filters.withDiscount')}</Check>
+        {settings.promo_section_enabled && (
+          <Check checked={!!filters.discount} onChange={() => set({ discount: filters.discount ? undefined : true })}>{promoTitle(settings, lang)}</Check>
+        )}
       </Group>
       <Group title={t('filters.price', { symbol: currency === 'USD' ? 'USD' : 'S/' })}>
         <div className="flex gap-3">
@@ -272,7 +278,7 @@ export function FilterAsideHeader({ buttonId, asideId, onHide }) {
  */
 export function FilterToolbar({ filters, onChange, resultCount, onOpenSheet, asideOpen, onShowAside, showButtonId }) {
   const { t, options } = useLocale()
-  const chips = activeChips(filters, options, useCategoryList())
+  const chips = activeChips(filters, options, useCategoryList(), promoTitle(useSettings(), options.lang))
   const sortId = useId()
   return (
     <div className="space-y-3">

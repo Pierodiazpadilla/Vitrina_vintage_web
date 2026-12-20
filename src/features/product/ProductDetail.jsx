@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { BRAND } from '../../shared/brand.js'
 import { useCart } from '../cart/cartStore.js'
@@ -13,6 +13,8 @@ import VariantPicker from './VariantPicker.jsx'
 import { useLocale } from '../../lib/locale.jsx'
 import { categoryLabel } from '../../shared/labels.js'
 import { LICENSE_LABEL_KEYS, licenseOf } from '../../shared/license.js'
+import { productHead } from '../../shared/seo.js'
+import { useHead } from '../../lib/useHead.js'
 import RelatedProducts from './RelatedProducts.jsx'
 
 /** "a · b + c, d" → ["a", "b", "c", "d"] */
@@ -23,31 +25,6 @@ export function splitExtras(extras) {
     .map((s) => s.trim())
     .filter(Boolean)
     .map((s) => s.charAt(0).toUpperCase() + s.slice(1))
-}
-
-function setMeta(property, content) {
-  let el = document.head.querySelector(`meta[property="${property}"]`)
-  if (!el) {
-    el = document.createElement('meta')
-    el.setAttribute('property', property)
-    document.head.appendChild(el)
-  }
-  el.setAttribute('content', content)
-}
-
-function useDocumentMeta(product, title, enabled) {
-  useEffect(() => {
-    if (!enabled) return undefined
-    const prev = document.title
-    document.title = `${title} (${product.code}) — ${BRAND.name}`
-    setMeta('og:title', title)
-    setMeta('og:type', 'product')
-    const img = product.images?.[0]?.full
-    if (img) setMeta('og:image', new URL(img, window.location.origin).href)
-    return () => {
-      document.title = prev
-    }
-  }, [product, title, enabled])
 }
 
 /**
@@ -89,12 +66,12 @@ function AddButton({ product, variant, needsVariant, onLeave }) {
   )
 }
 
-/** `modal`: la misma ficha dentro de la vista rápida (sin "volver", sin tocar el título de la página). */
+/** `modal`: la misma ficha dentro de la vista rápida (sin "volver"). */
 export default function ProductDetail({ product, modal = false, titleId, onLeave }) {
   const [variant, setVariant] = useState(null)
   const { t, text } = useLocale()
   const title = text(product, 'title')
-  useDocumentMeta(product, title, !modal)
+  useHead(productHead(product, title))
   const Title = modal ? 'h2' : 'h1'
   const multi = hasVariants(product)
   const needsVariant = multi && !variant

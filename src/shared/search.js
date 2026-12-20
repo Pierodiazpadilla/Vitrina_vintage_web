@@ -2,6 +2,7 @@
 import { normalizeText } from './text.js'
 import { CATEGORIES } from './catalogRules.js'
 import { LICENSE_TYPES, licenseOf } from './license.js'
+import { inPromo } from './promo.js'
 import { unitPrice } from './pricing.js'
 import { DEFAULT_PRODUCT_TYPE, PRODUCT_TYPES } from './taxonomy.js'
 
@@ -31,9 +32,10 @@ export function searchProducts(products, query) {
 /**
  * filters: { q, cat[], sub[], orig, era, year, type, tags[], preorder, discount, most, min, max, sold }
  * cat y sub se suman (O): una categoría entera o una subcategoría suelta (p. ej. Variados → Musicales).
+ * discount es la campaña ("Ofertas"): `promo` son los ajustes promo_* de la tienda (ver shared/promo.js).
  * sub compara con product.subcategory (slug; ver withSubcategorySlugs en lib/categories.js).
  */
-export function filterProducts(products, filters = {}) {
+export function filterProducts(products, filters = {}, promo = undefined) {
   const base = filters.q ? searchProducts(products, filters.q) : products
   return base.filter((p) => {
     if (!VISIBLE.has(p.status)) return false
@@ -50,7 +52,7 @@ export function filterProducts(products, filters = {}) {
     if (filters.most && !p.is_most_requested) return false
     if (filters.tags?.length && !filters.tags.every((t) => (p.tags ?? []).includes(t))) return false
     if (filters.preorder && !p.is_preorder) return false
-    if (filters.discount && !(Number(p.discount_percent) > 0)) return false
+    if (filters.discount && !inPromo(p, promo)) return false
     if (filters.min != null || filters.max != null) {
       const price = unitPrice(p)
       if (price == null) return false

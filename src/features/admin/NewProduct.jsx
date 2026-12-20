@@ -30,6 +30,7 @@ export function formFromOcr(reads, md5s) {
     product_type: 'album',
     filter_ids: [],
     is_most_requested: false,
+    is_in_promo: false,
     is_original: parsed.isOriginalHint ?? licenseFromText(raw),
     license_type: licenseFromBool(parsed.isOriginalHint ?? licenseFromText(raw)),
     era: null,

@@ -18,6 +18,7 @@ export const SECTIONS = [
     base: '/admin/promos',
     labelKey: 'admin.nav.promos',
     tabs: [
+      { to: '/admin/promos/ofertas', labelKey: 'admin.nav.promo' },
       { to: '/admin/promos/cupones', labelKey: 'admin.nav.coupons' },
       { to: '/admin/promos/cortesias', labelKey: 'admin.nav.courtesies' },
       { to: '/admin/promos/clientes', labelKey: 'admin.nav.customers' },

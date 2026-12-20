@@ -175,6 +175,19 @@ const appearance = await supabase.from('store_settings').select('mascot_variant,
 if (appearance.error) failures.push(`select de la apariencia devolvió error: ${appearance.error.message}`)
 else if (!['christmas', 'normal'].includes(appearance.data?.mascot_variant)) failures.push('store_settings.mascot_variant no es válido')
 
+// Campaña ("Ofertas"): el público lee los ajustes, pero ni los cambia ni agrega productos
+const promo = await supabase.from('store_settings').select('promo_section_enabled, promo_section_title_es, promo_section_title_en, promo_include_discounted').eq('id', 1).maybeSingle()
+if (promo.error) failures.push(`select de la campaña devolvió error: ${promo.error.message}`)
+else if (!promo.data?.promo_section_title_es || !promo.data?.promo_section_title_en) failures.push('la campaña no tiene nombre en los dos idiomas')
+const promoUpdate = await supabase.from('store_settings').update({ promo_section_title_es: 'RLS' }).eq('id', 1).select('id')
+if (!promoUpdate.error && promoUpdate.data?.length) failures.push('anon pudo cambiar la campaña')
+const promoRead = await supabase.from('products').select('is_in_promo, status')
+if (promoRead.error) failures.push(`select de is_in_promo devolvió error: ${promoRead.error.message}`)
+else if (promoRead.data.some((p) => !['published', 'sold'].includes(p.status))) failures.push('anon ve productos sin publicar')
+// un código que no existe: si la RLS fallara, no se tocaría ningún producto real
+const promoProduct = await supabase.from('products').update({ is_in_promo: true }).eq('code', 'RLS-NO-EXISTE').select('id')
+if (!promoProduct.error && promoProduct.data?.length) failures.push('anon pudo agregar un producto a la campaña')
+
 const mascotUpdate = await supabase.from('store_settings').update({ mascot_variant: 'normal' }).eq('id', 1).select('id')
 if (!mascotUpdate.error && mascotUpdate.data?.length) failures.push('anon pudo cambiar la mascota')
 const bgUpdate = await supabase.from('store_settings').update({ background_image_url: 'https://x.test/rls.webp' }).eq('id', 1).select('id')

@@ -5,14 +5,16 @@ import { createContext, createElement, useContext, useEffect, useState } from 'r
 import { safeStorage } from './storage.js'
 import { DEFAULT_USD_RATE, isValidRate } from '../shared/currency.js'
 import { DEFAULT_MASCOT_VARIANT, MASCOT_VARIANTS } from '../shared/taxonomy.js'
+import { PROMO_DEFAULTS, normalizePromo } from '../shared/promo.js'
 import { DHL_DEFAULTS, dhlParams } from '../shared/orderTotals.js'
 
-export const SETTINGS_CACHE_KEY = 'vv:settings:v3'
+export const SETTINGS_CACHE_KEY = 'vv:settings:v4'
 export const DEFAULT_SETTINGS = Object.freeze({
   usd_exchange_rate: DEFAULT_USD_RATE,
   mascot_variant: DEFAULT_MASCOT_VARIANT,
   background_image_url: null,
   ...DHL_DEFAULTS,
+  ...PROMO_DEFAULTS,
 })
 
 /** Normaliza una fila (numeric llega como texto); un valor inválido cae al default. */
@@ -29,6 +31,8 @@ export function normalizeSettings(row) {
       dhl_igv_pct: igvPct,
       dhl_default_item_weight_kg: defaultItemKg,
     }))(dhlParams(row ?? {})),
+    // campaña ("Ofertas"): si se muestra, su nombre y si suma los productos con descuento
+    ...normalizePromo(row),
   }
 }
 
@@ -37,7 +41,7 @@ export async function fetchStoreSettings(client) {
   if (client === undefined) client = (await import('./supabase.js')).supabase
   if (!client) return { ...DEFAULT_SETTINGS }
   const [settings, background] = await Promise.all([
-    client.from('store_settings').select('usd_exchange_rate, mascot_variant, dhl_fuel_surcharge_pct, dhl_igv_pct, dhl_default_item_weight_kg').eq('id', 1).maybeSingle(),
+    client.from('store_settings').select('usd_exchange_rate, mascot_variant, dhl_fuel_surcharge_pct, dhl_igv_pct, dhl_default_item_weight_kg, promo_section_enabled, promo_section_title_es, promo_section_title_en, promo_include_discounted').eq('id', 1).maybeSingle(),
     // La RLS solo deja ver el activo; si la tabla falla, la tienda sigue con el fondo base.
     client.from('site_backgrounds').select('image_url').eq('is_active', true).limit(1).maybeSingle(),
   ])

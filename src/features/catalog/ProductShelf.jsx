@@ -1,5 +1,5 @@
-// Estante de la portada (Los más solicitados, Álbumes, Tazos, Cartas, Otros, Colecciones licenciadas):
-// título + "Ver todos" al catálogo filtrado y una fila que se desliza de lado (con flechas desde tablet).
+// Estante de la portada (Destacados, la campaña, Los más solicitados, Álbumes, Tazos, Cartas, Otros, Colecciones licenciadas):
+// título + "Ver todos" (si tiene un filtro equivalente) al catálogo filtrado y una fila que se desliza de lado (con flechas desde tablet).
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import ProductGrid from './ProductGrid.jsx'
@@ -42,6 +42,7 @@ function useRowScroll(count) {
 
 export default function ProductShelf({ shelf }) {
   const { t } = useLocale()
+  const title = shelf.title ?? t(shelf.titleKey)
   const titleId = `estante-${shelf.id}`
   const { ref, more, move } = useRowScroll(shelf.products.length)
   const arrow = (dir, enabled) => (
@@ -49,7 +50,7 @@ export default function ProductShelf({ shelf }) {
       type="button"
       onClick={() => enabled && move(dir === 'left' ? -1 : 1)}
       aria-disabled={!enabled}
-      aria-label={t(dir === 'left' ? 'shelf.prev' : 'shelf.next', { title: t(shelf.titleKey) })}
+      aria-label={t(dir === 'left' ? 'shelf.prev' : 'shelf.next', { title })}
       className="vv-btn vv-btn-ghost w-11 px-0"
     >
       <IconArrow dir={dir} width="18" height="18" />
@@ -58,11 +59,13 @@ export default function ProductShelf({ shelf }) {
   return (
     <section aria-labelledby={titleId} data-testid={`shelf-${shelf.id}`} className="w-full px-4 py-6 md:px-6 lg:px-8">
       <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
-        <h2 id={titleId} className="vv-section-title">{t(shelf.titleKey)}</h2>
+        <h2 id={titleId} className="vv-section-title min-w-0 break-words">{title}</h2>
         <div className="flex items-center gap-4">
-          <Link to={shelfHref(shelf.filters)} className="inline-flex min-h-[44px] items-center font-bold text-primary-dark underline underline-offset-4">
-            {t('shelf.seeAll', { n: shelf.total })}
-          </Link>
+          {shelf.filters && (
+            <Link to={shelfHref(shelf.filters)} className="inline-flex min-h-[44px] items-center font-bold text-primary-dark underline underline-offset-4">
+              {t('shelf.seeAll', { n: shelf.total })}
+            </Link>
+          )}
           {(more.prev || more.next) && (
             <div className="hidden gap-2 sm:flex" data-testid="shelf-arrows">
               {arrow('left', more.prev)}

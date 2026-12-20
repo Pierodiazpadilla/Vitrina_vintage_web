@@ -194,7 +194,7 @@ describe('Consola de minijuegos', () => {
 describe('Estantes de la portada', () => {
   const shelfIds = () => screen.queryAllByTestId(/^shelf-(?!card)/).map((el) => el.dataset.testid.slice(6))
 
-  it('orden: catálogo → más solicitados → álbumes → tazos → cartas → otros → licenciadas; los vacíos no se ven', () => {
+  it('orden: destacados → catálogo → campaña → más solicitados → álbumes → tazos → cartas → otros → licenciadas; los vacíos no se ven', () => {
     const products = PRODUCTS.map((p) => {
       if (p.code === 'DB1082') return { ...p, is_most_requested: true }
       if (p.code === 'VR1111') return { ...p, product_type: 'tazo' }
@@ -203,7 +203,7 @@ describe('Estantes de la portada', () => {
       return p
     })
     renderApp('/', { products })
-    expect(shelfIds()).toEqual(['most-requested', 'albums', 'tazos', 'others', 'licensed'])
+    expect(shelfIds()).toEqual(['featured', 'promo', 'most-requested', 'albums', 'tazos', 'others', 'licensed'])
     const catalog = grid()
     const first = screen.getByTestId('shelf-most-requested')
     expect(catalog.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
@@ -218,7 +218,7 @@ describe('Estantes de la portada', () => {
 
   it('sin "más solicitados" ni licenciados esos bloques se ocultan', () => {
     renderApp('/')
-    expect(shelfIds()).toEqual(['albums'])
+    expect(shelfIds()).toEqual(['featured', 'promo', 'albums'])
   })
 
   it('"Ver todos" lleva al catálogo filtrado por tipo', async () => {

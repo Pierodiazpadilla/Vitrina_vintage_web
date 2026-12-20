@@ -2,6 +2,8 @@ import { useEffect, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { generalMessage, waLink } from '../../shared/whatsapp.js'
 import { BRAND } from '../../shared/brand.js'
+import { POLICIES_HEAD } from '../../shared/seo.js'
+import { useHead } from '../../lib/useHead.js'
 import { policyTabs } from './content.js'
 import CourtesyList from './CourtesyList.jsx'
 import { useLocale } from '../../lib/locale.jsx'
@@ -18,13 +20,7 @@ export default function PoliciesPage() {
   const active = fromHash >= 0 ? fromHash : 0
   const tab = POLICY_TABS[active]
 
-  useEffect(() => {
-    const prev = document.title
-    document.title = `${t('policies.docTitle')} — ${BRAND.name}`
-    return () => {
-      document.title = prev
-    }
-  }, [t])
+  useHead({ ...POLICIES_HEAD, title: `${t('policies.docTitle')} — ${BRAND.name}` })
 
   useEffect(() => {
     tabRefs.current[active]?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })

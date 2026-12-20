@@ -11,6 +11,7 @@ import { courtesyForm, courtesyPatch, isOwnCourtesyImage, toCourtesyPatch } from
 import { BADGE_MODES, badgeVariant, cleanBadges } from '../../shared/priceBadge.js'
 import { parseCouponForm } from '../../shared/coupons.js'
 import { licenseFromBool } from '../../shared/license.js'
+import { parsePromoForm } from '../../shared/promo.js'
 import { DEFAULT_PRODUCT_TYPE, MASCOT_VARIANTS, PRODUCT_TYPES, TAXON_TABLES, parseTaxonForm } from '../../shared/taxonomy.js'
 
 export const BUCKET = 'catalog'
@@ -49,7 +50,7 @@ export const EDITABLE = [
   'tags', 'variants', 'editorial', 'year', 'weight', 'extras', 'stock', 'is_preorder', 'preorder_eta', 'images', 'image_url',
   'featured_rank', 'file_hashes', 'title_en', 'extras_en', 'condition_en', 'complementary_product_ids',
   'subcategory_id', 'filter_ids', 'product_type', 'is_most_requested', 'badge_mode', 'badge_label', 'badge_label_en',
-  'custom_badges', 'show_auto_badge', 'auto_badge_variant',
+  'custom_badges', 'show_auto_badge', 'auto_badge_variant', 'is_in_promo',
 ]
 
 /** Columnas editables de un banner. */
@@ -98,6 +99,7 @@ export function toPatch(form) {
   if ('filter_ids' in patch) patch.filter_ids = [...new Set((patch.filter_ids ?? []).filter(Boolean))]
   if ('product_type' in patch) patch.product_type = PRODUCT_TYPES.includes(patch.product_type) ? patch.product_type : DEFAULT_PRODUCT_TYPE
   if ('is_most_requested' in patch) patch.is_most_requested = !!patch.is_most_requested
+  if ('is_in_promo' in patch) patch.is_in_promo = !!patch.is_in_promo
   if ('badge_mode' in patch) {
     patch.badge_mode = BADGE_MODES.includes(patch.badge_mode) ? patch.badge_mode : 'auto'
   }
@@ -347,6 +349,11 @@ export function createAdminApi(client = supabase, deps = {}) {
       return must(await table().update({ featured_rank: value, admin_edited: true }).eq('id', id).select('*').single())
     },
 
+    /** Agrega o quita un producto de la campaña, sin tocar nada más (el importador no lee este campo). */
+    async setInPromo(id, on) {
+      return must(await table().update({ is_in_promo: !!on }).eq('id', id).select('id, is_in_promo').single())
+    },
+
     /** Borra la fila y sus fotos de Storage. */
     async deleteProduct(product) {
       await api.removeImageFiles(product.images)
@@ -561,6 +568,13 @@ export function createAdminApi(client = supabase, deps = {}) {
     async updateMascotVariant(variant) {
       if (!MASCOT_VARIANTS.includes(variant)) throw new Error('Versión de mascota no válida.')
       return must(await client.from('store_settings').update({ mascot_variant: variant }).eq('id', 1).select('*').single())
+    },
+
+    /** Campaña ("Ofertas"): si se muestra, su nombre en cada idioma y si suma los productos con descuento. */
+    async updatePromoSettings(form) {
+      const { ok, value } = parsePromoForm(form)
+      if (!ok) throw new Error('Escribe el nombre de la campaña en los dos idiomas.')
+      return must(await client.from('store_settings').update(value).eq('id', 1).select('*').single())
     },
 
     // ─────────────── Fondos globales (public.site_backgrounds + catalog/backgrounds/) ───────────────

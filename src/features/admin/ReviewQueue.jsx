@@ -28,6 +28,7 @@ const toForm = (row) => ({
   filter_ids: row.filter_ids ?? [],
   product_type: row.product_type ?? 'album',
   is_most_requested: !!row.is_most_requested,
+  is_in_promo: !!row.is_in_promo,
 })
 
 /** "Falta el precio", "Falta la categoría" → "el precio, la categoría" */

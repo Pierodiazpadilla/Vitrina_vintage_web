@@ -21,6 +21,8 @@ import { useCategoryList } from '../../lib/categories.js'
 import { taxonName } from '../../shared/taxonomy.js'
 import SearchBox from '../catalog/SearchBox.jsx'
 import { IconBag, IconChevron, IconClose, IconMenu, IconStar, IconUser } from './icons.jsx'
+import { useSettings } from '../../lib/storeSettings.js'
+import { promoTitle } from '../../shared/promo.js'
 import { useCatalog } from '../../lib/catalogContext.jsx'
 import { useFavoriteCount } from '../../lib/wishlist.jsx'
 import PrefsSwitch from './PrefsSwitch.jsx'
@@ -42,6 +44,13 @@ function useCollections() {
   const { lang } = useLocale()
   const categories = useCategoryList()
   return categories.map((c) => ({ ...categoryNavItem(c.slug), label: taxonName(c, lang) }))
+}
+
+/** Nombre de la campaña ("Ofertas" por defecto) en el idioma activo, o null si está oculta en la tienda. */
+function usePromoLabel() {
+  const { lang } = useLocale()
+  const settings = useSettings()
+  return settings.promo_section_enabled ? promoTitle(settings, lang) : null
 }
 
 /** Ingresar / Mi cuenta: solo ícono; el texto aparece en pantallas muy anchas (2xl). */
@@ -178,6 +187,7 @@ function MobileMenu({ onClose }) {
   const { t } = useLocale()
   const location = useLocation()
   const collections = useCollections()
+  const promo = usePromoLabel()
   const row = 'flex min-h-[48px] items-center rounded-[3px] px-3 text-base font-bold uppercase text-navy hover:bg-[var(--color-primary-tint)] aria-[current=page]:bg-navy aria-[current=page]:text-card'
   const item = (to, label, active) => (
     <li key={to}><Link to={to} onClick={onClose} aria-current={active ? 'page' : undefined} className={row}>{label}</Link></li>
@@ -197,9 +207,11 @@ function MobileMenu({ onClose }) {
       <ul className="mt-1 grid grid-cols-2 gap-0.5">
         {collections.map((c) => item(navHref(c), c.label, isActive(c, location)))}
       </ul>
-      <ul className="mt-3 space-y-0.5 pt-3" style={{ borderTop: 'var(--border-hard)' }}>
-        {item(navHref(OFFERS_ITEM), navLabel(t, OFFERS_ITEM), isActive(OFFERS_ITEM, location))}
-      </ul>
+      {promo && (
+        <ul className="mt-3 space-y-0.5 pt-3" style={{ borderTop: 'var(--border-hard)' }}>
+          {item(navHref(OFFERS_ITEM), promo, isActive(OFFERS_ITEM, location))}
+        </ul>
+      )}
       <div data-testid="menu-prefs" className="mt-3 flex flex-wrap items-center justify-end gap-2 pt-3 sm:hidden md:flex lg:hidden" style={{ borderTop: 'var(--border-hard)' }}>
         <PrefsSwitch inline className="justify-end" />
       </div>
@@ -210,6 +222,7 @@ function MobileMenu({ onClose }) {
 export default function Navbar() {
   const { count, openPanel } = useCart()
   const { t } = useLocale()
+  const promo = usePromoLabel()
   const location = useLocation()
   const [menuOpen, setMenuOpen] = useState(false)
   const closeMenu = useRef(() => setMenuOpen(false)).current
@@ -252,7 +265,14 @@ export default function Navbar() {
             <ul className="flex items-center gap-2">
               <li><Link to={navHref(PREORDERS_ITEM)} aria-current={isActive(PREORDERS_ITEM, location) ? 'page' : undefined} className={NAV_LINK}>{navLabel(t, PREORDERS_ITEM)}</Link></li>
               <CollectionsMenu />
-              <li><Link to={navHref(OFFERS_ITEM)} aria-current={isActive(OFFERS_ITEM, location) ? 'page' : undefined} className={NAV_LINK}>{navLabel(t, OFFERS_ITEM)}</Link></li>
+              {promo && (
+                <li>
+                  <Link to={navHref(OFFERS_ITEM)} title={promo} aria-current={isActive(OFFERS_ITEM, location) ? 'page' : undefined} className={NAV_LINK}>
+                    {/* el nombre lo elige el dueño: uno largo se corta en vez de aplastar el buscador */}
+                    <span className="max-w-[170px] truncate">{promo}</span>
+                  </Link>
+                </li>
+              )}
             </ul>
           </nav>
 

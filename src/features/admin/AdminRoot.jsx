@@ -16,6 +16,7 @@ const CourtesiesAdmin = lazy(() => import('./CourtesiesAdmin.jsx'))
 const SettingsAdmin = lazy(() => import('./SettingsAdmin.jsx'))
 const DhlAdmin = lazy(() => import('./DhlAdmin.jsx'))
 const CouponsAdmin = lazy(() => import('./CouponsAdmin.jsx'))
+const PromoAdmin = lazy(() => import('./PromoAdmin.jsx'))
 const TaxonomyAdmin = lazy(() => import('./TaxonomyAdmin.jsx'))
 const CustomersAdmin = lazy(() => import('./CustomersAdmin.jsx'))
 const AppearanceAdmin = lazy(() => import('./AppearanceAdmin.jsx'))
@@ -56,6 +57,7 @@ export default function AdminRoot({ session }) {
           <Route path="catalogo/nuevo" element={<Suspense fallback={<LoadingFace />}><NewProduct /></Suspense>} />
           <Route path="catalogo/revision" element={<Suspense fallback={<LoadingFace />}><ReviewQueue /></Suspense>} />
           <Route path="catalogo/categorias" element={<Suspense fallback={<LoadingFace />}><TaxonomyAdmin /></Suspense>} />
+          <Route path="promos/ofertas" element={<Suspense fallback={<LoadingFace />}><PromoAdmin /></Suspense>} />
           <Route path="promos/cupones" element={<Suspense fallback={<LoadingFace />}><CouponsAdmin /></Suspense>} />
           <Route path="promos/cortesias" element={<Suspense fallback={<LoadingFace />}><CourtesiesAdmin /></Suspense>} />
           <Route path="promos/clientes" element={<Suspense fallback={<LoadingFace />}><CustomersAdmin /></Suspense>} />

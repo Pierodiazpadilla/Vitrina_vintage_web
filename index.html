@@ -3,7 +3,55 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Vitrina Vintage — álbumes de figuritas de colección. Coleccionistas como tú." />
+    <!-- Estos textos se repiten en src/shared/seo.js (BASE_HEAD); /p/:code y /politicas los cambian en functions/ -->
+    <title>Álbumes de figuritas, cards y tazos en Perú | Vitrina Vintage</title>
+    <meta name="description" content="Tienda peruana de álbumes de colección, figuritas, cards y tazos: preventas y colecciones completas. Envíos a todo el Perú e internacionales por DHL." />
+    <link rel="canonical" href="https://vitrinavintage.com/" />
+    <meta property="og:site_name" content="Vitrina Vintage" />
+    <meta property="og:locale" content="es_PE" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Álbumes de figuritas, cards y tazos en Perú | Vitrina Vintage" />
+    <meta property="og:description" content="Tienda peruana de álbumes de colección, figuritas, cards y tazos: preventas y colecciones completas. Envíos a todo el Perú e internacionales por DHL." />
+    <meta property="og:url" content="https://vitrinavintage.com/" />
+    <meta property="og:image" content="https://vitrinavintage.com/images/og-vitrina-vintage.jpg" />
+    <!-- Título, descripción e imagen de la tarjeta: X toma los de Open Graph -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Organization",
+            "@id": "https://vitrinavintage.com/#organization",
+            "name": "Vitrina Vintage",
+            "slogan": "Coleccionistas como tú",
+            "url": "https://vitrinavintage.com/",
+            "logo": "https://vitrinavintage.com/images/logo_vitrina_vintage.jpeg",
+            "sameAs": [
+              "https://www.facebook.com/vitrinavintageperu",
+              "https://www.instagram.com/vitrinavintageperu/",
+              "https://www.tiktok.com/@vitrinavintageperu",
+              "https://www.youtube.com/@VitrinaVintage",
+              "https://www.threads.com/@vitrinavintageperu",
+              "https://x.com/vitrinavintagep"
+            ]
+          },
+          {
+            "@type": "WebSite",
+            "@id": "https://vitrinavintage.com/#website",
+            "name": "Vitrina Vintage",
+            "url": "https://vitrinavintage.com/",
+            "inLanguage": "es-PE",
+            "publisher": { "@id": "https://vitrinavintage.com/#organization" },
+            "potentialAction": {
+              "@type": "SearchAction",
+              "target": { "@type": "EntryPoint", "urlTemplate": "https://vitrinavintage.com/?q={search_term_string}" },
+              "query-input": "required name=search_term_string"
+            }
+          }
+        ]
+      }
+    </script>
     <!-- Pestaña: solo la mascota (no el logo completo) -->
     <link rel="icon" type="image/png" sizes="64x64" href="/images/favicon-mascota.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon.png" />
@@ -24,7 +72,6 @@
     <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=DM+Sans:wght@400;500;700&family=JetBrains+Mono:wght@500;700&display=swap" />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=DM+Sans:wght@400;500;700&family=JetBrains+Mono:wght@500;700&display=swap" media="print" onload="this.media='all'" />
     <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=DM+Sans:wght@400;500;700&family=JetBrains+Mono:wght@500;700&display=swap" /></noscript>
-    <title>Vitrina Vintage — Coleccionistas como tú</title>
   </head>
   <body>
     <div id="root"></div>

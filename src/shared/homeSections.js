@@ -1,4 +1,5 @@
 // Qué productos van en cada bloque de la portada (Fase 2). Funciones puras sobre el catálogo público.
+import { inPromo, promoTitle } from './promo.js'
 import { filterProducts, sortProducts } from './search.js'
 
 export const NEW_ARRIVALS_MAX = 8
@@ -32,6 +33,22 @@ export function homeShelves(products, max = SHELF_MAX) {
       return { ...shelf, total: all.length, products: all.slice(0, max) }
     })
     .filter((shelf) => shelf.total > 0)
+}
+
+/** "Destacados": publicados con posición (products.featured_rank, /admin), en ese orden. null si no hay ninguno. */
+export function featuredShelf(products) {
+  const list = products
+    .filter((p) => p.status === 'published' && p.featured_rank != null)
+    .sort((a, b) => a.featured_rank - b.featured_rank)
+  return list.length ? { id: 'featured', titleKey: 'shelf.featured', total: list.length, products: list } : null
+}
+
+/** Campaña ("Ofertas" o el nombre que tenga), o null si está oculta o vacía. `settings`: ajustes promo_*. */
+export function promoShelf(products, settings, lang, max = SHELF_MAX) {
+  if (!settings.promo_section_enabled) return null
+  const list = sortProducts(products.filter((p) => inPromo(p, settings)), 'new')
+  if (!list.length) return null
+  return { id: 'promo', title: promoTitle(settings, lang), filters: { discount: true }, total: list.length, products: list.slice(0, max) }
 }
 
 /** Página válida (1…n) y su porción de la lista. */

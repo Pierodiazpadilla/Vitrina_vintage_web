@@ -329,6 +329,10 @@ export default function ProductForm({ value, onChange, errors = [], compact = fa
           <input type="checkbox" checked={!!value.is_preorder} onChange={(e) => set({ is_preorder: e.target.checked })} className="h-5 w-5 accent-[var(--color-primary-dark)]" />
           Preventa
         </label>
+        <label className={`flex items-center gap-3 font-bold sm:col-span-8 ${compact ? 'min-h-[36px] text-sm' : 'min-h-[44px]'}`} title={t('admin.promo.toggleHint')}>
+          <input type="checkbox" role="switch" aria-checked={!!value.is_in_promo} checked={!!value.is_in_promo} onChange={(e) => set({ is_in_promo: e.target.checked })} className="h-5 w-5 accent-[var(--color-primary-dark)]" />
+          {t('admin.promo.toggle')}
+        </label>
       </div>
 
       <BadgeBuilder key={value.id ?? 'new'} value={value} set={set} inputClass={inputClass} />

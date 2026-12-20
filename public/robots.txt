@@ -1,0 +1,17 @@
+# Cada grupo repite las reglas: un robot con grupo propio no lee el de "*".
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /cuenta
+
+User-agent: Googlebot
+Allow: /
+Disallow: /admin
+Disallow: /cuenta
+
+User-agent: OAI-SearchBot
+Allow: /
+Disallow: /admin
+Disallow: /cuenta
+
+Sitemap: https://vitrinavintage.com/sitemap.xml

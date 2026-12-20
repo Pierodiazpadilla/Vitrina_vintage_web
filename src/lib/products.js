@@ -2,15 +2,15 @@
 import { useEffect, useState } from 'react'
 import { safeStorage } from './storage.js'
 
-// v6: varias etiquetas (custom_badges, show_auto_badge, auto_badge_variant); v5: etiqueta bajo el precio (badge_*); v4: filas con weight (peso); v3 sumó product_type, is_most_requested, subcategory_id y filter_ids
-export const CACHE_KEY = 'vv:products:v6'
+// v7: is_in_promo (campaña); v6: varias etiquetas (custom_badges, show_auto_badge, auto_badge_variant); v5: etiqueta bajo el precio (badge_*); v4: filas con weight (peso); v3 sumó product_type, is_most_requested, subcategory_id y filter_ids
+export const CACHE_KEY = 'vv:products:v7'
 
 export const PUBLIC_COLUMNS = [
   'id', 'code', 'title', 'price', 'discount_percent', 'category', 'is_original', 'license_type', 'era', 'condition', 'tags',
   'editorial', 'year', 'weight', 'extras', 'variants', 'stock', 'featured_rank', 'is_preorder', 'preorder_eta',
   'images', 'status', 'published_at', 'title_en', 'extras_en', 'condition_en', 'complementary_product_ids',
   'product_type', 'is_most_requested', 'subcategory_id', 'filter_ids', 'badge_mode', 'badge_label', 'badge_label_en',
-  'custom_badges', 'show_auto_badge', 'auto_badge_variant',
+  'custom_badges', 'show_auto_badge', 'auto_badge_variant', 'is_in_promo',
 ].join(',')
 
 /**
