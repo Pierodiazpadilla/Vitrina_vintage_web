@@ -405,8 +405,10 @@ export default {
   'wa.more': ({ n }) => `- … and ${n} more products`,
 
   // Customer account (Phase 4)
-  'nav.signIn': 'Sign in',
+  'nav.guest': 'Guest',
+  'nav.guestLabel': 'Guest — Sign in or view my account',
   'nav.account': 'My account',
+  'nav.accountLabel': ({ name }) => `My account: ${name}`,
   'account.title': 'MY ACCOUNT',
   'account.tabs': 'Customer access',
   'account.tab.signIn': 'Sign in',
@@ -416,6 +418,8 @@ export default {
   'account.password': 'Password',
   'account.passwordHint': ({ min }) => `At least ${min} characters.`,
   'account.fullName': 'Full name',
+  'account.alias': 'Alias / Nickname',
+  'account.aliasHint': 'Optional. If you fill it in, the button at the top will show it instead of your first name.',
   'account.phone': 'Phone (optional)',
   'account.documentType': 'Document type (optional)',
   'account.documentNone': 'No saved document',

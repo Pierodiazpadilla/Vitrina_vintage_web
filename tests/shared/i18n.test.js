@@ -27,7 +27,7 @@ describe('translate / translator', () => {
   })
 
   it('las claves de cuenta, cupones y miembros tienen paridad exacta ES/EN', () => {
-    const phase4 = (k) => /^(account|orders|address|members|coupon)./.test(k) || ['nav.signIn', 'nav.account', 'summary.coupon', 'missing.coupon', 'wa.coupon'].includes(k)
+    const phase4 = (k) => /^(account|orders|address|members|coupon)./.test(k) || ['nav.guest', 'nav.guestLabel', 'nav.account', 'nav.accountLabel', 'summary.coupon', 'missing.coupon', 'wa.coupon'].includes(k)
     const es = Object.keys(MESSAGES.es).filter(phase4).sort()
     const en = Object.keys(MESSAGES.en).filter(phase4).sort()
     expect(es.length).toBeGreaterThan(50)

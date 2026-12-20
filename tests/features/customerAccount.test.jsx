@@ -3,7 +3,11 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import App from '../../src/App.jsx'
-import { staticCustomer } from '../../src/lib/customer.jsx'
+import { CustomerProvider, staticCustomer } from '../../src/lib/customer.jsx'
+import Navbar from '../../src/features/layout/Navbar.jsx'
+import ProfileTab from '../../src/features/account/ProfileTab.jsx'
+import { CartProvider } from '../../src/features/cart/cartStore.js'
+import { WishlistProvider } from '../../src/lib/wishlist.jsx'
 import { CART_KEY } from '../../src/features/cart/cartStore.js'
 import { COUPON_KEY } from '../../src/features/cart/CouponBox.jsx'
 import { evaluateCoupon } from '../../src/shared/coupons.js'
@@ -66,19 +70,111 @@ beforeAll(async () => {
 }, 30000)
 beforeEach(() => localStorage.clear())
 
-describe('Header: Ingresar / Mi cuenta', () => {
-  it('sin sesión el ícono de cuenta se llama "Ingresar" (un solo enlace, visible en todas las resoluciones)', () => {
+describe('Header: Invitado / alias / primer nombre', () => {
+  const link = () => screen.getByTestId('account-link')
+  const text = () => screen.getByTestId('account-label')
+
+  it('sin sesión dice "Invitado" y lleva a /cuenta (un solo enlace, visible en todas las resoluciones)', () => {
     renderStore('/', fakeCustomer())
-    expect(screen.getByTestId('account-link')).toHaveAccessibleName('Ingresar')
-    expect(screen.getByTestId('account-link')).toHaveAttribute('href', '/cuenta')
-    expect(screen.getByTestId('account-link')).not.toHaveClass('hidden')
-    expect(screen.queryByTestId('account-link-mobile')).toBeNull()
+    expect(link()).toHaveAccessibleName('Invitado — Iniciar sesión o ver mi cuenta')
+    expect(link()).toHaveAttribute('href', '/cuenta')
+    expect(link()).toHaveAttribute('title', 'Invitado')
+    expect(link()).not.toHaveClass('hidden')
+    expect(link().querySelector('svg')).not.toBeNull()
+    expect(text()).toHaveTextContent(/^Invitado$/)
+    expect(text()).not.toHaveClass('hidden')
+    // "Invitado" sí se puede traducir; solo se protege el nombre de la persona
+    expect(text()).not.toHaveClass('notranslate')
+    expect(screen.getAllByTestId('account-link')).toHaveLength(1)
   })
 
-  it('con sesión muestra "Mi cuenta" y en inglés "My account"', () => {
+  it('en inglés dice "Guest"', () => {
     localStorage.setItem(LANG_KEY, JSON.stringify('en'))
+    renderStore('/', fakeCustomer())
+    expect(text()).toHaveTextContent(/^Guest$/)
+    expect(link()).toHaveAccessibleName('Guest — Sign in or view my account')
+  })
+
+  it('con sesión muestra el primer nombre, sin traducirlo', () => {
     renderStore('/', fakeCustomer(signedIn()))
-    expect(screen.getByTestId('account-link')).toHaveAccessibleName('My account')
+    expect(text()).toHaveTextContent(/^Ana$/)
+    expect(text()).toHaveClass('notranslate', 'truncate')
+    expect(text()).toHaveAttribute('translate', 'no')
+    expect(link()).toHaveAccessibleName('Mi cuenta: Ana')
+  })
+
+  it('con alias muestra el alias, y el completo en title', () => {
+    localStorage.setItem(LANG_KEY, JSON.stringify('en'))
+    const alias = 'Coleccionista Legendario'
+    const base = signedIn()
+    renderStore('/', fakeCustomer({ ...base, profile: { ...base.profile, alias } }))
+    expect(text()).toHaveTextContent(alias)
+    expect(link()).toHaveAttribute('title', alias)
+    expect(link()).toHaveAccessibleName(`My account: ${alias}`)
+  })
+
+  it('mientras revisa la sesión no muestra "Invitado"', () => {
+    renderStore('/', fakeCustomer({ status: 'loading', profileReady: false }))
+    expect(text()).toHaveClass('invisible')
+    expect(link()).toHaveAccessibleName('Mi cuenta')
+  })
+})
+
+describe('Alias en Perfil', () => {
+  /** Cliente falso de supabase-js con una sola fila de perfil: ejercita el estado compartido real de CustomerProvider. */
+  function fakeClient() {
+    let row = { ...signedIn().profile, alias: null }
+    const updates = []
+    const user = { id: 'u1', email: 'ana@example.com' }
+    const client = {
+      auth: {
+        getSession: async () => ({ data: { session: { user } } }),
+        onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),
+      },
+      from: () => {
+        const q = {
+          select: () => q,
+          eq: () => q,
+          update: (patch) => { updates.push(patch); row = { ...row, ...patch }; return q },
+          maybeSingle: async () => ({ data: row, error: null }),
+          single: async () => ({ data: row, error: null }),
+        }
+        return q
+      },
+    }
+    return { client, updates }
+  }
+
+  it('guardar y borrar el alias cambia el botón del header al instante', async () => {
+    const { client, updates } = fakeClient()
+    render(
+      <MemoryRouter initialEntries={['/cuenta']}>
+        <CustomerProvider client={client}>
+          <WishlistProvider><CartProvider><Navbar /></CartProvider></WishlistProvider>
+          <ProfileTab />
+        </CustomerProvider>
+      </MemoryRouter>,
+    )
+    const input = await screen.findByLabelText('Alias / Apodo')
+    const label = screen.getByTestId('account-label')
+    expect(label).toHaveTextContent(/^Ana$/)
+    expect(input).toHaveValue('')
+    expect(input).toHaveAttribute('maxlength', '24')
+    expect(input).toHaveAccessibleDescription(/en lugar de tu primer nombre/)
+
+    await userEvent.type(input, '  Rey   Tazo ')
+    expect(label).toHaveTextContent(/^Ana$/)
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+    await waitFor(() => expect(screen.getByTestId('account-label')).toHaveTextContent(/^Rey Tazo$/))
+    expect(updates.at(-1)).toMatchObject({ alias: 'Rey Tazo', full_name: 'Ana Ruiz' })
+    expect(screen.getByText('Datos guardados.')).toBeInTheDocument()
+    expect(input).toHaveValue('Rey Tazo')
+
+    await userEvent.clear(input)
+    await userEvent.type(input, '   ')
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+    await waitFor(() => expect(screen.getByTestId('account-label')).toHaveTextContent(/^Ana$/))
+    expect(updates.at(-1).alias).toBeNull()
   })
 })
 

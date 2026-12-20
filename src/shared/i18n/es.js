@@ -334,8 +334,10 @@ export default {
   'wa.more': ({ n }) => `- … y ${n} productos más`,
 
   // Cuenta de cliente (Fase 4)
-  'nav.signIn': 'Ingresar',
+  'nav.guest': 'Invitado',
+  'nav.guestLabel': 'Invitado — Iniciar sesión o ver mi cuenta',
   'nav.account': 'Mi cuenta',
+  'nav.accountLabel': ({ name }) => `Mi cuenta: ${name}`,
   'account.title': 'MI CUENTA',
   'account.tabs': 'Acceso de clientes',
   'account.tab.signIn': 'Iniciar sesión',
@@ -345,6 +347,8 @@ export default {
   'account.password': 'Contraseña',
   'account.passwordHint': ({ min }) => `Mínimo ${min} caracteres.`,
   'account.fullName': 'Nombre completo',
+  'account.alias': 'Alias / Apodo',
+  'account.aliasHint': 'Opcional. Si lo completas, se mostrará en el botón de arriba en lugar de tu primer nombre.',
   'account.phone': 'Teléfono (opcional)',
   'account.documentType': 'Tipo de documento (opcional)',
   'account.documentNone': 'Sin documento guardado',

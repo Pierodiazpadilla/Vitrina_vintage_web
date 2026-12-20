@@ -88,6 +88,10 @@ const profileInsert = await supabase.from('customer_profiles')
   .insert({ user_id: '00000000-0000-0000-0000-000000000000', email: 'rls@example.com', full_name: 'rls' })
 if (!profileInsert.error) failures.push('anon pudo insertar en customer_profiles')
 
+const aliasUpdate = await supabase.from('customer_profiles').update({ alias: 'x' })
+  .eq('user_id', '00000000-0000-0000-0000-000000000000').select('alias')
+if (!aliasUpdate.error) failures.push('anon tiene permiso para cambiar alias en customer_profiles')
+
 const couponsRead = await supabase.from('coupons').select('code').limit(1)
 if (!blocked(couponsRead)) failures.push('anon puede leer coupons (códigos privados expuestos)')
 
@@ -291,6 +295,16 @@ if (customerEmail && customerPassword) {
 
     const emailChange = await client.from('customer_profiles').update({ email: 'otro@example.com' }).eq('user_id', uid).select('user_id')
     if (!emailChange.error && emailChange.data?.length) failures.push('un cliente pudo cambiar el correo de su perfil')
+
+    // Alias: el cliente sí puede escribir el suyo (se deja como estaba) y la base rechaza los de más de 24.
+    const before = await client.from('customer_profiles').select('alias').eq('user_id', uid).single()
+    if (before.error) failures.push(`el cliente no puede leer su alias: ${before.error.message}`)
+    else {
+      const same = await client.from('customer_profiles').update({ alias: before.data.alias }).eq('user_id', uid).select('alias')
+      if (same.error || same.data.length !== 1) failures.push('el cliente no puede guardar su alias')
+      const long = await client.from('customer_profiles').update({ alias: 'x'.repeat(25) }).eq('user_id', uid).select('alias')
+      if (!long.error) failures.push('la base aceptó un alias de más de 24 caracteres')
+    }
 
     // Consentimientos: el cliente no puede escribir fechas ni versión; solo la RPC, con la hora del servidor.
     for (const [col, value] of [['accepted_terms_at', '2020-01-01T00:00:00Z'], ['terms_version', '2020-01-v1'], ['accepted_cookies_at', '2020-01-01T00:00:00Z'], ['marketing_consent_at', '2020-01-01T00:00:00Z']]) {

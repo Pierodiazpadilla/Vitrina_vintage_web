@@ -3,6 +3,23 @@
 export const NAME_MAX = 120
 export const PHONE_MAX = 30
 export const PASSWORD_MIN = 8
+export const ALIAS_MAX = 24
+
+const oneLine = (s) => String(s ?? '').replace(/\s+/g, ' ').trim()
+
+/** Alias listo para guardar: una sola línea, sin espacios de más y con el máximo de la base; vacío = null. */
+export const cleanAlias = (value) => Array.from(oneLine(value)).slice(0, ALIAS_MAX).join('').trim() || null
+
+/**
+ * Texto del botón de cuenta del header: sin sesión "Invitado"; con sesión, el alias → primer nombre del perfil →
+ * primer nombre de los datos de acceso (Google / registro) → correo antes de la @ → "Mi cuenta".
+ */
+export function getAccountLabel({ user, profile, t }) {
+  if (!user) return t('nav.guest')
+  const meta = user.user_metadata ?? {}
+  const firstName = [profile?.full_name, meta.full_name, meta.name].map((n) => oneLine(n).split(' ')[0]).find(Boolean)
+  return cleanAlias(profile?.alias) || firstName || oneLine(user.email).split('@')[0] || t('nav.account')
+}
 
 /** Busca por nombre, correo o teléfono (sin tildes ni mayúsculas). */
 export function filterCustomers(rows, query) {

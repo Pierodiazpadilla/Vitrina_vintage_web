@@ -23,6 +23,7 @@ import SearchBox from '../catalog/SearchBox.jsx'
 import { IconBag, IconChevron, IconClose, IconMenu, IconStar, IconUser } from './icons.jsx'
 import { useSettings } from '../../lib/storeSettings.js'
 import { promoTitle } from '../../shared/promo.js'
+import { getAccountLabel } from '../../shared/customers.js'
 import { useCatalog } from '../../lib/catalogContext.jsx'
 import { useFavoriteCount } from '../../lib/wishlist.jsx'
 import PrefsSwitch from './PrefsSwitch.jsx'
@@ -53,21 +54,37 @@ function usePromoLabel() {
   return settings.promo_section_enabled ? promoTitle(settings, lang) : null
 }
 
-/** Ingresar / Mi cuenta: solo ícono; el texto aparece en pantallas muy anchas (2xl). */
+/**
+ * Cuenta: persona + "Invitado", o el alias / primer nombre con sesión. El texto va a la derecha del ícono donde
+ * sobra ancho (1024–1339 px y desde 1536 px) y en pequeño debajo de él donde no: móvil, tablet y 1340–1535 px, que ya
+ * lleva la navegación en línea. Un nombre largo se corta en vez de empujar a los vecinos; el completo queda en title.
+ */
 function AccountLink({ testId, className = '' }) {
   const { t } = useLocale()
-  const { status } = useCustomer()
-  const label = status === 'signed-in' ? t('nav.account') : t('nav.signIn')
+  const { status, user, profile, profileReady } = useCustomer()
+  // mientras se revisa la sesión el texto no se ve: así quien ya entró no lee "Invitado" por un instante
+  const pending = status === 'loading' || Boolean(user && !profileReady)
+  const name = getAccountLabel({ user, profile, t })
+  const label = pending ? t('nav.account') : user ? t('nav.accountLabel', { name }) : t('nav.guestLabel')
   return (
     <Link
       to="/cuenta"
       data-testid={testId}
       aria-label={label}
-      title={label}
-      className={`vv-btn vv-btn-ghost relative w-11 shrink-0 p-0 2xl:w-auto 2xl:px-3 ${className}`}
+      title={pending ? label : name}
+      className={`vv-btn vv-btn-ghost relative w-11 shrink-0 flex-col gap-0 p-0 min-[350px]:w-[54px] sm:w-[60px] lg:w-auto lg:flex-row lg:gap-1.5 lg:px-2.5 min-[1340px]:w-[68px] min-[1340px]:flex-col min-[1340px]:gap-0 min-[1340px]:p-0 2xl:w-auto 2xl:flex-row 2xl:gap-1.5 2xl:px-2.5 ${className}`}
     >
-      <IconUser />
-      <span className="hidden 2xl:inline" aria-hidden="true">{label}</span>
+      <IconUser className="h-5 w-5 shrink-0" />
+      {/* key: al entrar o salir se monta otro nodo, por si el traductor del navegador tocó el texto anterior */}
+      <span
+        key={user ? 'user' : 'guest'}
+        data-testid="account-label"
+        aria-hidden="true"
+        translate={user ? 'no' : undefined}
+        className={`block max-w-full truncate text-[9px] leading-[14px] min-[350px]:px-0.5 min-[350px]:text-[10px] sm:text-[11px] lg:max-w-[84px] lg:px-0 lg:text-sm lg:leading-normal min-[1340px]:max-w-full min-[1340px]:px-0.5 min-[1340px]:text-[11px] min-[1340px]:leading-[14px] 2xl:max-w-[110px] 2xl:px-0 2xl:text-sm 2xl:leading-normal ${user ? 'notranslate' : ''} ${pending ? 'invisible' : ''}`}
+      >
+        {name}
+      </span>
       {status === 'signed-in' && (
         <span aria-hidden="true" className="absolute -right-1 -top-1 h-3 w-3 rounded-[2px] bg-[var(--color-primary)]" style={{ border: 'var(--border-hard)' }} />
       )}

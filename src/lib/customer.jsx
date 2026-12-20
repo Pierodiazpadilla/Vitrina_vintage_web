@@ -3,7 +3,7 @@
 // supabase-js se carga en un chunk aparte (igual que el catálogo): no entra en el bundle inicial.
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { normalizeValidation } from '../shared/coupons.js'
-import { NAME_MAX, PHONE_MAX } from '../shared/customers.js'
+import { NAME_MAX, PHONE_MAX, cleanAlias } from '../shared/customers.js'
 import { cleanDocument } from '../shared/document.js'
 
 /** Errores de Supabase Auth → claves de i18n. */
@@ -158,7 +158,7 @@ export function createCustomerApi(client) {
     },
 
     async updateProfile(userId, form) {
-      const { data, error } = await client.from('customer_profiles').update({ ...profileFields(form), ...documentFields(form) }).eq('user_id', userId).select('*').single()
+      const { data, error } = await client.from('customer_profiles').update({ ...profileFields(form), alias: cleanAlias(form.alias), ...documentFields(form) }).eq('user_id', userId).select('*').single()
       if (error) throw new Error(error.message)
       return data
     },

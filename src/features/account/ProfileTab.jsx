@@ -3,7 +3,7 @@ import { useEffect, useId, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { hasPassword, useCustomer } from '../../lib/customer.jsx'
 import { useLocale } from '../../lib/locale.jsx'
-import { NAME_MAX, PASSWORD_MIN, PHONE_MAX, signUpErrors } from '../../shared/customers.js'
+import { ALIAS_MAX, NAME_MAX, PASSWORD_MIN, PHONE_MAX, cleanAlias, signUpErrors } from '../../shared/customers.js'
 import { cleanDocument, documentProblems } from '../../shared/document.js'
 import { countryLabel } from '../../shared/labels.js'
 import { DIAL_CODES, PHONE_OTHER, composePhone, parsePhone } from '../../shared/phone.js'
@@ -59,6 +59,7 @@ function PhoneField({ value, onChange }) {
 
 const toForm = (profile) => ({
   fullName: profile?.full_name ?? '',
+  alias: profile?.alias ?? '',
   phone: parsePhone(profile?.phone),
   acceptsMarketing: profile?.accepts_marketing === true,
   ...cleanDocument({
@@ -95,7 +96,7 @@ function ProfileCard() {
 
   async function onSubmit(e) {
     e.preventDefault()
-    const data = { ...form, phone: composePhone(form.phone) }
+    const data = { ...form, alias: cleanAlias(form.alias), phone: composePhone(form.phone) }
     const errors = signUpErrors({ ...data, email: profile.email, password: 'x'.repeat(PASSWORD_MIN) })
     if (form.documentType && documentProblems(form).length) errors.push('account.err.document')
     if (errors.length) return setState({ busy: false, error: t(errors[0]), saved: false })
@@ -118,6 +119,7 @@ function ProfileCard() {
           <p className="break-all rounded-brand bg-[var(--color-navy-tint)] px-3 py-2.5 font-mono text-sm" data-testid="profile-email">{profile.email}</p>
         </div>
         <Field label={t('account.fullName')} type="text" autoComplete="name" maxLength={NAME_MAX} value={form.fullName} onChange={(e) => set({ fullName: e.target.value })} />
+        <Field label={t('account.alias')} hint={t('account.aliasHint')} type="text" autoComplete="nickname" maxLength={ALIAS_MAX} value={form.alias} onChange={(e) => set({ alias: e.target.value })} />
         <PhoneField value={form.phone} onChange={(phone) => set({ phone })} />
         <DocumentFields value={form} onChange={set} optional />
         <label className="flex cursor-pointer items-start gap-3 text-[15px]">

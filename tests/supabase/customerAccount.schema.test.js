@@ -26,6 +26,14 @@ describe('Cuenta de cliente: pedidos propios y direcciones', () => {
     expect(doc).not.toMatch(/to anon/)
   })
 
+  it('alias del perfil: opcional, de 1 a 24, lo edita el cliente; sin políticas nuevas ni permisos para anon', () => {
+    const alias = flatten(readFileSync('supabase/migrations/20261220140000_profile_alias.sql', 'utf8')).trim()
+    expect(flat).toContain(alias)
+    expect(alias).toContain('check (alias is null or char_length(btrim(alias)) between 1 and 24)')
+    expect(alias).toContain('grant update (alias) on public.customer_profiles to authenticated')
+    expect(alias).not.toMatch(/to anon|policy|unique/)
+  })
+
   it('izipay-create-payment saca user_id del JWT verificado, nunca del body', () => {
     expect(createFn).toContain('admin.auth.getUser(token)')
     expect(createFn).toContain('user_id: userId')
