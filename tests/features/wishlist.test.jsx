@@ -40,18 +40,13 @@ describe('Estrella de favoritos', () => {
     expect(guestIds()).toEqual([])
   })
 
-  it('también está en la consola "Nuevos ingresos" y en la ficha', async () => {
+  it('también está en la ficha', async () => {
     renderApp('/p/vr1111')
     const fav = await screen.findByTestId('fav-VR1111')
     expect(fav).toHaveTextContent('Guardar en favoritos')
     await userEvent.click(fav)
     expect(fav).toHaveTextContent('En favoritos')
     expect(guestIds()).toEqual([id('VR1111')])
-  })
-
-  it('la consola lleva su propia estrella', () => {
-    renderApp('/')
-    expect(within(screen.getByTestId('hero')).getByRole('button', { name: /a favoritos$/ })).toBeInTheDocument()
   })
 })
 

@@ -1,4 +1,4 @@
-// Consola JUGAR: carga diferida, controles reales (cruceta, botón, teclado) y los cuatro juegos.
+// Consola de minijuegos: carga diferida, controles reales (cruceta, botón, teclado) y los cuatro primeros juegos.
 import { readFileSync } from 'node:fs'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -25,7 +25,7 @@ const head = () => {
   return [left, top].map((v) => Math.round(parseFloat(v) / (100 / 15)))
 }
 const openGame = (id) => {
-  render(<Arcade products={[]} onExit={() => {}} />)
+  render(<Arcade products={[]} />)
   fireEvent.click(screen.getByTestId(`arcade-game-${id}`))
 }
 
@@ -40,8 +40,12 @@ afterEach(() => {
   delete navigator.vibrate
 })
 
-describe('NUEVOS INGRESOS | JUGAR', () => {
+describe('La consola en la portada', () => {
   beforeEach(() => vi.useRealTimers())
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    delete Element.prototype.scrollIntoView
+  })
 
   it('los juegos solo se importan de forma diferida', () => {
     const hero = readFileSync('src/features/catalog/Hero.jsx', 'utf8')
@@ -49,40 +53,61 @@ describe('NUEVOS INGRESOS | JUGAR', () => {
     expect(hero).not.toMatch(/^import .*arcade/m)
   })
 
-  it('JUGAR abre el selector con los 4 juegos y NUEVOS INGRESOS vuelve al carrusel, también a media partida', async () => {
-    renderApp('/')
-    const hero = screen.getByTestId('hero')
-    expect(within(hero).queryByTestId('arcade')).toBeNull()
-    await userEvent.click(within(hero).getByRole('button', { name: 'JUGAR' }))
-    const arcade = await within(hero).findByTestId('arcade')
-    for (const name of [/Gusanito/, /Buscaminas/, /Bloques/, /Memoria/]) expect(within(arcade).getByRole('button', { name })).toBeInTheDocument()
-    expect(within(hero).queryByText('01/08')).toBeNull()
-    await userEvent.click(within(arcade).getByRole('button', { name: /Gusanito/ }))
-    await userEvent.click(within(hero).getByRole('button', { name: 'NUEVOS INGRESOS' }))
-    expect(within(hero).getByText('01/08')).toBeInTheDocument()
-    await userEvent.click(within(hero).getByRole('button', { name: 'JUGAR' }))
-    await userEvent.click(await within(hero).findByRole('button', { name: 'Volver a Nuevos ingresos' }))
-    expect(within(hero).getByText('01/08')).toBeInTheDocument()
-    expect(within(hero).getByRole('button', { name: 'JUGAR' })).toHaveFocus()
-  })
-
   it.each(['christmas', 'normal'])('usa la mascota activa de la tienda: %s', async (variant) => {
     renderApp('/', { settings: { mascot_variant: variant } })
-    await userEvent.click(screen.getByRole('button', { name: 'JUGAR' }))
     expect((await screen.findAllByTestId('arcade-mascot'))[0]).toHaveAttribute('src', BRAND.mascots[variant])
   })
 
-  it('en NUEVOS INGRESOS un toque en la cruceta cambia un solo producto y las flechas la hunden', async () => {
+  it('al cargar no mueve la página, no toma el foco y no abre el audio; al elegir un juego sí se encuadra', async () => {
+    const Context = vi.fn()
+    vi.stubGlobal('AudioContext', Context)
+    Element.prototype.scrollIntoView = vi.fn()
     renderApp('/')
-    const hero = screen.getByTestId('hero')
+    const arcade = await screen.findByTestId('arcade')
+    expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled()
+    expect(document.body).toHaveFocus()
+    expect(Context).not.toHaveBeenCalled()
+    arcade.closest('section').getBoundingClientRect = () => ({ top: 400, bottom: 1000 })
+    await userEvent.click(screen.getByTestId('arcade-game-snake'))
+    expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(1)
+    expect(arcade).toHaveFocus()
+    expect(Context).toHaveBeenCalled()
+  })
+
+  it('los botones flotantes se esconden solo con una partida activa o en pausa a la vista', () => {
+    const live = new Set()
+    const see = (intersectionRatio) => act(() => live.forEach((fn) => fn([{ intersectionRatio, isIntersecting: intersectionRatio > 0 }])))
+    vi.stubGlobal('IntersectionObserver', class {
+      constructor(fn) { this.fn = fn }
+      observe() { live.add(this.fn) }
+      disconnect() { live.delete(this.fn) }
+    })
+    const hidden = () => document.documentElement.hasAttribute('data-arcade')
+    openGame('snake')
+    expect(live.size).toBe(0) // ni en el menú ni antes de empezar
+    key('Enter')
+    see(1)
+    expect(hidden()).toBe(true)
+    key('p')
+    see(1)
+    expect(hidden()).toBe(true)
+    see(0.2)
+    expect(hidden()).toBe(false)
+    see(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Volver al menú de juegos' }))
+    expect(hidden()).toBe(false)
+    expect(live.size).toBe(0)
+  })
+
+  it('el menú se recorre con la cruceta en 2 × 4', () => {
+    render(<Arcade />)
+    const selected = () => screen.getAllByTestId(/^arcade-game-/).findIndex((b) => b.dataset.selected)
+    expect(selected()).toBe(0)
     tap(arm('right'))
-    expect(within(hero).getByText('02/08')).toBeInTheDocument()
-    arm('right').focus()
-    key('ArrowRight')
-    expect(arm('right')).toHaveAttribute('data-pressed')
-    keyUp('ArrowRight')
-    expect(arm('right')).not.toHaveAttribute('data-pressed')
-    expect(within(hero).getByText('03/08')).toBeInTheDocument()
+    for (let i = 0; i < 4; i++) tap(arm('down'))
+    expect(selected()).toBe(7)
+    tap(arm('left'))
+    expect(selected()).toBe(6)
   })
 })
 

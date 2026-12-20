@@ -151,20 +151,26 @@ describe('sintetizador', () => {
     await new Promise((r) => setTimeout(r))
     expect(contexts[0].oscillators).toHaveLength(0)
     // el siguiente gesto vuelve a intentarlo
-    const stop = audio.keepAudioAwake()
+    const stop = audio.keepAudioAwake(document.body)
     contexts[0].resume.mockClear()
-    fireEvent.pointerDown(window)
+    fireEvent.pointerDown(document.body)
     expect(contexts[0].resume).toHaveBeenCalled()
     stop()
     contexts[0].resume.mockClear()
-    fireEvent.pointerDown(window)
+    fireEvent.pointerDown(document.body)
     expect(contexts[0].resume).not.toHaveBeenCalled()
   })
 
-  it('JUGAR abre el audio dentro del propio toque y el sintetizador queda fuera del paquete inicial', () => {
-    const hero = readFileSync('src/features/catalog/Hero.jsx', 'utf8')
-    expect(hero).toMatch(/const play = \(\) => \{\s+openAudio\(\)/)
-    expect(hero).not.toMatch(/retroAudio|vin\.js/)
+  it('un toque menor no reemplaza al saludo que espera el desbloqueo', async () => {
+    await load({ initial: 'suspended' })
+    audio.playSound('boot')
+    audio.playSound('move')
+    await new Promise((r) => setTimeout(r))
+    expect(contexts[0].oscillators.map((o) => o.frequency.value)).toEqual(audio.SOUNDS.boot.notes.map(([f]) => f).filter(Boolean))
+  })
+
+  it('el sintetizador queda fuera del paquete inicial', () => {
+    expect(readFileSync('src/features/catalog/Hero.jsx', 'utf8')).not.toMatch(/retroAudio|vin\.js|audioContext/)
   })
 })
 
@@ -177,11 +183,15 @@ describe('Vin', () => {
 
   it('saluda al abrir, acompaña la partida y se entristece al perder', async () => {
     await load()
+    vi.spyOn(Math, 'random').mockReturnValue(0) // la comida, lejos de su camino
     vi.useFakeTimers()
-    render(<Arcade onExit={() => {}} />)
+    render(<Arcade />)
     expect(screen.getByTestId('vin-bar')).toHaveTextContent('VIN')
     expect([mood(), line()]).toEqual(['hello', '¡Hola! Soy Vin'])
+    expect(contexts).toHaveLength(0) // cargar no suena
     fireEvent.click(screen.getByTestId('arcade-game-snake'))
+    expect(contexts[0].oscillators.map((o) => o.frequency.value)).toEqual(audio.SOUNDS.boot.notes.map(([f]) => f).filter(Boolean))
+    tick(900)
     press('Enter')
     expect([mood(), line()]).toEqual(['happy', '¡Vamos!'])
     press('p')
@@ -197,11 +207,13 @@ describe('Vin', () => {
   it('el último par no tapa la victoria y el récord tiene su fanfarria', async () => {
     await load()
     vi.spyOn(Math, 'random').mockReturnValue(0.999) // sin barajar: 0…7, 0…7
-    render(<Arcade onExit={() => {}} />)
+    render(<Arcade />)
     fireEvent.click(screen.getByTestId('arcade-game-memory'))
+    contexts[0].currentTime = 10
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 900) // el saludo ya terminó
     press('Enter')
     const cards = screen.getAllByTestId('memory-card')
-    contexts[0].currentTime = 10
+    contexts[0].currentTime = 20
     fireEvent.click(cards[0])
     fireEvent.click(cards[8])
     expect(contexts[0].oscillators.slice(-3).map((o) => o.frequency.value)).toEqual(audio.SOUNDS.match.notes.map(([f]) => f))
@@ -227,8 +239,9 @@ describe('Vin', () => {
 
   it('reacciona también en silencio y los toques de la cruceta no lo distraen', async () => {
     await load({ context: undefined })
-    render(<Arcade onExit={() => {}} />)
+    render(<Arcade />)
     fireEvent.click(screen.getByTestId('arcade-mute'))
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 900)
     act(() => vin.cue('move'))
     expect(mood()).toBe('hello')
     act(() => vin.cue('over'))
@@ -237,7 +250,7 @@ describe('Vin', () => {
 
   it('control: el botón silencia, la barra baja a 0 y moverla reactiva; luego las flechas vuelven al juego', async () => {
     await load()
-    render(<Arcade onExit={() => {}} />)
+    render(<Arcade />)
     const mute = screen.getByRole('button', { name: 'Silenciar' })
     const slider = screen.getByRole('slider', { name: 'Volumen' })
     expect(slider).toHaveValue('50')

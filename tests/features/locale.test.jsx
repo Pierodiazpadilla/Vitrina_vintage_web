@@ -49,7 +49,7 @@ describe('Selectores del header', () => {
     expect(screen.getAllByRole('searchbox', { name: 'Search the catalog' })[0]).toHaveAttribute('placeholder', 'What collection are you looking for?')
     expect(within(screen.getByTestId('card-VR1111')).getByRole('button', { name: 'COLLECT' })).toBeInTheDocument()
     expect(screen.getAllByRole('searchbox', { name: 'Search the catalog' }).length).toBeGreaterThan(0)
-    expect(screen.getByRole('heading', { name: 'NEW ARRIVALS' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'MINIGAMES' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'EXPLORE YOUR SHOWCASE' })).toBeInTheDocument()
     expect(screen.getByText(/COLLECTORS LIKE YOU/)).toBeInTheDocument()
     expect(JSON.parse(localStorage.getItem(LANG_KEY))).toBe('en')

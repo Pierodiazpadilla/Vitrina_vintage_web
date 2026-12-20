@@ -6,6 +6,16 @@ const A = 'var(--color-accent-warm)'
 const C = 'var(--color-arcade-coral)'
 const M = 'var(--color-arcade-mint)'
 
+/** Auto visto desde arriba. El de quien juega lleva el parabrisas adelante y faros blancos. */
+const car = (color, mine = false) => (
+  <>
+    <path fill={W} opacity="0.85" d="M1 3h2v3H1zM13 3h2v3h-2zM1 10h2v4H1zM13 10h2v4h-2z" />
+    <path fill={color} d="M5 0h6v1h2v14h-2v1H5v-1H3V1h2z" />
+    <path fill={N} d={mine ? 'M5 4h6v3H5zM5 12h6v2H5z' : 'M5 9h6v3H5zM5 2h6v2H5z'} />
+    <path fill={W} d={mine ? 'M4 1h2v1H4zM10 1h2v1h-2z' : 'M4 14h2v1H4zM10 14h2v1h-2z'} />
+  </>
+)
+
 const ART = {
   // sobre de figuritas
   pack: <><path fill={N} d="M3 1h10v14H3z" /><path fill={A} d="M4 2h8v2H4zM4 12h8v2H4z" /><path fill={C} d="M4 5h8v6H4z" /><path fill={W} d="M6 7h1v1H6zM9 7h1v1H9z" /></>,
@@ -23,6 +33,18 @@ const ART = {
   snake: <path fill={M} stroke={N} d="M2 2h8v5H5v2h9v5H2v-3h8v-1H2V5h5V5H2z" />,
   blocks: <><path fill={T} stroke={N} d="M1.5 9.5h4v4h-4zM5.5 9.5h4v4h-4zM9.5 9.5h4v4h-4z" /><path fill={A} stroke={N} d="M5.5 5.5h4v4h-4z" /></>,
   pairs: <><path fill={C} stroke={N} d="M1.5 2.5h8v10h-8z" /><path fill={W} stroke={N} d="M6.5 4.5h8v10h-8z" /><path fill={N} d="M8 8h1v1H8zM12 8h1v1h-1z" /></>,
+  bricks: <><path fill={C} stroke={N} d="M1.5 2.5h6v3h-6zM8.5 2.5h6v3h-6z" /><path fill={A} stroke={N} d="M4.5 6.5h6v3h-6z" /><path fill={N} d="M7 10h2v2H7zM4 13h8v2H4z" /></>,
+  road: <><path fill={N} d="M1 1h14v14H1z" /><path fill={W} d="M7 1h2v3H7zM7 6h2v3H7zM7 11h2v3H7z" /><path fill={C} d="M3 3h3v5H3z" /><path fill={T} d="M10 8h3v5h-3z" /></>,
+  defense: <><path fill={M} stroke={N} d="M3.5 1.5h9v4h-2v1h-5v-1h-2z" /><path fill={A} d="M7 8h2v3H7z" /><path fill={T} stroke={N} d="M6.5 11.5h3v1h3v2h-9v-2h3z" /></>,
+  duel: <><path fill={C} stroke={N} d="M2.5 1.5h8v2h-8z" /><path fill={T} stroke={N} d="M5.5 12.5h8v2h-8z" /><path fill={A} stroke={N} d="M7.5 6.5h3v3h-3z" /></>,
+  ship: <><path fill={W} d="M7 0h2v5H7z" /><path fill={T} d="M5 5h6v4h3v3h2v4h-4v-2H4v2H0v-4h2V9h3z" /><path fill={W} d="M6 8h1v2H6zM9 8h1v2H9z" /></>,
+  foeA: <path fill={C} fillRule="evenodd" d="M4 2h8v2h2v3h2v5h-3v2h-3v-2H6v2H3v-2H0V7h2V4h2zM4 6v3h2V6zM10 6v3h2V6z" />,
+  foeB: <path fill={A} fillRule="evenodd" d="M2 1h3v2h6V1h3v4h2v6h-2v4h-3v-3H5v3H2v-4H0V5h2zM4 6v3h3V6zM9 6v3h3V6z" />,
+  foeC: <path fill={M} fillRule="evenodd" d="M6 1h4v2h3v3h3v5h-4v3H9v-2H7v2H4v-3H0V6h3V3h3zM5 6v3h2V6zM9 6v3h2V6z" />,
+  carMe: car(T, true),
+  carCoral: car(C),
+  carAmber: car(A),
+  carMint: car(M),
 }
 
 export default function ArcadeIcon({ name, className = '' }) {
@@ -34,4 +56,4 @@ export const FOOD_ICONS = ['pack', 'sticker', 'card']
 /** Respaldo de cada cara de Memoria. */
 export const FACE_ICONS = ['console', 'star', 'pack', 'heart', 'bolt', 'coin', 'card', 'sticker']
 /** Ícono de cada juego en el menú. */
-export const GAME_ICONS = { snake: 'snake', mines: 'mine', blocks: 'blocks', memory: 'pairs' }
+export const GAME_ICONS = { snake: 'snake', mines: 'mine', blocks: 'blocks', memory: 'pairs', bricks: 'bricks', road: 'road', defense: 'defense', duel: 'duel' }

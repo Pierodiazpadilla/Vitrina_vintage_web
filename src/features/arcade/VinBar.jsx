@@ -1,5 +1,5 @@
-// Barra superior de JUGAR: Vin (la mascota activa de la tienda) reaccionando, y el volumen a la mano.
-import { useContext } from 'react'
+// Barra superior de la consola: Vin (la mascota activa de la tienda) reaccionando, y el volumen a la mano.
+import { memo, useContext } from 'react'
 import { useLocale } from '../../lib/locale.jsx'
 import { ArcadeShell } from './ArcadeFrame.jsx'
 import Mascot from './Mascot.jsx'
@@ -25,7 +25,7 @@ function VolumeControl() {
           cue('tap') // al activar se oye; al silenciar, no
         }}
         data-testid="arcade-mute"
-        className="flex h-11 w-11 items-center justify-center"
+        className="flex h-11 w-11 items-center justify-center lg:w-8 2xl:w-11"
       >
         <svg width="22" height="22" viewBox="0 0 16 16" fill="currentColor" shapeRendering="crispEdges" aria-hidden="true" focusable="false">
           <path d="M2 6h2V5h1V4h1V3h1V2h1v12H7v-1H6v-1H5v-1H4v-1H2z" />
@@ -49,22 +49,25 @@ function VolumeControl() {
         // tras arrastrar, las flechas vuelven a ser del juego
         onPointerUp={() => root.current?.focus?.({ preventScroll: true })}
         data-testid="arcade-volume"
-        className="vv-arc-volume h-11 w-[76px] cursor-pointer sm:w-24"
+        className="vv-arc-volume h-11 w-[76px] cursor-pointer sm:w-24 lg:w-12 xl:w-[72px] 2xl:w-24"
         style={{ '--level': `${shown}%` }}
       />
     </div>
   )
 }
 
-export default function VinBar() {
+/** memo: los juegos en movimiento repintan el marco en cada cuadro y la barra no cambia. */
+export default memo(VinBar)
+
+function VinBar() {
   const { t } = useLocale()
   const { mood, line, n } = useVin()
   return (
     <div className="mb-1.5 flex h-9 items-center gap-2 text-card" data-testid="vin-bar">
-      <Mascot key={n} mood={mood} className="vv-arc-vin h-10 w-10 shrink-0" />
+      <Mascot key={n} mood={mood} className="vv-arc-vin h-10 w-10 shrink-0 lg:h-9 lg:w-9 2xl:h-10 2xl:w-10" />
       <p className="min-w-0 flex-1 leading-none">
-        <span className="block font-display text-[11px]">{t('arcade.vin.name')}</span>
-        <span className="mt-1 block truncate text-xs font-bold leading-tight" data-testid="vin-line">{t(`arcade.vin.${line}`)}</span>
+        <span className="block font-display text-[11px] lg:hidden 2xl:block">{t('arcade.vin.name')}</span>
+        <span className="mt-1 line-clamp-1 text-xs font-bold leading-tight lg:mt-0 lg:line-clamp-2 lg:text-[11px] 2xl:mt-1 2xl:line-clamp-1 2xl:text-xs" data-testid="vin-line">{t(`arcade.vin.${line}`)}</span>
       </p>
       <VolumeControl />
     </div>

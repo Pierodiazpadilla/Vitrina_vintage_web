@@ -1,12 +1,16 @@
-// Minijuegos de la consola. Este módulo (y todo lo que importa) va en su propio archivo: solo se descarga con JUGAR.
+// Minijuegos de la consola. Este módulo (y todo lo que importa) va en su propio archivo, aparte del de la tienda.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocale } from '../../lib/locale.jsx'
 import ArcadeFrame, { ArcadeShell } from './ArcadeFrame.jsx'
 import ArcadeIcon, { GAME_ICONS } from './ArcadeIcons.jsx'
-import { PadButton } from './PadButton.jsx'
+import { PadButton, SAME_TAP_MS } from './PadButton.jsx'
 import BlocksGame from './BlocksGame.jsx'
+import BricksGame from './BricksGame.jsx'
+import DefenseGame from './DefenseGame.jsx'
+import DuelGame from './DuelGame.jsx'
 import MemoryGame from './MemoryGame.jsx'
 import MinesGame from './MinesGame.jsx'
+import RoadGame from './RoadGame.jsx'
 import SnakeGame from './SnakeGame.jsx'
 import { moveCursor } from './hooks.js'
 import { readRecord } from './records.js'
@@ -15,44 +19,51 @@ import { cue, resetVin } from './vin.js'
 import './arcade.css'
 
 export const GAMES = [
-  { id: 'snake', Game: SnakeGame, unit: 'arcade.points' },
+  { id: 'snake', Game: SnakeGame, unit: 'arcade.pts' },
   { id: 'mines', Game: MinesGame, unit: 'arcade.seconds' },
-  { id: 'blocks', Game: BlocksGame, unit: 'arcade.points' },
-  { id: 'memory', Game: MemoryGame, unit: 'arcade.moves' },
+  { id: 'blocks', Game: BlocksGame, unit: 'arcade.pts' },
+  { id: 'memory', Game: MemoryGame, unit: 'arcade.movesShort' },
+  { id: 'bricks', Game: BricksGame, unit: 'arcade.pts' },
+  { id: 'road', Game: RoadGame, unit: 'arcade.pts' },
+  { id: 'defense', Game: DefenseGame, unit: 'arcade.pts' },
+  { id: 'duel', Game: DuelGame, unit: 'arcade.levelN' },
 ]
+const MENU_COLS = 2
 
 function Menu({ selected, onSelect, onPlay }) {
   const { t } = useLocale()
+  const { id: current, unit } = GAMES[selected]
+  const record = readRecord(current)
   return (
     <ArcadeFrame
       status="menu"
-      onDir={(dir) => onSelect(moveCursor(selected, dir, 2))}
+      onDir={(dir) => onSelect(moveCursor(selected, dir, MENU_COLS, GAMES.length / MENU_COLS))}
       onAction={() => onPlay(selected)}
       actionLabel={t('arcade.choose')}
       hud={(
-        <p className="min-w-0 flex-1 text-center font-title text-base font-bold leading-tight">{t('arcade.pick')}</p>
+        <div className="min-w-0 flex-1 text-center">
+          <h2 className="font-display text-lg leading-none lg:text-base">{t('arcade.title')}</h2>
+          <p className="mt-1 truncate font-body text-xs leading-none" data-testid="arcade-menu-line">{record ? `${t(`arcade.${current}`)} · ${t('arcade.record', { value: t(unit, { n: record }) })}` : t('arcade.pick')}</p>
+        </div>
       )}
     >
-      <ul className="vv-arc-menu absolute inset-0 grid grid-cols-2 grid-rows-2 gap-2 p-2">
-        {GAMES.map(({ id, unit }, i) => {
-          const record = readRecord(id)
-          return (
-            <li key={id} className="min-h-0 min-w-0">
-              <button
-                type="button"
-                onClick={() => onPlay(i)}
-                onFocus={() => onSelect(i)}
-                data-selected={selected === i || undefined}
-                data-testid={`arcade-game-${id}`}
-                className="vv-arc-card flex h-full w-full flex-col items-center justify-center gap-1 rounded-brand p-1"
-              >
-                <ArcadeIcon name={GAME_ICONS[id]} className="h-[38%] min-h-0" />
-                <span className="font-title text-sm font-bold leading-tight">{t(`arcade.${id}`)}</span>
-                <span className="font-mono text-[10px] leading-none">{record ? t(unit, { n: record }) : t('arcade.noRecord')}</span>
-              </button>
-            </li>
-          )
-        })}
+      <ul className="vv-arc-menu absolute inset-0 grid grid-cols-2 grid-rows-4 gap-1.5 p-1.5">
+        {GAMES.map(({ id }, i) => (
+          <li key={id} className="min-h-0 min-w-0">
+            <button
+              type="button"
+              onClick={() => onPlay(i)}
+              onFocus={() => onSelect(i)}
+              onPointerEnter={() => onSelect(i)}
+              data-selected={selected === i || undefined}
+              data-testid={`arcade-game-${id}`}
+              className="vv-arc-card flex h-full w-full items-center gap-1 rounded-brand px-1 font-title text-xs font-bold leading-[1.1] lg:flex-col lg:justify-center lg:gap-0.5 lg:px-0 lg:text-[10px] xl:text-[11px] 2xl:flex-row 2xl:justify-start 2xl:gap-2 2xl:px-2 2xl:text-sm"
+            >
+              <ArcadeIcon name={GAME_ICONS[id]} className="h-6 w-6 shrink-0 lg:h-4 lg:w-4 xl:h-5 xl:w-5 2xl:h-7 2xl:w-7" />
+              <span className="min-w-0 text-left leading-[1.1] lg:text-center 2xl:text-left">{t(`arcade.${id}`)}</span>
+            </button>
+          </li>
+        ))}
       </ul>
     </ArcadeFrame>
   )
@@ -62,14 +73,24 @@ function Menu({ selected, onSelect, onPlay }) {
  * Vive en un <dialog> que normalmente está abierto dentro de la consola. Ampliar lo pasa a modal (showModal) sin
  * moverlo del DOM: la partida sigue donde estaba y el navegador se encarga del foco y del fondo.
  */
-export default function Arcade({ products = [], onExit }) {
+export default function Arcade({ products = [] }) {
   const { t } = useLocale()
   const root = useRef(null)
+  const entered = useRef(false) // alguien ya usó la consola
+  const pressedAt = useRef(-Infinity)
   const [game, setGame] = useState(null)
   const [selected, setSelected] = useState(0)
   const [expanded, setExpanded] = useState(false)
 
   const shell = useMemo(() => {
+    /** Tablero y cruceta juntos a la vista, bajo el header. Solo cuando alguien usa la consola, nunca al cargar. */
+    const frame = () => {
+      const console3d = root.current?.closest('section')
+      if (!console3d?.scrollIntoView || root.current.matches('[data-expanded]')) return
+      const { top, bottom } = console3d.getBoundingClientRect()
+      const margin = parseFloat(getComputedStyle(console3d).scrollMarginTop) || 0
+      if (top < margin || bottom > window.innerHeight) console3d.scrollIntoView({ block: 'start' })
+    }
     const collapse = () => {
       const el = root.current
       if (!el) return
@@ -87,51 +108,36 @@ export default function Arcade({ products = [], onExit }) {
     }
     return {
       root,
+      entered,
+      frame,
+      // desmontar el juego detiene sus ciclos, su pausa y la autorrepetición
       goMenu: () => {
         cue('back')
         setGame(null)
       },
-      goProducts: () => {
-        if (expanded) collapse()
-        onExit()
-      },
       expanded,
       canExpand: typeof HTMLDialogElement === 'function' && typeof HTMLDialogElement.prototype.showModal === 'function',
       collapse,
-      toggleExpanded: expanded ? collapse : expand,
+      toggleExpanded: () => {
+        entered.current = true
+        cue('tap')
+        if (expanded) collapse()
+        else expand()
+      },
     }
-  }, [expanded, onExit])
+  }, [expanded])
 
-  // La consola se enciende: tonada de arranque y saludo de Vin
   useEffect(() => {
-    const sleep = keepAudioAwake()
-    cue('boot')
+    const sleep = keepAudioAwake(root.current)
     return () => {
       sleep()
       resetVin()
     }
   }, [])
 
-  // Al abrir JUGAR y al empezar cada juego: tablero y cruceta juntos a la vista, bajo el header
   useEffect(() => {
-    const console3d = root.current?.closest('section')
-    if (!console3d?.scrollIntoView || root.current.matches('[data-expanded]')) return
-    const { top, bottom } = console3d.getBoundingClientRect()
-    const margin = parseFloat(getComputedStyle(console3d).scrollMarginTop) || 0
-    if (top < margin || bottom > window.innerHeight) console3d.scrollIntoView({ block: 'start' })
-  }, [game])
-
-  // En celular los botones flotantes taparían el botón de acción: se esconden solo mientras la consola está a la vista
-  useEffect(() => {
-    if (typeof IntersectionObserver !== 'function') return undefined
-    const html = document.documentElement
-    const io = new IntersectionObserver((entries) => html.toggleAttribute('data-arcade', entries.at(-1).intersectionRatio >= 0.5), { threshold: 0.5 })
-    io.observe(root.current)
-    return () => {
-      io.disconnect()
-      html.removeAttribute('data-arcade')
-    }
-  }, [])
+    if (game) shell.frame()
+  }, [game, shell])
 
   // Ampliado: el fondo no se desplaza
   useEffect(() => {
@@ -142,7 +148,18 @@ export default function Arcade({ products = [], onExit }) {
     return () => { html.style.overflow = before }
   }, [expanded])
 
+  // Los controles actúan en pointerdown: el click de ese mismo toque puede caer en lo que apareció debajo del dedo
+  const onPointerDownCapture = (e) => {
+    pressedAt.current = e.target.closest?.('[data-pad]') ? Date.now() : -Infinity
+  }
+  const onClickCapture = (e) => {
+    if (!e.detail || Date.now() - pressedAt.current > SAME_TAP_MS) return // detail 0: teclado o lector de pantalla
+    e.stopPropagation()
+    e.preventDefault()
+  }
+
   const play = (i) => {
+    entered.current = true
     cue('select')
     setSelected(i)
     setGame(GAMES[i])
@@ -158,13 +175,15 @@ export default function Arcade({ products = [], onExit }) {
         data-testid="arcade"
         data-expanded={expanded || undefined}
         className="vv-arcade text-navy"
+        onPointerDownCapture={onPointerDownCapture}
+        onClickCapture={onClickCapture}
         onCancel={(e) => e.preventDefault()} // Esc lo maneja el teclado del juego
         onClose={() => !root.current?.open && shell.collapse()}
       >
         {expanded && (
-          <div className="mb-2.5 flex items-center justify-between gap-2">
+          <div className="mb-2.5 flex items-center justify-between gap-2" data-pad>
             <h2 className="rounded-[3px] bg-navy px-2 py-1.5 font-display text-sm leading-none text-card">{t('arcade.title')}</h2>
-            <PadButton icon="shrink" label={t('arcade.close')} onClick={shell.collapse} />
+            <PadButton icon="shrink" label={t('arcade.close')} onClick={shell.toggleExpanded} />
           </div>
         )}
         {game ? <game.Game products={products} /> : <Menu selected={selected} onSelect={setSelected} onPlay={play} />}

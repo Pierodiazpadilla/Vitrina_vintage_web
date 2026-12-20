@@ -16,7 +16,7 @@ import { generalMessage, waLink } from '../shared/whatsapp.js'
 import { IconArrow } from '../features/layout/icons.jsx'
 import { useLocale } from '../lib/locale.jsx'
 import { safeSession } from '../lib/storage.js'
-import Hero, { HeroSkeleton } from '../features/catalog/Hero.jsx'
+import Hero from '../features/catalog/Hero.jsx'
 import BannerCarousel from '../features/catalog/BannerCarousel.jsx'
 import CategoryTiles from '../features/catalog/CategoryTiles.jsx'
 import CourtesyStrip from '../features/catalog/CourtesyStrip.jsx'
@@ -144,14 +144,10 @@ export default function Home() {
         </div>
       )}
 
-      {/* 3. Consola "Nuevos ingresos" + "Explora tu vitrina": en PC una fila nivelada (items-stretch: la grilla de
+      {/* 3. Consola de minijuegos + "Explora tu vitrina": en PC una fila nivelada (items-stretch: la grilla de
           categorías toma el alto de la consola); en celular, apiladas */}
       {!searching && <div className={`${PAGE_X} grid grid-cols-1 items-start gap-6 py-6 lg:grid-cols-[minmax(252px,3fr)_9fr] lg:items-stretch lg:gap-6 xl:gap-8`} data-testid="home-intro">
-        {loadingFirst ? (
-          <HeroSkeleton />
-        ) : (
-          <Hero products={products} />
-        )}
+        <Hero products={products} />
         <CategoryTiles products={products} />
       </div>}
 

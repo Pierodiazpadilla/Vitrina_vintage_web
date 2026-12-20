@@ -32,12 +32,12 @@ export function useRise(value, fn) {
 
 export const ALL_DIRS = ['up', 'down', 'left', 'right']
 
-/** Cursor de una cuadrícula size × size movido con la cruceta (no da la vuelta en los bordes). */
-export function moveCursor(i, dir, size) {
+/** Cursor de una cuadrícula (cuadrada, salvo que se indiquen filas) movido con la cruceta (no da la vuelta en los bordes). */
+export function moveCursor(i, dir, size, rows = size) {
   const x = i % size
   const y = Math.floor(i / size)
   if (dir === 'left') return x > 0 ? i - 1 : i
   if (dir === 'right') return x < size - 1 ? i + 1 : i
   if (dir === 'up') return y > 0 ? i - size : i
-  return y < size - 1 ? i + size : i
+  return y < rows - 1 ? i + size : i
 }

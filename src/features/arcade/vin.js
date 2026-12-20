@@ -6,12 +6,14 @@ import { SOUNDS, playSound, soundLength } from './retroAudio.js'
 const REACTIONS = {
   boot: ['hello', 'hello'],
   select: ['happy', 'go'],
-  back: ['idle', 'pick'],
+  back: ['hello', 'hello'],
   start: ['happy', 'go'],
   resume: ['happy', 'go'],
   pause: ['idle', 'wait'],
   eat: ['happy', 'yum'],
   bonus: ['happy', 'wow'],
+  level: ['happy', 'level'],
+  hurt: ['surprised', 'almost'],
   line: ['happy', 'nice'],
   match: ['happy', 'nice'],
   safe: ['happy', 'phew'],
@@ -24,8 +26,11 @@ const REACTIONS = {
 const STAYS = new Set(['boot', 'back', 'pause', 'over', 'win', 'record'])
 export const CALM_MS = 1400
 
-const CALM = { mood: 'idle', line: 'cheer', n: 0 }
-let state = { ...CALM }
+const CALM = { mood: 'idle', line: 'cheer' }
+const HELLO = { mood: 'hello', line: 'hello', n: 0 }
+let state = HELLO
+/** La consola ya sonó alguna vez en esta visita a la portada. */
+let awake = false
 let busy = { priority: -1, until: 0 }
 let timer = null
 const listeners = new Set()
@@ -38,7 +43,10 @@ const set = (mood, line) => {
   listeners.forEach((fn) => fn())
 }
 
-export function cue(name) {
+export function cue(sound) {
+  // cargar la portada no suena: el primer toque, sea cual sea, enciende la consola con su saludo
+  const name = awake ? sound : 'boot'
+  awake = true
   playSound(name)
   const reaction = REACTIONS[name]
   if (!reaction) return
@@ -55,9 +63,10 @@ export function cue(name) {
 /** { mood, line, n }: n cambia con cada reacción, para repetir la animación. */
 export const useVin = () => useSyncExternalStore(subscribe, () => state)
 
-/** Al salir de JUGAR: la próxima vez saluda de nuevo. */
+/** Al salir de la portada: la próxima vez saluda de nuevo. */
 export function resetVin() {
   clearTimeout(timer)
   busy = { priority: -1, until: 0 }
-  state = { ...CALM }
+  state = HELLO
+  awake = false
 }

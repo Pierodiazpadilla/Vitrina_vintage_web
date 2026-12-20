@@ -3,7 +3,6 @@ import { fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderApp } from './helpers.jsx'
 import { PRODUCTS } from '../fixtures/products.js'
-import { heroProducts } from '../../src/features/catalog/Hero.jsx'
 import { FILTERS_HIDDEN_KEY } from '../../src/pages/Home.jsx'
 
 const grid = () => screen.getByRole('region', { name: 'CATÁLOGO' })
@@ -174,47 +173,21 @@ describe('Misma tarjeta en el catálogo y la portada', () => {
   })
 })
 
-describe('Consola "Nuevos ingresos"', () => {
-  it('muestra los últimos publicados con stock, sin preventas', () => {
-    expect(heroProducts(PRODUCTS).map((p) => p.code)).toEqual(['NA0001', 'SS0040', 'VR1149', 'DB1082', 'VR1111', 'PK1511', 'DG0018', 'TMP-3f9a1c2b'])
-  })
-
-  it('sin productos nuevos no se renderiza', () => {
-    renderApp('/', { products: PRODUCTS.filter((p) => p.is_preorder) })
-    expect(screen.queryByTestId('hero')).toBeNull()
-  })
-
-  it('título "NUEVOS INGRESOS" y la cruceta cambia de producto', async () => {
+describe('Consola de minijuegos', () => {
+  it('abre directo en el menú de 8 juegos, sin la pestaña NUEVOS INGRESOS ni el carrusel', async () => {
     renderApp('/')
     const hero = screen.getByTestId('hero')
-    expect(within(hero).getByRole('heading', { name: 'NUEVOS INGRESOS' })).toBeInTheDocument()
-    expect(within(hero).getByText('01/08')).toBeInTheDocument()
-    await userEvent.click(within(hero).getByRole('button', { name: 'Producto siguiente' }))
-    expect(within(hero).getByText('02/08')).toBeInTheDocument()
-    expect(hero.querySelector('a[href*="wa.me"]')).toBeNull()
-    // sin el botón de texto "Ver detalles": lupa y 3 rayitas sobre la pantalla
-    expect(within(hero).queryByRole('link', { name: 'Ver detalles' })).toBeNull()
-    const actions = within(hero).getByTestId('hero-photo-actions')
-    expect(within(actions).getByRole('button', { name: /^Ampliar imagen de / })).toBeInTheDocument()
-    expect(within(actions).getByRole('link', { name: /^Ver detalles de / })).toBeInTheDocument()
+    await within(hero).findByTestId('arcade')
+    expect(within(hero).getAllByTestId(/^arcade-game-/)).toHaveLength(8)
+    expect(within(hero).getByRole('heading', { name: 'MINIJUEGOS' })).toBeInTheDocument()
+    expect(screen.queryByText('NUEVOS INGRESOS')).toBeNull()
+    expect(within(hero).queryByRole('button', { name: 'JUGAR' })).toBeNull()
+    expect(within(hero).queryByRole('button', { name: 'COLECCIONAR' })).toBeNull()
   })
 
-  it('consola: la lupa abre el visor ampliado', async () => {
-    renderApp('/')
-    const hero = screen.getByTestId('hero')
-    await userEvent.click(within(hero).getByRole('button', { name: /^Ampliar imagen de / }))
-    expect(await screen.findByRole('dialog')).toBeInTheDocument()
-  })
-
-  it('consola: pantalla cuadrada y COLECCIONAR con contador', async () => {
-    renderApp('/')
-    const hero = screen.getByTestId('hero')
-    expect(hero.querySelector('.aspect-square')).toHaveClass('vv-reveal-zone')
-    expect(within(hero).getByTestId('hero-photo-actions')).toHaveClass('vv-reveal')
-    expect(hero.querySelector('.aspect-square img')).toHaveClass('h-full', 'w-full', 'object-contain')
-    await userEvent.click(within(hero).getByRole('button', { name: 'COLECCIONAR' }))
-    expect(within(hero).getByRole('group', { name: /en tus colecciones/ })).toHaveTextContent('1')
-    expect(screen.getByTestId('cart-count')).toHaveTextContent('1')
+  it('no depende del catálogo: también está mientras carga o sin productos', async () => {
+    renderApp('/', { products: [], loading: true })
+    expect(await within(screen.getByTestId('hero')).findByTestId('arcade')).toBeInTheDocument()
   })
 })
 
@@ -387,15 +360,6 @@ describe('Explora la vitrina', () => {
     const grid = screen.getByTestId('explore-grid')
     expect(grid).toHaveClass('grid-cols-2', 'sm:grid-cols-3', 'gap-3', 'lg:gap-4', 'lg:flex-1')
     expect(grid.style.getPropertyValue('--tile-rows')).toBe('2')
-  })
-
-  it('consola: "NUEVOS INGRESOS" y JUGAR centrados en la franja superior', () => {
-    renderApp('/')
-    const tabs = within(screen.getByTestId('hero')).getByTestId('console-tabs')
-    expect(tabs).toHaveClass('justify-center')
-    expect(within(tabs).getByRole('heading', { name: 'NUEVOS INGRESOS' })).toBeInTheDocument()
-    expect(within(tabs).getByRole('button', { name: 'NUEVOS INGRESOS' })).toHaveAttribute('aria-pressed', 'true')
-    expect(within(tabs).getByRole('button', { name: 'JUGAR' })).toHaveAttribute('aria-pressed', 'false')
   })
 })
 

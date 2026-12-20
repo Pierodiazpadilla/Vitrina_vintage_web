@@ -1,4 +1,4 @@
-/* Minijuegos de la consola: se descarga con su chunk (solo al pulsar JUGAR). Todos los colores son tokens de la marca. */
+/* Minijuegos de la consola: se descarga con su chunk. Todos los colores son tokens de la marca. */
 .vv-arcade {
   position: static;
   width: 100%;
@@ -49,6 +49,7 @@
   border: 2px solid var(--color-navy-hi);
   box-shadow: inset 0 -3px 0 var(--color-navy-deep);
 }
+.vv-arcade .vv-arc-mini[data-icon] { touch-action: none; } /* un dedo que se mueve no arrastra la página */
 .vv-arc-mini:active:enabled { transform: translateY(2px); box-shadow: none; }
 .vv-arc-mini:disabled { opacity: 0.55; }
 .vv-arc-seg-btn { background: var(--color-navy-deep); color: var(--color-card); border: 2px solid var(--color-navy-hi); }
@@ -163,6 +164,37 @@
 .vv-arc-block[data-ghost] { background: none; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--block) 55%, transparent); }
 .vv-arc-next .vv-arc-block:not([data-type]) { box-shadow: none; }
 .vv-arc-next .vv-arc-block[data-type='T'] { outline: 1px solid var(--color-card); }
+
+/* Rompebloques, Autopista, Defensa espacial y Rebote vs Vin. touch-action none: arrastrar no mueve la página */
+.vv-arc-board { touch-action: none; background: var(--color-navy-deep); container-type: size; overflow: hidden; }
+.vv-arc-board > * { pointer-events: none; }
+.vv-arc-paddle { border-radius: 2px; background: var(--color-header); box-shadow: inset 0 2px 0 var(--color-card); }
+.vv-arc-paddle-vin { background: var(--color-arcade-coral); box-shadow: inset 0 -2px 0 var(--color-card); }
+.vv-arc-ball { border-radius: 1px; background: var(--color-card); }
+.vv-arc-brick { --brick: var(--color-header); border: 1px solid var(--color-navy-deep); background: var(--brick); box-shadow: inset 2px 2px 0 color-mix(in srgb, var(--brick) 60%, var(--color-card)); }
+.vv-arc-brick[data-row='1'] { --brick: var(--color-arcade-coral); }
+.vv-arc-brick[data-row='2'] { --brick: var(--color-arcade-mint); }
+.vv-arc-brick[data-row='3'] { --brick: var(--color-primary-dark); }
+.vv-arc-brick[data-row='4'] { --brick: color-mix(in srgb, var(--color-arcade-coral) 55%, var(--color-card)); }
+.vv-arc-brick[data-hard] { box-shadow: inset 0 0 0 2px var(--color-card); }
+.vv-arc-net { border-top: 2px dashed var(--color-navy-hi); }
+.vv-arc-road { background: var(--color-navy); }
+.vv-arc-line {
+  width: 3px;
+  margin-left: -1.5px;
+  background: repeating-linear-gradient(var(--color-card) 0 10cqh, transparent 10cqh 20cqh) 0 0 / 100% 20cqh;
+  opacity: 0.5;
+}
+.vv-arc-me { transition: left 80ms linear; }
+.vv-arc-me[data-turbo] { filter: drop-shadow(0 4px 0 var(--color-accent-warm)); }
+.vv-arc-shot { background: var(--color-card); }
+.vv-arc-bomb { background: var(--color-arcade-coral); }
+.vv-arc-board [data-shield] { animation: vv-arc-blink 240ms steps(2, end) infinite; }
+@keyframes vv-arc-blink { 50% { opacity: 0.3; } }
+@media (prefers-reduced-motion: reduce) {
+  .vv-arc-me { transition: none; }
+  .vv-arc-board [data-shield] { animation: none; opacity: 0.6; }
+}
 
 /* Buscaminas */
 .vv-arc-mines { background: var(--color-navy); }

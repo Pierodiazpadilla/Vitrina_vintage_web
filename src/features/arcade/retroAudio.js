@@ -14,12 +14,16 @@ const PENDING_MS = 1200
 
 /**
  * notes: [frecuencia en Hz (0 = silencio), duración en ms]. level: fuerza relativa.
- * priority: 0 toques, 1 jugadas, 2 puntos, 3 menú, inicio, pausa y finales (lo último que pasó manda).
+ * priority: 0 toques, 1 jugadas, 2 puntos y vidas, 3 menú, inicio, pausa y finales (lo último que
+ * pasó manda), 4 el saludo: el toque que enciende la consola no lo corta.
  */
 export const SOUNDS = {
-  boot: { priority: 3, notes: [[330, 80], [392, 80], [523, 80], [659, 80], [0, 40], [523, 80], [784, 240]] },
+  boot: { priority: 4, notes: [[330, 80], [392, 80], [523, 80], [659, 80], [0, 40], [523, 80], [784, 240]] },
   move: { priority: 0, level: 0.3, wave: 'triangle', notes: [[660, 22]] },
   rotate: { priority: 0, level: 0.35, wave: 'triangle', notes: [[880, 18], [1175, 22]] },
+  bounce: { priority: 0, level: 0.4, notes: [[440, 26]] },
+  turbo: { priority: 1, level: 0.4, notes: [[220, 30], [294, 30], [392, 50]] },
+  shoot: { priority: 1, level: 0.4, notes: [[1568, 18], [1047, 18], [587, 26]] },
   tap: { priority: 1, level: 0.5, notes: [[740, 30]] },
   flag: { priority: 1, level: 0.5, notes: [[520, 30], [780, 40]] },
   drop: { priority: 1, level: 0.6, notes: [[330, 25], [220, 25], [147, 45]] },
@@ -28,6 +32,8 @@ export const SOUNDS = {
   eat: { priority: 2, level: 0.8, notes: [[784, 40], [1047, 70]] },
   match: { priority: 2, level: 0.8, notes: [[784, 60], [988, 60], [1319, 110]] },
   line: { priority: 2, level: 0.9, notes: [[523, 45], [659, 45], [784, 45], [1047, 110]] },
+  level: { priority: 2, level: 0.9, notes: [[523, 50], [784, 50], [1047, 50], [1568, 130]] },
+  hurt: { priority: 2, level: 0.8, notes: [[392, 60], [277, 80], [185, 140]] },
   bonus: { priority: 2, notes: [[1047, 50], [1319, 50], [1568, 50], [1319, 50], [1568, 50], [2093, 120]] },
   select: { priority: 3, level: 0.7, notes: [[523, 50], [784, 80]] },
   back: { priority: 3, level: 0.7, notes: [[784, 50], [523, 80]] },
@@ -148,6 +154,7 @@ export function playSound(name) {
       return
     }
     // aún bloqueado: suena en cuanto el navegador lo permita, si no pasó demasiado
+    if (pending && SOUNDS[pending.name].priority > SOUNDS[name].priority && Date.now() - pending.at < PENDING_MS) return
     const request = { name, at: Date.now() }
     pending = request
     ctx.resume()?.then?.(() => {
@@ -162,9 +169,9 @@ export function playSound(name) {
 
 const GESTURES = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']
 
-/** Mientras JUGAR está abierto, cada gesto reanuda el audio si el navegador lo suspendió. Devuelve la limpieza. */
-export function keepAudioAwake() {
+/** Cada gesto dentro de la consola abre o reanuda el audio (nunca antes: cargar la página no suena). Devuelve la limpieza. */
+export function keepAudioAwake(el) {
   const wake = () => { if (!isSilent()) openAudio() }
-  GESTURES.forEach((type) => window.addEventListener(type, wake, { capture: true, passive: true }))
-  return () => GESTURES.forEach((type) => window.removeEventListener(type, wake, { capture: true }))
+  GESTURES.forEach((type) => el.addEventListener(type, wake, { capture: true, passive: true }))
+  return () => GESTURES.forEach((type) => el.removeEventListener(type, wake, { capture: true }))
 }

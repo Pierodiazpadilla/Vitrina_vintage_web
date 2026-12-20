@@ -8,8 +8,8 @@ import { PadButton } from './PadButton.jsx'
 import VinBar from './VinBar.jsx'
 import { cue } from './vin.js'
 
-/** { root: ref, goMenu, goProducts, expanded, canExpand, toggleExpanded } */
-export const ArcadeShell = createContext({ root: { current: null }, goMenu() {}, goProducts() {} })
+/** { root: ref, entered: ref, frame, goMenu, expanded, canExpand, toggleExpanded } */
+export const ArcadeShell = createContext({ root: { current: null }, entered: { current: false }, frame() {}, goMenu() {} })
 
 export const KEY_DIRS = {
   arrowup: 'up', arrowdown: 'down', arrowleft: 'left', arrowright: 'right',
@@ -35,11 +35,13 @@ function statusCue(before, now) {
  * status: 'menu' | 'ready' | 'playing' | 'paused' | 'over' | 'won'
  * onAction: botón inferior (y Espacio / Enter) mientras se juega; fuera de eso empieza, continúa o reintenta.
  * repeat: direcciones que se repiten al mantenerlas (suena solo el primer toque, para no saturar).
- * dirCues: sonido propio de alguna dirección; las demás usan el toque común de la cruceta.
+ * dirCues: sonido propio de alguna dirección (null = ninguno); las demás usan el toque común de la cruceta.
+ * held: ref { dir, action } con lo que está presionado, para los juegos en movimiento continuo.
+ * retryLabel: texto del botón al terminar (por defecto, Reintentar).
  */
 export default function ArcadeFrame({
   status, title, hint, result, record, isRecord = false, compactEnd = false,
-  onDir, onStart, onAction, onPause, actionLabel, repeat = NONE, dirCues, hud, announce, children,
+  onDir, onStart, onAction, onPause, actionLabel, repeat = NONE, dirCues, held, retryLabel, hud, announce, children,
 }) {
   const { t } = useLocale()
   const shell = useContext(ArcadeShell)
@@ -55,21 +57,31 @@ export default function ArcadeFrame({
     clearTimeout(hold.current.timeout)
     clearInterval(hold.current.interval)
     hold.current = {}
-  }, [])
+    if (held) held.current.dir = null
+  }, [held])
+  const holdAction = useCallback((on) => {
+    if (held) held.current.action = on
+  }, [held])
 
   const releaseDir = (dir) => hold.current.dir === dir && stopRepeat()
   const pressDir = (dir) => {
     stopRepeat()
     if (!['playing', 'ready', 'menu'].includes(status)) return
-    cue(dirCues?.[dir] ?? 'move')
+    if (!playing) shell.frame()
+    const sound = dirCues?.[dir] === undefined ? 'move' : dirCues[dir]
+    if (sound) cue(sound)
     onDir?.(dir)
-    if (!playing || !repeat.includes(dir)) return
+    if (!playing) return
     hold.current = { dir }
+    if (held) held.current.dir = dir
+    if (!repeat.includes(dir)) return
     hold.current.timeout = setTimeout(() => {
       hold.current.interval = setInterval(() => live.current.onDir?.(dir), REPEAT_EVERY)
     }, REPEAT_DELAY)
   }
   const act = () => {
+    if (playing) holdAction(true)
+    else shell.frame()
     if (status === 'playing' || status === 'menu') onAction?.()
     else if (status === 'paused') onPause?.()
     else if (!ended(status) || Date.now() - endedAt.current > RESTART_GUARD) onStart?.()
@@ -78,8 +90,11 @@ export default function ArcadeFrame({
 
   useEffect(() => {
     if (ended(status)) endedAt.current = Date.now()
-    if (status !== 'playing') stopRepeat()
-  }, [status, stopRepeat])
+    if (status !== 'playing') {
+      stopRepeat()
+      holdAction(false)
+    }
+  }, [status, stopRepeat, holdAction])
   useEffect(() => stopRepeat, [stopRepeat])
 
   const before = useRef(status)
@@ -94,9 +109,10 @@ export default function ArcadeFrame({
     if (newRecord) cue('record')
   }, [newRecord])
 
-  // Al entrar a un juego (o volver al menú) el foco queda en la consola: Espacio y Enter funcionan enseguida
+  // Al entrar a un juego (o volver al menú) el foco queda en la consola: Espacio y Enter funcionan enseguida.
+  // Al cargar la portada, no: nadie ha tocado la consola todavía.
   useEffect(() => {
-    live.current.shell.root.current?.focus?.({ preventScroll: true })
+    if (live.current.shell.entered.current) live.current.shell.root.current?.focus?.({ preventScroll: true })
   }, [])
 
   useEffect(() => {
@@ -104,6 +120,7 @@ export default function ArcadeFrame({
       setKeyDir(null)
       setActionKey(false)
       stopRepeat()
+      holdAction(false)
     }
     const onKeyDown = (e) => {
       const { status: now, shell: s } = live.current
@@ -121,7 +138,8 @@ export default function ArcadeFrame({
         live.current.pressDir(dir)
       } else if (key === ' ' || key === 'enter') {
         if (isControl(e.target)) return // un botón enfocado con Tab responde como cualquier botón
-        if (active) e.preventDefault()
+        if (now === 'menu' && key === ' ') return // en el menú, Espacio sigue siendo el scroll de la página
+        e.preventDefault()
         if (e.repeat) return
         setActionKey(true)
         live.current.act()
@@ -137,7 +155,10 @@ export default function ArcadeFrame({
       if (dir) {
         setKeyDir((d) => (d === dir ? null : d))
         live.current.releaseDir(dir)
-      } else if (e.key === ' ' || e.key === 'Enter') setActionKey(false)
+      } else if (e.key === ' ' || e.key === 'Enter') {
+        setActionKey(false)
+        holdAction(false)
+      }
     }
     window.addEventListener('keydown', onKeyDown)
     window.addEventListener('keyup', onKeyUp)
@@ -147,7 +168,21 @@ export default function ArcadeFrame({
       window.removeEventListener('keyup', onKeyUp)
       window.removeEventListener('blur', clear)
     }
-  }, [stopRepeat])
+  }, [stopRepeat, holdAction])
+
+  // En celular los botones flotantes taparían los controles: se esconden solo con una partida (o su pausa) a la vista
+  const inGame = playing || status === 'paused'
+  useEffect(() => {
+    const el = shell.root.current
+    if (!inGame || !el || typeof IntersectionObserver !== 'function') return undefined
+    const html = document.documentElement
+    const io = new IntersectionObserver((entries) => html.toggleAttribute('data-arcade', entries.at(-1).intersectionRatio >= 0.5), { threshold: 0.5 })
+    io.observe(el)
+    return () => {
+      io.disconnect()
+      html.removeAttribute('data-arcade')
+    }
+  }, [inGame, shell.root])
 
   // Pausa sola al cambiar de pestaña, al sacar la consola de la vista o al enfocar otra cosa (buscador, carrito…)
   useEffect(() => {
@@ -176,8 +211,9 @@ export default function ArcadeFrame({
     if (!actionHeld) return
     press.up()
     setActionHeld(false)
+    holdAction(false)
   }
-  const label = { ready: t('arcade.start'), paused: t('arcade.resume'), over: t('arcade.retry'), won: t('arcade.retry') }[status] ?? actionLabel
+  const label = { ready: t('arcade.start'), paused: t('arcade.resume'), over: retryLabel ?? t('arcade.retry'), won: retryLabel ?? t('arcade.retry') }[status] ?? actionLabel
   const endTitle = t(status === 'won' ? 'arcade.won' : 'arcade.over')
 
   return (
@@ -208,7 +244,7 @@ export default function ArcadeFrame({
         <p className="sr-only" aria-live="polite">{playing ? announce : ended(status) ? `${endTitle} ${result ?? ''}` : ''}</p>
       </div>
 
-      <div className="mt-3 flex items-center gap-3.5">
+      <div className="mt-3 flex items-center gap-3.5" data-pad>
         <DPad
           label={t('arcade.pad')}
           labels={{ up: t('arcade.up'), down: t('arcade.down'), left: t('arcade.left'), right: t('arcade.right') }}
@@ -219,12 +255,10 @@ export default function ArcadeFrame({
         />
         <div className="flex min-w-0 flex-1 flex-col justify-between gap-2.5 self-stretch pb-2">
           <div className="flex justify-end gap-1.5">
-            {status === 'menu' ? (
-              <PadButton icon="back" label={t('arcade.backToNew')} onClick={shell.goProducts} text={t('arcade.back')} />
-            ) : (
+            {status !== 'menu' && (
               <>
                 <PadButton icon={status === 'paused' ? 'play' : 'pause'} label={t(status === 'paused' ? 'arcade.resume' : 'arcade.pause')} onClick={onPause} disabled={!playing && status !== 'paused'} />
-                <PadButton icon="menu" label={t('arcade.menu')} onClick={shell.goMenu} />
+                <PadButton icon="home" label={t('arcade.menu')} onClick={shell.goMenu} />
               </>
             )}
             {shell.canExpand && <PadButton icon={shell.expanded ? 'shrink' : 'expand'} label={t(shell.expanded ? 'arcade.shrink' : 'arcade.expand')} onClick={shell.toggleExpanded} />}

@@ -142,11 +142,11 @@ describe('Portada con banners', () => {
     expect(within(slide).getByText('Reserva ya').closest('.absolute')).not.toBeNull()
   })
 
-  it('sin banners activos la portada empieza con "Nuevos ingresos" y "Explora tu vitrina"', () => {
+  it('sin banners activos la portada empieza con la consola y "Explora tu vitrina"', () => {
     renderHome([])
     expect(screen.queryByTestId('home-banners')).toBeNull()
     const intro = screen.getByTestId('home-intro')
-    expect(within(intro).getByRole('region', { name: 'NUEVOS INGRESOS' })).toBeInTheDocument()
+    expect(within(intro).getByRole('region', { name: 'MINIJUEGOS' })).toBeInTheDocument()
     expect(within(intro).getByRole('heading', { name: 'EXPLORA TU VITRINA' })).toBeInTheDocument()
   })
 })
