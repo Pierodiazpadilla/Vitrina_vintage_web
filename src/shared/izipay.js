@@ -14,6 +14,7 @@ import {
   normalizePhone,
   shippingData,
 } from './checkoutRules.js'
+import { documentData } from './document.js'
 import { isCurrency, safeRate, toUsd } from './currency.js'
 import { normalizeCode } from './coupons.js'
 
@@ -71,6 +72,7 @@ export function sanitizePaymentRequest(body) {
   }
   // Datos para el courier (dirección, agencia, DNI, código postal…): solo los que aplican al destino, limpios.
   Object.assign(checkout, shippingData({ ...c, location: checkout.location, deliveryId: checkout.deliveryId }))
+  Object.assign(checkout, documentData({ ...c, location: checkout.location }))
   if (!checkout.location) errors.push('missing.location')
   if (checkout.location && !deliveryOptionsFor(checkout.location).some((d) => d.id === checkout.deliveryId)) {
     errors.push('missing.delivery')
@@ -174,10 +176,17 @@ export function deliveryDetails(checkout, shipping, weightKg = null) {
   const data = shippingData(checkout)
   if (data.agencyMode) out.agency_mode = data.agencyMode
   if (data.agency) out.agency = data.agency
-  if (data.address) out.address = data.address
+  if (data.province) out.province = data.province
+  if (data.address) out.address = data.address // en Lima y Callao, solo la calle
+  if (data.addressNumber) out.address_number = data.addressNumber
+  if (data.addressUnit) out.address_unit = data.addressUnit
   if (data.reference) out.reference = data.reference
   if (data.postalCode) out.postal_code = data.postalCode
   if (data.docId) out.dni = data.docId
+  const doc = documentData(checkout)
+  if (doc.documentType) out.document_type = doc.documentType
+  if (doc.documentTypeOther) out.document_type_other = doc.documentTypeOther
+  if (doc.documentNumber) out.document_number = doc.documentNumber
   if (weightKg > 0) out.weight_kg = weightKg
   if (shipping && !shipping.exceedsMaxWeight) {
     out.dhl = {

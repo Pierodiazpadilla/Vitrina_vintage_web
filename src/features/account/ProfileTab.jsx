@@ -4,9 +4,11 @@ import { Link } from 'react-router-dom'
 import { hasPassword, useCustomer } from '../../lib/customer.jsx'
 import { useLocale } from '../../lib/locale.jsx'
 import { NAME_MAX, PASSWORD_MIN, PHONE_MAX, signUpErrors } from '../../shared/customers.js'
+import { cleanDocument, documentProblems } from '../../shared/document.js'
 import { countryLabel } from '../../shared/labels.js'
 import { DIAL_CODES, PHONE_OTHER, composePhone, parsePhone } from '../../shared/phone.js'
 import { waLink } from '../../shared/whatsapp.js'
+import DocumentFields from '../cart/DocumentFields.jsx'
 import { IconChevron } from '../layout/icons.jsx'
 import { Alert, Field, formatDate } from './ui.jsx'
 
@@ -55,18 +57,25 @@ function PhoneField({ value, onChange }) {
   )
 }
 
+const toForm = (profile) => ({
+  fullName: profile?.full_name ?? '',
+  phone: parsePhone(profile?.phone),
+  acceptsMarketing: profile?.accepts_marketing === true,
+  ...cleanDocument({
+    documentType: profile?.document_type,
+    documentTypeOther: profile?.document_type_other,
+    documentNumber: profile?.document_number,
+  }),
+})
+
 function ProfileCard() {
   const { t, lang } = useLocale()
   const { user, profile, updateProfile } = useCustomer()
-  const [form, setForm] = useState(() => ({
-    fullName: profile?.full_name ?? '',
-    phone: parsePhone(profile?.phone),
-    acceptsMarketing: profile?.accepts_marketing === true,
-  }))
+  const [form, setForm] = useState(() => toForm(profile))
   const [state, setState] = useState({ busy: false, error: null, saved: false })
 
   useEffect(() => {
-    if (profile) setForm({ fullName: profile.full_name, phone: parsePhone(profile.phone), acceptsMarketing: profile.accepts_marketing })
+    if (profile) setForm(toForm(profile))
   }, [profile])
 
   if (!profile) {
@@ -88,6 +97,7 @@ function ProfileCard() {
     e.preventDefault()
     const data = { ...form, phone: composePhone(form.phone) }
     const errors = signUpErrors({ ...data, email: profile.email, password: 'x'.repeat(PASSWORD_MIN) })
+    if (form.documentType && documentProblems(form).length) errors.push('account.err.document')
     if (errors.length) return setState({ busy: false, error: t(errors[0]), saved: false })
     setState({ busy: true, error: null, saved: false })
     try {
@@ -109,6 +119,7 @@ function ProfileCard() {
         </div>
         <Field label={t('account.fullName')} type="text" autoComplete="name" maxLength={NAME_MAX} value={form.fullName} onChange={(e) => set({ fullName: e.target.value })} />
         <PhoneField value={form.phone} onChange={(phone) => set({ phone })} />
+        <DocumentFields value={form} onChange={set} optional />
         <label className="flex cursor-pointer items-start gap-3 text-[15px]">
           <input
             type="checkbox"

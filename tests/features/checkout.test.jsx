@@ -260,15 +260,15 @@ describe('Lista de pedido y checkout', () => {
     expect(text).toContain('*Pago:* Yape (al 981 753 926)')
   })
 
-  it('Lima: InDrive pide distrito y dirección; Olva además DNI; motorizado propio no pide dirección', async () => {
+  it('Lima y Callao: InDrive pide provincia, distrito y dirección desglosada; Olva además DNI; motorizado propio no pide dirección', async () => {
     seed([{ code: 'VR1111', variant: null, qty: 1 }])
     renderApp('/')
     const dialog = await openPanel()
     await userEvent.click(within(dialog).getByRole('radio', { name: /Motorizado \(InDrive\)/ }))
-    expect(box(dialog, 'Distrito')).toBeInTheDocument()
-    expect(box(dialog, 'Dirección exacta y referencia')).toBeInTheDocument()
+    const fieldNames = () => [...within(dialog).getByTestId('shipping-fields').querySelectorAll('input, select')].map((i) => i.name)
+    expect(fieldNames()).toEqual(['province', 'city', 'address', 'addressNumber', 'addressUnit', 'reference'])
     expect(within(dialog).queryByRole('textbox', { name: 'DNI / Carnet de Extranjería' })).toBeNull()
-    expect(within(dialog).getByText(/Falta: distrito, dirección/)).toBeInTheDocument()
+    expect(within(dialog).getByText(/Falta: provincia \(Lima o Callao\), distrito, dirección, número \/ Mz\. y lote/)).toBeInTheDocument()
 
     await userEvent.click(within(dialog).getByRole('radio', { name: /Olva Courier/ }))
     expect(box(dialog, 'DNI / Carnet de Extranjería')).toBeInTheDocument()
@@ -277,6 +277,78 @@ describe('Lista de pedido y checkout', () => {
     expect(within(dialog).queryByTestId('shipping-fields')).toBeNull()
     expect(within(dialog).getByTestId('no-address-note')).toBeInTheDocument()
     expect(within(dialog).getByText(/Falta: nombre, celular válido, correo válido, aceptar las políticas/)).toBeInTheDocument()
+  })
+
+  it('Lima y Callao: el distrito se busca dentro de la provincia elegida y el pedido sale desglosado', async () => {
+    seed([{ code: 'VR1111', variant: null, qty: 1 }])
+    renderApp('/')
+    const dialog = await openPanel()
+    expect(within(dialog).getByRole('radio', { name: 'Lima y Callao' })).toBeChecked()
+    await userEvent.click(within(dialog).getByRole('radio', { name: /Motorizado \(InDrive\)/ }))
+    const province = within(dialog).getByRole('combobox', { name: 'Provincia' })
+    const district = () => within(dialog).getByRole('combobox', { name: 'Distrito' })
+    expect(district()).toBeDisabled()
+
+    await userEvent.selectOptions(province, 'Lima')
+    await userEvent.click(district())
+    expect(within(dialog).getAllByRole('option', { name: /./ }).filter((o) => o.tagName === 'LI')).toHaveLength(43)
+    await userEvent.type(district(), 'surco{Enter}')
+    expect(district()).toHaveValue('Santiago de Surco')
+
+    // otra provincia: se vacía el distrito y cambian las opciones; Escape cierra la lista, no el carrito
+    await userEvent.selectOptions(province, 'Callao')
+    expect(district()).toHaveValue('')
+    await userEvent.click(district())
+    expect(within(within(dialog).getByRole('listbox')).getAllByRole('option')).toHaveLength(7)
+    await userEvent.keyboard('{Escape}')
+    expect(within(dialog).queryByRole('listbox')).toBeNull()
+    expect(dialog).toBeInTheDocument()
+    await userEvent.type(district(), 'miraflores')
+    expect(within(dialog).getByText('Ningún distrito coincide')).toBeInTheDocument()
+    await userEvent.clear(district())
+    await userEvent.click(within(dialog).getByRole('option', { name: 'La Perla' }))
+
+    await userEvent.type(box(dialog, 'Calle / Av. / Jr. / Urbanización'), 'Av. La Paz')
+    await userEvent.type(box(dialog, 'Número / Mz. y Lote'), 'Mz. B Lt. 12')
+    await userEvent.type(box(dialog, 'Dpto. / Piso / Interior (opcional)'), 'Dpto. 401')
+    await userEvent.click(within(dialog).getByRole('radio', { name: /^Transferencia/ }))
+    await userEvent.type(box(dialog, 'Nombre completo'), 'Ana')
+    await userEvent.type(box(dialog, 'Celular / WhatsApp'), '987654321')
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: /acepto las Políticas/ }))
+    const text = waText(dialog)
+    expect(text).toContain('— La Perla, Callao (')
+    expect(text).toContain('*Calle / Av.:* Av. La Paz\n*Número / Mz. y Lote:* Mz. B Lt. 12\n*Dpto. / Piso / Interior:* Dpto. 401')
+    expect(text).not.toContain('*Referencia:*')
+    expect(JSON.parse(localStorage.getItem(DRAFT_KEY))).toMatchObject({ province: 'Callao', city: 'La Perla', addressNumber: 'Mz. B Lt. 12' })
+  }, 20000)
+
+  it('un borrador anterior con el distrito escrito a mano completa la provincia', async () => {
+    seed([{ code: 'VR1111', variant: null, qty: 1 }])
+    localStorage.setItem(DRAFT_KEY, JSON.stringify({ location: 'lima', deliveryId: 'olva', city: 'surco', address: 'Av. Primavera 123' }))
+    renderApp('/')
+    const dialog = await openPanel()
+    expect(within(dialog).getByRole('combobox', { name: 'Provincia' })).toHaveValue('Lima')
+    expect(within(dialog).getByRole('combobox', { name: 'Distrito' })).toHaveValue('Santiago de Surco')
+    expect(box(dialog, 'Calle / Av. / Jr. / Urbanización')).toHaveValue('Av. Primavera 123')
+  })
+
+  it('Extranjero: 4 tipos de documento; "Otro" pide el nombre', async () => {
+    seed([{ code: 'VR1111', variant: null, qty: 1 }])
+    renderApp('/')
+    const dialog = await openPanel()
+    expect(within(dialog).queryByTestId('document-fields')).toBeNull()
+    await userEvent.click(within(dialog).getByRole('radio', { name: 'Extranjero' }))
+    const type = within(dialog).getByRole('combobox', { name: 'Tipo de documento' })
+    expect([...type.options].map((o) => o.textContent)).toEqual(['Elige tu documento', 'Documento de identidad', 'Pasaporte', 'Carné de extranjería', 'Otro'])
+    await userEvent.type(box(dialog, 'Número de documento'), 'ab-123.456')
+    expect(box(dialog, 'Número de documento')).toHaveValue('AB123456')
+    await userEvent.selectOptions(type, 'passport')
+    expect(within(dialog).queryByRole('textbox', { name: 'Nombre del documento' })).toBeNull()
+    await userEvent.selectOptions(type, 'other')
+    expect(within(dialog).getByText(/nombre del documento/)).toBeInTheDocument()
+    await userEvent.type(box(dialog, 'Nombre del documento'), 'Cédula de ciudadanía')
+    expect(box(dialog, 'Nombre del documento')).toHaveValue('Cédula de ciudadanía')
+    expect(within(dialog).queryByText(/Falta:.*documento/)).toBeNull()
   })
 
   it('Olva en Provincias: recojo en agencia pide la agencia; entrega a domicilio pide la dirección', async () => {
@@ -397,6 +469,25 @@ describe('Autocompletado desde la cuenta del cliente', () => {
     await waitFor(() => expect(box(dialog, 'Nombre completo')).toHaveValue('Ana Ruiz'))
     expect(box(dialog, 'Correo electrónico')).toHaveValue('ana.ruiz@example.com')
     expect(box(dialog, 'Celular / WhatsApp')).toHaveValue('999 111 222')
+  })
+
+  it('precarga el documento guardado en el perfil para envíos al extranjero, sin mezclarlo con uno escrito', async () => {
+    seed([{ code: 'VR1111', variant: null, qty: 1 }])
+    const profile = { ...SIGNED_IN.profile, document_type: 'other', document_type_other: 'Cédula', document_number: 'C12345' }
+    const first = renderApp('/', { customer: staticCustomer({ ...SIGNED_IN, profile }) })
+    let dialog = await openPanel()
+    await userEvent.click(within(dialog).getByRole('radio', { name: 'Extranjero' }))
+    expect(within(dialog).getByRole('combobox', { name: 'Tipo de documento' })).toHaveValue('other')
+    expect(box(dialog, 'Nombre del documento')).toHaveValue('Cédula')
+    expect(box(dialog, 'Número de documento')).toHaveValue('C12345')
+    first.unmount()
+
+    localStorage.setItem(DRAFT_KEY, JSON.stringify({ location: 'extranjero', documentNumber: 'X9999' }))
+    renderApp('/', { customer: staticCustomer({ ...SIGNED_IN, profile }) })
+    dialog = await openPanel()
+    await waitFor(() => expect(box(dialog, 'Nombre completo')).toHaveValue('Ana Ruiz'))
+    expect(box(dialog, 'Número de documento')).toHaveValue('X9999')
+    expect(within(dialog).getByRole('combobox', { name: 'Tipo de documento' })).toHaveValue('')
   })
 
   it('sin perfil usa el nombre y el correo de la sesión', async () => {

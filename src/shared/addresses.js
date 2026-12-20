@@ -1,12 +1,12 @@
 // Libreta de direcciones (public.customer_addresses) ↔ estado del checkout. Las reglas de cada destino
 // (qué courier, qué datos) son las de checkoutRules.js: aquí solo se traducen nombres de campos.
-import { CITY_MAX, PICKUP_POINTS, shippingData } from './checkoutRules.js'
+import { CITY_MAX, PICKUP_POINTS, shippingData, withLimaDistrict } from './checkoutRules.js'
 
 export const ADDRESS_LABEL_MAX = 60
 
 /** Campos de entrega del checkout que llena una dirección guardada. */
 export const DELIVERY_KEYS = [
-  'location', 'country', 'deliveryId', 'pickupPoint', 'agencyMode', 'city', 'address', 'reference', 'postalCode', 'docId', 'agency',
+  'location', 'country', 'deliveryId', 'pickupPoint', 'agencyMode', 'province', 'city', 'address', 'addressNumber', 'addressUnit', 'reference', 'postalCode', 'docId', 'agency',
 ]
 
 const DESTINATION = { lima: 'lima', provincias: 'provincia', extranjero: 'extranjero' }
@@ -30,7 +30,7 @@ export function checkoutToAddress(state) {
   const data = shippingData(state)
   const region = state.location === 'provincias'
     ? splitRegion(data.city)
-    : { department: null, province: null, district: state.location === 'lima' ? orNull(data.city) : null }
+    : { department: null, province: orNull(data.province), district: state.location === 'lima' ? orNull(data.city) : null }
   return {
     destination: DESTINATION[state.location] ?? 'lima',
     courier: orNull(state.deliveryId),
@@ -39,6 +39,8 @@ export function checkoutToAddress(state) {
     ...region,
     agency: orNull(data.agency),
     address: orNull(data.address),
+    address_number: orNull(data.addressNumber),
+    address_unit: orNull(data.addressUnit),
     reference: orNull(data.reference),
     postal_code: orNull(data.postalCode),
     country_code: state.location === 'extranjero' ? orNull(state.country) : null,
@@ -50,19 +52,22 @@ export function checkoutToAddress(state) {
 /** Dirección guardada → campos del checkout. Un punto de encuentro que ya no existe se vuelve a pedir. */
 export function addressToCheckout(row) {
   const location = LOCATION[row.destination] ?? 'lima'
-  return {
+  return withLimaDistrict({
     location,
     country: text(row.country_code),
     deliveryId: text(row.courier),
     pickupPoint: PICKUP_POINTS.includes(row.meeting_point) ? row.meeting_point : '',
     agencyMode: row.delivery_mode === 'domicilio' ? 'domicilio' : 'agencia',
+    province: location === 'lima' ? text(row.province) : '',
     city: location === 'lima' ? text(row.district) : location === 'provincias' ? joinRegion(row) : text(row.city),
     address: text(row.address),
+    addressNumber: text(row.address_number),
+    addressUnit: text(row.address_unit),
     reference: text(row.reference),
     postalCode: text(row.postal_code),
     docId: text(row.dni),
     agency: text(row.agency),
-  }
+  })
 }
 
 /** ¿Es la misma entrega? (ignora nombre, fechas y mayúsculas). */

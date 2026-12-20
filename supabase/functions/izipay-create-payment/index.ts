@@ -6,6 +6,9 @@
 // Nunca confía en montos del navegador: recalcula precios desde public.products, envío DHL, cupón y tipo de cambio
 // con las mismas reglas del carrito (src/shared/*), suma la comisión de tarjeta (IZIPAY_FEE_PCT), crea la orden 'pending_payment', separa el stock 15 minutos
 // (reserve_order_stock) y pide el formToken a Izipay (Basic Auth con la contraseña REST, solo en el servidor).
+//
+// Provincia / distrito, dirección desglosada y documento los validan y arman sanitizePaymentRequest y deliveryDetails:
+// el mismo código del checkout, así que front y función se publican juntos.
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { corsHeaders, env, izipayApiUrl, json } from '../_shared/http.ts'
 import {

@@ -19,6 +19,7 @@ import { useSettings } from '../../lib/storeSettings.js'
 import { useCustomer } from '../../lib/customer.jsx'
 import { useAddresses } from '../../lib/useAddresses.js'
 import { ADDRESS_LABEL_MAX, DELIVERY_KEYS, checkoutToAddress, sameDelivery, suggestLabel } from '../../shared/addresses.js'
+import { documentData } from '../../shared/document.js'
 import { subtotal } from '../../shared/pricing.js'
 import ProductImage from '../catalog/ProductImage.jsx'
 import { IconClose, IconTrash, IconWhatsApp } from '../layout/icons.jsx'
@@ -32,7 +33,8 @@ const LEGACY_DRAFT_KEY = 'vv:checkout:v1'
 /** Lo que se recuerda para la próxima compra: destino, contacto y datos de entrega (nunca pago ni políticas). */
 const DRAFT_FIELDS = {
   location: 12, country: 12, deliveryId: 40, pickupPoint: 120, agencyMode: 12,
-  name: 60, email: 254, phone: 26, city: 80, address: 160, reference: 120, postalCode: 10, docId: 12, agency: 120,
+  name: 60, email: 254, phone: 26, province: 12, city: 80, address: 160, addressNumber: 40, addressUnit: 60, reference: 120, postalCode: 10, docId: 12, agency: 120,
+  documentType: 20, documentTypeOther: 60, documentNumber: 20,
 }
 
 function loadDraft() {
@@ -218,6 +220,7 @@ export default function CartPanel() {
           email: form.email.trim(),
           phone: form.phone.trim(),
           ...shippingData(form),
+          ...documentData(form),
           acceptedPolicies: form.acceptedPolicies,
         },
         couponCode: coupon?.code ?? null,
@@ -255,6 +258,7 @@ export default function CartPanel() {
         phone: form.phone.trim(),
         email: form.email.trim(),
         ...shippingData(form),
+        ...documentData(form),
         acceptedPolicies: form.acceptedPolicies,
         shipping,
         coupon: coupon ? { code: coupon.code, discountPen: coupon.discountPen } : null,

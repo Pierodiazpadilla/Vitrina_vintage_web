@@ -53,6 +53,8 @@ describe('DHL en Mi lista', () => {
     await userEvent.type(within(d).getByRole('textbox', { name: 'Ciudad / Estado' }), 'Monterrey, NL')
     await userEvent.type(within(d).getByRole('textbox', { name: /^Dirección física completa/ }), 'Av. Constitución 100, int. 5')
     await userEvent.type(within(d).getByRole('textbox', { name: /^Código postal/ }), '64000')
+    await userEvent.selectOptions(within(d).getByRole('combobox', { name: 'Tipo de documento' }), 'passport')
+    await userEvent.type(within(d).getByRole('textbox', { name: 'Número de documento' }), 'G1234567')
     await userEvent.click(within(d).getByRole('checkbox', { name: /acepto/ }))
     const text = decodeURIComponent(within(d).getByRole('link', { name: /Coordinar pedido/ }).getAttribute('href').split('text=')[1])
     expect(text).toContain('*Envío DHL:* México — S/ 336.68 (0.70 kg → tramo 1.0 kg)')

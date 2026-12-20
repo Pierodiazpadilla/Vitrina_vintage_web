@@ -4,7 +4,7 @@ import { unitPrice, lineTotal, subtotal, surchargeFor, isPriceOnRequest, maxQty,
 import { deliveryById, paymentById } from './checkoutRules.js'
 import { formatMoney, formatPen, formatTotal } from './currency.js'
 import { localized, translator } from './i18n/index.js'
-import { countryLabel, deliveryLabel, deliveryMessageNote, paymentLabel, surchargeNote } from './labels.js'
+import { countryLabel, deliveryLabel, deliveryMessageNote, documentLabel, paymentLabel, surchargeNote } from './labels.js'
 import { normalizeCode } from './coupons.js'
 import { couponDiscount } from './orderTotals.js'
 import { WHATSAPP_NUMBER, YAPE_DISPLAY } from './contact.js'
@@ -88,7 +88,7 @@ function deliveryText(c, order) {
   const mode = withMode && order.agencyMode ? ` · ${c.t(`checkout.mode.${order.agencyMode}`)}` : ''
   const place = order.location === 'extranjero'
     ? [order.city, order.shipping?.name_es ? shippingCountry(order.shipping, c.lang) : countryLabel(c.t, order.country)].filter(Boolean).join(', ')
-    : order.city
+    : [order.city, order.province].filter(Boolean).join(', ')
   return `${label}${mode} — ${plainText(place) || c.t('wa.toIndicate')} (${note})`
 }
 
@@ -97,7 +97,9 @@ function shippingLines(c, order) {
   const lines = []
   const add = (key, value) => { const v = plainText(value); if (v) lines.push(`*${c.t(key)}:* ${v}`) }
   add('wa.agency', order.agency)
-  add('wa.address', order.address)
+  add(order.addressNumber ? 'wa.street' : 'wa.address', order.address)
+  add('wa.addressNumber', order.addressNumber)
+  add('wa.addressUnit', order.addressUnit)
   add('wa.reference', order.reference)
   add('wa.postalCode', order.postalCode)
   return lines
@@ -109,6 +111,9 @@ function clientLines(c, order) {
   // correo y teléfono tal cual (un "_" del correo es parte de la dirección), solo en una línea
   const add = (key, value) => { const v = String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, 254); if (v) lines.push(`*${c.t(key)}:* ${v}`) }
   add('wa.docId', order.docId)
+  if (order.documentNumber) {
+    add('wa.document', `${plainText(documentLabel(c.t, order.documentType, order.documentTypeOther))} ${order.documentNumber}`)
+  }
   add('wa.phone', order.phone)
   add('wa.email', order.email)
   return lines
@@ -159,8 +164,8 @@ function amountLines(c, order, sub) {
 
 /**
  * @param {{ lines: {product, variant, qty}[], location, country?, deliveryId, pickupPoint?,
- *           paymentId, name, phone?, email?, city?, address?, reference?, postalCode?, docId?, agencyMode?,
- *           agency?, acceptedPolicies: boolean, coupon?: { code, discountPen },
+ *           paymentId, name, phone?, email?, province?, city?, address?, addressNumber?, addressUnit?, reference?, postalCode?, docId?, agencyMode?,
+ *           agency?, documentType?, documentTypeOther?, documentNumber?, acceptedPolicies: boolean, coupon?: { code, discountPen },
  *           shipping?: { name_es, name_en, pricePen } | null }} order
  * @param {{ lang?: string, currency?: string, rate?: number }} [locale]
  */

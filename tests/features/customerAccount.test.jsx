@@ -8,6 +8,8 @@ import { CART_KEY } from '../../src/features/cart/cartStore.js'
 import { COUPON_KEY } from '../../src/features/cart/CouponBox.jsx'
 import { evaluateCoupon } from '../../src/shared/coupons.js'
 import { LANG_KEY, CURRENCY_KEY } from '../../src/lib/locale.jsx'
+import { addressToCheckout, checkoutToAddress, sameDelivery } from '../../src/shared/addresses.js'
+import { deliveryProblems } from '../../src/shared/checkoutRules.js'
 import { PRODUCTS } from '../fixtures/products.js'
 import { LocationProbe } from './helpers.jsx'
 
@@ -151,6 +153,22 @@ describe('/cuenta', () => {
     expect(customer.signOut).toHaveBeenCalled()
   })
 
+  it('Perfil: guarda el documento (opcional) y avisa si está incompleto', async () => {
+    const customer = fakeCustomer(signedIn())
+    renderStore('/cuenta', customer)
+    const type = await screen.findByLabelText('Tipo de documento (opcional)')
+    expect(type).toHaveValue('')
+    expect(screen.queryByLabelText('Número de documento')).toBeNull()
+    await userEvent.selectOptions(type, 'other')
+    await userEvent.type(screen.getByLabelText('Número de documento'), 'l-98765')
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('Completa el documento')
+    expect(customer.updateProfile).not.toHaveBeenCalled()
+    await userEvent.type(screen.getByLabelText('Nombre del documento'), 'Licencia')
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+    expect(customer.updateProfile).toHaveBeenCalledWith(expect.objectContaining({ documentType: 'other', documentTypeOther: 'Licencia', documentNumber: 'L98765' }))
+  })
+
   it('Mis pedidos: pide solo los de la cuenta y muestra estado, comisión y total; vacío explica lo de invitado', async () => {
     const order = {
       id: 'o1', order_code: 'VV-2026-0009', status: 'expired', created_at: '2026-12-18T15:00:00Z', delivery_method: 'shalom',
@@ -229,10 +247,33 @@ describe('Libreta de direcciones', () => {
     second.unmount()
     renderStore('/', fakeCustomer())
     dialog = await openPanel()
-    expect(within(dialog).getByRole('radio', { name: 'Lima' })).toBeChecked()
+    expect(within(dialog).getByRole('radio', { name: 'Lima y Callao' })).toBeChecked()
     expect(within(dialog).queryByTestId('saved-addresses')).toBeNull()
     expect(localStorage.getItem('vv:checkout:v2')).not.toContain('12345678')
   }, 20000)
+})
+
+describe('Libreta en Lima y Callao', () => {
+  const base = {
+    id: 'a9', label: 'Casa', destination: 'lima', courier: 'motorizado-indrive', delivery_mode: null, meeting_point: null, department: null,
+    agency: null, reference: null, postal_code: null, country_code: null, city: null, dni: null, is_default: false,
+  }
+
+  it('la dirección desglosada va y vuelve completa', () => {
+    const row = { ...base, province: 'Callao', district: 'La Punta', address: 'Jr. Bolognesi', address_number: '345', address_unit: 'Dpto. 2' }
+    const state = addressToCheckout(row)
+    expect(state).toMatchObject({ province: 'Callao', city: 'La Punta', address: 'Jr. Bolognesi', addressNumber: '345', addressUnit: 'Dpto. 2' })
+    expect(checkoutToAddress(state)).toMatchObject({ province: 'Callao', district: 'La Punta', address: 'Jr. Bolognesi', address_number: '345', address_unit: 'Dpto. 2' })
+    expect(sameDelivery(state, row)).toBe(true)
+  })
+
+  it('una antigua (solo distrito y dirección) recupera la provincia y solo pide el número', () => {
+    const row = { ...base, province: null, district: 'surco', address: 'Av. Primavera 123' }
+    const state = addressToCheckout(row)
+    expect(state).toMatchObject({ province: 'Lima', city: 'Santiago de Surco', address: 'Av. Primavera 123', addressNumber: '' })
+    expect(deliveryProblems(state)).toEqual(['missing.addressNumber'])
+    expect(sameDelivery(state, row)).toBe(true)
+  })
 })
 
 describe('Cupón en Mi lista', () => {

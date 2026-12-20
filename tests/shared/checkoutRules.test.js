@@ -2,6 +2,8 @@ import {
   LOCATIONS, DELIVERY_OPTIONS, PAYMENT_METHODS, PICKUP_POINTS, deliveryOptionsFor, paymentMethodsFor,
   COUNTRIES, isAmericas, checkoutProblems, shippingFieldsFor, shippingData, agencyModesFor, isValidDocId, isValidPostalCode,
 } from '../../src/shared/checkoutRules.js'
+import { DOCUMENT_TYPES, documentData } from '../../src/shared/document.js'
+import { LIMA_PROVINCES, districtsFor, findDistrict, provinceOfDistrict, searchDistricts } from '../../src/shared/limaCallao.js'
 
 describe('checkout rules', () => {
   it('has the three locations', () => {
@@ -61,8 +63,10 @@ describe('datos de envío por destino', () => {
   it('qué campos pide cada destino', () => {
     expect(shippingFieldsFor({ location: 'lima', deliveryId: 'punto-lima' })).toEqual({ required: [], optional: [] })
     expect(shippingFieldsFor({ location: 'lima', deliveryId: 'motorizado-propio' })).toEqual({ required: [], optional: [] })
-    expect(shippingFieldsFor({ location: 'lima', deliveryId: 'motorizado-indrive' }).required).toEqual(['city', 'address'])
-    expect(shippingFieldsFor({ location: 'lima', deliveryId: 'olva' }).required).toEqual(['city', 'address', 'docId'])
+    expect(shippingFieldsFor({ location: 'lima', deliveryId: 'motorizado-indrive' })).toEqual({
+      required: ['province', 'city', 'address', 'addressNumber'], optional: ['addressUnit', 'reference'],
+    })
+    expect(shippingFieldsFor({ location: 'lima', deliveryId: 'olva' }).required).toEqual(['province', 'city', 'address', 'addressNumber', 'docId'])
     expect(shippingFieldsFor({ location: 'provincias', deliveryId: 'shalom', agencyMode: 'agencia' }).required).toEqual(['city', 'agencyMode', 'agency', 'docId'])
     expect(shippingFieldsFor({ location: 'provincias', deliveryId: 'olva', agencyMode: 'domicilio' }).required).toEqual(['city', 'agencyMode', 'address', 'docId'])
     expect(shippingFieldsFor({ location: 'extranjero', deliveryId: 'dhl' })).toEqual({ required: ['city', 'address', 'postalCode'], optional: ['reference'] })
@@ -80,9 +84,13 @@ describe('datos de envío por destino', () => {
 
   it('Lima: motorizado propio sin dirección; InDrive pide distrito y dirección; Olva además DNI', () => {
     expect(checkoutProblems({ ...contact, location: 'lima', deliveryId: 'motorizado-propio' })).toEqual([])
-    expect(checkoutProblems({ ...contact, location: 'lima', deliveryId: 'motorizado-indrive' })).toEqual(['missing.district', 'missing.address'])
-    expect(checkoutProblems({ ...contact, location: 'lima', deliveryId: 'olva', city: 'Surco', address: 'Av. Primavera 123' })).toEqual(['missing.docId'])
-    expect(checkoutProblems({ ...contact, location: 'lima', deliveryId: 'olva', city: 'Surco', address: 'Av. Primavera 123', docId: '45678912' })).toEqual([])
+    expect(checkoutProblems({ ...contact, location: 'lima', deliveryId: 'motorizado-indrive' })).toEqual(['missing.province', 'missing.district', 'missing.address', 'missing.addressNumber'])
+    const olva = { ...contact, location: 'lima', deliveryId: 'olva', province: 'Lima', city: 'Santiago de Surco', address: 'Av. Primavera', addressNumber: '123' }
+    expect(checkoutProblems(olva)).toEqual(['missing.docId'])
+    expect(checkoutProblems({ ...olva, docId: '45678912' })).toEqual([])
+    // el distrito tiene que ser de la lista de esa provincia
+    expect(checkoutProblems({ ...olva, docId: '45678912', province: 'Callao' })).toEqual(['missing.district'])
+    expect(checkoutProblems({ ...olva, docId: '45678912', city: 'Cayma' })).toEqual(['missing.district'])
   })
 
   it('Provincias: Departamento / Provincia / Distrito, DNI / CE y agencia o dirección según la modalidad', () => {
@@ -119,14 +127,12 @@ describe('datos de envío por destino', () => {
       expect(checkoutProblems({ ...ok, agencyMode })).toEqual(['missing.agencyMode'])
     }
     expect(shippingData(ok)).toEqual({ city: 'Los Olivos', agencyMode: 'agencia', agency: 'Shalom Los Olivos', docId: '45678912' })
-    // Olva en Lima no cambia
-    expect(shippingFieldsFor({ location: 'lima', deliveryId: 'olva' }).required).toEqual(['city', 'address', 'docId'])
   })
 
   it('DHL internacional: país, ciudad / estado, dirección completa y código postal; referencia opcional', () => {
     const base = { ...contact, location: 'extranjero', deliveryId: 'dhl' }
-    expect(checkoutProblems(base)).toEqual(['missing.country', 'missing.city', 'missing.address', 'missing.postalCode'])
-    const ok = { ...base, country: 'US', city: 'Miami, FL', address: '100 Biscayne Blvd, Apt 12B', postalCode: '33132' }
+    expect(checkoutProblems(base)).toEqual(['missing.country', 'missing.city', 'missing.address', 'missing.postalCode', 'missing.documentType', 'missing.documentNumber'])
+    const ok = { ...base, documentType: 'passport', documentNumber: 'AB123456', country: 'US', city: 'Miami, FL', address: '100 Biscayne Blvd, Apt 12B', postalCode: '33132' }
     expect(checkoutProblems(ok)).toEqual([])
     expect(checkoutProblems({ ...ok, postalCode: '!' })).toEqual(['missing.postalCode'])
   })
@@ -149,5 +155,53 @@ describe('datos de envío por destino', () => {
     expect(isValidPostalCode('33132')).toBe(true)
     expect(isValidPostalCode('SW1A 1AA')).toBe(true)
     expect(isValidPostalCode('1')).toBe(false)
+  })
+})
+
+describe('Lima y Callao', () => {
+  it('43 distritos de Lima Metropolitana y 7 del Callao, sin repetir', () => {
+    expect(LIMA_PROVINCES).toEqual(['Lima', 'Callao'])
+    expect(districtsFor('Lima')).toHaveLength(43)
+    expect(districtsFor('Callao')).toEqual(['Bellavista', 'Callao', 'Carmen de la Legua Reynoso', 'La Perla', 'La Punta', 'Mi Perú', 'Ventanilla'])
+    expect(new Set([...districtsFor('Lima'), ...districtsFor('Callao')]).size).toBe(50)
+    expect(districtsFor('Cusco')).toEqual([])
+  })
+
+  it('busca sin tildes ni mayúsculas y por el nombre de uso común', () => {
+    expect(searchDistricts('Lima', 'jesus')).toEqual(['Jesús María'])
+    expect(searchDistricts('Lima', 'SJL')).toEqual(['San Juan de Lurigancho'])
+    expect(searchDistricts('Lima', 'surco')).toEqual(['Santiago de Surco'])
+    expect(searchDistricts('Callao', 'miraflores')).toEqual([])
+    expect(findDistrict('Callao', 'mi peru')).toBe('Mi Perú')
+    expect(provinceOfDistrict('Ventanilla')).toBe('Callao')
+    expect(provinceOfDistrict('Cayma')).toBeNull()
+  })
+
+  it('shippingData desglosa la dirección y corrige el nombre del distrito', () => {
+    expect(shippingData({
+      location: 'lima', deliveryId: 'motorizado-indrive', province: 'Callao', city: 'mi peru', address: ' Jr.  Ayacucho ', addressNumber: 'Mz. B Lt. 12', addressUnit: '', reference: 'Frente al parque',
+    })).toEqual({ province: 'Callao', city: 'Mi Perú', address: 'Jr. Ayacucho', addressNumber: 'Mz. B Lt. 12', addressUnit: '', reference: 'Frente al parque' })
+  })
+})
+
+describe('documento en envíos al extranjero', () => {
+  const problems = (over) => checkoutProblems({
+    name: 'Ana', phone: '987654321', email: 'ana@example.com', paymentId: 'izipay', acceptedPolicies: true,
+    location: 'extranjero', deliveryId: 'dhl', country: 'US', city: 'Miami', address: '1 Main St', postalCode: '33132', ...over,
+  })
+
+  it('acepta los 4 tipos; "Otro" exige el nombre', () => {
+    expect(DOCUMENT_TYPES).toEqual(['identity', 'passport', 'foreigner_card', 'other'])
+    for (const documentType of ['identity', 'passport', 'foreigner_card']) expect(problems({ documentType, documentNumber: 'AB-123.456' })).toEqual([])
+    expect(problems({ documentType: 'other', documentNumber: '1234' })).toEqual(['missing.documentTypeOther'])
+    expect(problems({ documentType: 'other', documentTypeOther: 'Cédula', documentNumber: '1234' })).toEqual([])
+    expect(problems({ documentType: 'brujo', documentNumber: '1234' })).toEqual(['missing.documentType'])
+    expect(problems({ documentType: 'passport', documentNumber: 'A1' })).toEqual(['missing.documentNumber'])
+  })
+
+  it('el documento solo viaja al extranjero y el nombre libre solo con "Otro"', () => {
+    const doc = { documentType: 'passport', documentTypeOther: 'sobra', documentNumber: 'ab 123-456' }
+    expect(documentData({ location: 'extranjero', ...doc })).toEqual({ documentType: 'passport', documentTypeOther: '', documentNumber: 'AB123456' })
+    expect(documentData({ location: 'lima', ...doc })).toEqual({})
   })
 })

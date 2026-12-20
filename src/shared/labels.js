@@ -35,6 +35,9 @@ export const deliveryLabel = (t, d) => t(`delivery.${d.id}.label`, null, d.label
 export const deliveryNote = (t, d) => (d.shippingNote ? t(`delivery.${d.id}.note`, null, d.shippingNote) : null)
 export const deliveryMessageNote = (t, d) => t(`delivery.${d.id}.message`, null, d.messageNote)
 
+/** Tipo de documento; con "Otro", el nombre que escribió el comprador. */
+export const documentLabel = (t, type, other) => (type === 'other' && other) || (type ? t(`document.${type}`, null, type) : '')
+
 export const paymentLabel = (t, m) => t(`payment.${m.id}.label`, null, m.label)
 export const paymentNote = (t, m) => (m.note ? t(`payment.${m.id}.note`, null, m.note) : null)
 

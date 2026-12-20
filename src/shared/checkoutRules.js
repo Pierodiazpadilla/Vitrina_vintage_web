@@ -1,10 +1,13 @@
 // Modalidades de entrega y métodos de pago según ubicación (políticas §4–§5).
+import { documentProblems } from './document.js'
+import { LIMA_PROVINCES, findDistrict, provinceOfDistrict } from './limaCallao.js'
+
 export { COUNTRIES, isAmericas, countryName } from './countries.js'
 
 export const LOCATIONS = ['lima', 'provincias', 'extranjero']
 
 export const LOCATION_LABELS = {
-  lima: 'Lima',
+  lima: 'Lima y Callao',
   provincias: 'Provincias (Perú)',
   extranjero: 'Extranjero',
 }
@@ -105,6 +108,8 @@ export const isOnlinePayment = (paymentId) => paymentById(paymentId)?.online ===
 export const NAME_MAX = 60
 export const CITY_MAX = 80
 export const ADDRESS_MAX = 160
+export const ADDRESS_NUMBER_MAX = 40
+export const ADDRESS_UNIT_MAX = 60
 export const REFERENCE_MAX = 120
 export const AGENCY_MAX = 120
 export const POSTAL_MAX = 10
@@ -147,20 +152,28 @@ export const agencyModesFor = (deliveryId) => (deliveryId === 'shalom' ? ['agenc
 
 /** Datos de envío por campo: largo máximo y si su texto se limpia a una línea. */
 export const SHIPPING_FIELD_MAX = {
+  province: 12,
   city: CITY_MAX,
   address: ADDRESS_MAX,
+  addressNumber: ADDRESS_NUMBER_MAX,
+  addressUnit: ADDRESS_UNIT_MAX,
   reference: REFERENCE_MAX,
   agency: AGENCY_MAX,
   postalCode: POSTAL_MAX,
   docId: DOC_MAX,
 }
 
+const LIMA_ADDRESS = ['province', 'city', 'address', 'addressNumber']
+const LIMA_ADDRESS_OPTIONAL = ['addressUnit', 'reference']
+
 /**
  * Qué datos de envío pide cada destino (claves del estado del checkout), en el orden del formulario.
- * - Lima: punto de encuentro y motorizado propio no piden dirección; InDrive y Olva sí (Olva además DNI).
+ * - Lima y Callao: punto de encuentro y motorizado propio no piden dirección; InDrive y Olva sí (Olva además DNI),
+ *   con provincia, distrito de la lista (en `city`), calle (en `address`) y número; interior y referencia opcionales.
  *   Shalom pide distrito, agencia y DNI / CE: la modalidad también se valida, para rechazar "a domicilio".
  * - Provincias: Departamento / Provincia / Distrito, modalidad, agencia o dirección, y DNI / CE. Shalom, solo agencia.
  * - Extranjero (DHL): ciudad / estado, dirección completa y código postal; referencia opcional.
+ *   El documento del comprador va aparte (document.js): es de la persona, no de la dirección.
  */
 export function shippingFieldsFor({ location, deliveryId, agencyMode } = {}) {
   if (location === 'extranjero') return { required: ['city', 'address', 'postalCode'], optional: ['reference'] }
@@ -168,10 +181,21 @@ export function shippingFieldsFor({ location, deliveryId, agencyMode } = {}) {
     const home = agencyMode === 'domicilio' && agencyModesFor(deliveryId).includes('domicilio')
     return { required: ['city', 'agencyMode', home ? 'address' : 'agency', 'docId'], optional: [] }
   }
-  if (location === 'lima' && deliveryId === 'motorizado-indrive') return { required: ['city', 'address'], optional: [] }
+  if (location === 'lima' && deliveryId === 'motorizado-indrive') return { required: LIMA_ADDRESS, optional: LIMA_ADDRESS_OPTIONAL }
   if (location === 'lima' && deliveryId === 'shalom') return { required: ['city', 'agencyMode', 'agency', 'docId'], optional: [] }
-  if (location === 'lima' && deliveryId === 'olva') return { required: ['city', 'address', 'docId'], optional: [] }
+  if (location === 'lima' && deliveryId === 'olva') return { required: [...LIMA_ADDRESS, 'docId'], optional: LIMA_ADDRESS_OPTIONAL }
   return { required: [], optional: [] }
+}
+
+/** ¿La entrega pide provincia (Lima / Callao) y un distrito de la lista oficial? */
+export const usesLimaDistrict = (state) => shippingFieldsFor(state).required.includes('province')
+
+/** Direcciones y borradores anteriores solo traen el distrito escrito: si es oficial, se completa la provincia. */
+export function withLimaDistrict(state) {
+  if (!usesLimaDistrict(state)) return state
+  const province = state.province || provinceOfDistrict(state.city)
+  const city = findDistrict(province, state.city)
+  return city ? { ...state, province, city } : state
 }
 
 const oneLine = (v, max) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max)
@@ -183,9 +207,12 @@ export function shippingData(state) {
   for (const key of [...required, ...optional]) {
     if (key === 'agencyMode') out.agencyMode = agencyModesFor(state.deliveryId).includes(state.agencyMode) ? state.agencyMode : ''
     else if (key === 'docId') out.docId = normalizeDocId(state.docId)
+    else if (key === 'province') out.province = LIMA_PROVINCES.includes(state.province) ? state.province : ''
     else if (key === 'postalCode') out.postalCode = oneLine(state.postalCode, POSTAL_MAX).toUpperCase()
     else out[key] = oneLine(state[key], SHIPPING_FIELD_MAX[key])
   }
+  // un distrito que no está en la lista se conserva tal cual (pedidos y direcciones antiguas); lo rechaza deliveryProblems
+  if (out.province) out.city = findDistrict(out.province, out.city) ?? out.city
   return out
 }
 
@@ -195,10 +222,13 @@ function missingShippingKey(key, location) {
   return `missing.${key}`
 }
 
-function shippingFieldOk(key, value, deliveryId) {
+function shippingFieldOk(key, state) {
+  const value = state[key]
+  if (key === 'province') return LIMA_PROVINCES.includes(value)
+  if (key === 'city' && usesLimaDistrict(state)) return Boolean(findDistrict(state.province, value))
   if (key === 'docId') return isValidDocId(value)
   if (key === 'postalCode') return isValidPostalCode(value)
-  if (key === 'agencyMode') return agencyModesFor(deliveryId).includes(value)
+  if (key === 'agencyMode') return agencyModesFor(state.deliveryId).includes(value)
   return Boolean(String(value ?? '').trim())
 }
 
@@ -209,7 +239,7 @@ export function deliveryProblems(state) {
   if (state.deliveryId === 'punto-lima' && !state.pickupPoint) missing.push('missing.pickup')
   if (state.location === 'extranjero' && !state.country) missing.push('missing.country')
   for (const key of shippingFieldsFor(state).required) {
-    if (!shippingFieldOk(key, state[key], state.deliveryId)) missing.push(missingShippingKey(key, state.location))
+    if (!shippingFieldOk(key, state)) missing.push(missingShippingKey(key, state.location))
   }
   return missing
 }
@@ -220,6 +250,7 @@ export function deliveryProblems(state) {
  */
 export function checkoutProblems(state) {
   const missing = deliveryProblems(state)
+  if (state.location === 'extranjero') missing.push(...documentProblems(state))
   if (!state.paymentId) missing.push('missing.payment')
   if (!String(state.name ?? '').trim()) missing.push('missing.name')
   if (!isValidPhone(state.phone)) missing.push('missing.phone')

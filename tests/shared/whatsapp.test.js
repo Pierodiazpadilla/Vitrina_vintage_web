@@ -197,4 +197,23 @@ describe('datos de envío y contacto en el mensaje', () => {
     expect(m).toContain('*Entrega:* DHL internacional — Miami, FL, Estados Unidos')
     expect(m).toContain('*Dirección:* 100 Biscayne Blvd, Apt 12B\n*Referencia:* Front desk\n*Código postal:* 33132')
   })
+
+  it('Lima y Callao: distrito, provincia y dirección desglosada, sin líneas vacías', () => {
+    const m = buildOrderMessage({
+      lines, location: 'lima', deliveryId: 'motorizado-indrive', paymentId: 'transferencia', acceptedPolicies: true, name: 'Luis', phone: '999888777',
+      province: 'Callao', city: 'Bellavista', address: 'Av. Colonial', addressNumber: 'Mz. B Lt. 12', addressUnit: '', reference: 'Frente al parque',
+    })
+    expect(m).toContain('*Entrega:* Motorizado (InDrive) — Bellavista, Callao (')
+    expect(m).toContain('*Calle / Av.:* Av. Colonial\n*Número / Mz. y Lote:* Mz. B Lt. 12\n*Referencia:* Frente al parque')
+    expect(m).not.toContain('Interior')
+  })
+
+  it('extranjero: documento con su tipo, o el nombre escrito si es "Otro"', () => {
+    const base = { lines, location: 'extranjero', country: 'US', deliveryId: 'dhl', paymentId: 'paypal', acceptedPolicies: true, name: 'John', city: 'Miami' }
+    const line = (doc, locale) => buildOrderMessage({ ...base, ...doc }, locale).split('\n').find((l) => /Docum/.test(l))
+    expect(line({ documentType: 'passport', documentNumber: 'AB123456' })).toBe('*Documento:* Pasaporte AB123456')
+    expect(line({ documentType: 'foreigner_card', documentNumber: 'CE1234' }, { lang: 'en' })).toBe('*Document:* Foreigner ID card CE1234')
+    expect(line({ documentType: 'other', documentTypeOther: 'Cédula', documentNumber: '1234' })).toBe('*Documento:* Cédula 1234')
+    expect(line({})).toBeUndefined()
+  })
 })

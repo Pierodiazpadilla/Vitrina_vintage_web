@@ -295,7 +295,7 @@ describe('checkout con Izipay', () => {
     const lines = [{ code: 'DB1082', qty: 1 }]
     const base = { name: 'Ana', email: 'ana@example.com', phone: '987654321', acceptedPolicies: true }
     const dhl = sanitizePaymentRequest({ lines, checkout: { ...base, location: 'extranjero', deliveryId: 'dhl', country: 'US', city: 'Miami' } })
-    expect(dhl).toEqual({ ok: false, errors: ['missing.address', 'missing.postalCode'] })
+    expect(dhl).toEqual({ ok: false, errors: ['missing.address', 'missing.postalCode', 'missing.documentType', 'missing.documentNumber'] })
     const prov = sanitizePaymentRequest({ lines, checkout: { ...base, location: 'provincias', deliveryId: 'shalom', city: 'Cusco', agencyMode: 'agencia', agency: 'Shalom Centro' } })
     expect(prov).toEqual({ ok: false, errors: ['missing.docId'] })
   })
@@ -336,11 +336,29 @@ describe('checkout con Izipay', () => {
       checkout: {
         location: 'extranjero', deliveryId: 'dhl', country: 'us', name: 'John', email: 'john@example.com', phone: '+1 305 555 0101',
         city: 'Miami, FL', address: '100 Biscayne Blvd, Apt 12B', reference: 'Front desk', postalCode: '33132', acceptedPolicies: true,
+        documentType: 'other', documentTypeOther: ' Driver  license ', documentNumber: 'd-123 4567',
       },
     })
     expect(deliveryDetails(parsed.value.checkout, null)).toEqual({
       location: 'extranjero', city: 'Miami, FL', country: 'US', address: '100 Biscayne Blvd, Apt 12B', reference: 'Front desk', postal_code: '33132',
+      document_type: 'other', document_type_other: 'Driver license', document_number: 'D1234567',
     })
+  })
+
+  it('Lima y Callao: el servidor exige distrito de la lista y guarda la dirección desglosada', () => {
+    const lines = [{ code: 'DB1082', qty: 1 }]
+    const checkout = {
+      name: 'Ana', email: 'ana@example.com', phone: '987654321', acceptedPolicies: true, location: 'lima', deliveryId: 'motorizado-indrive',
+      province: 'Callao', city: 'La Punta', address: 'Jr. Bolognesi', addressNumber: '345', addressUnit: 'Dpto. 401', reference: 'Frente al malecón',
+      documentType: 'passport', documentNumber: 'NOAPLICA',
+    }
+    const ok = sanitizePaymentRequest({ lines, checkout })
+    expect(deliveryDetails(ok.value.checkout, null)).toEqual({
+      location: 'lima', province: 'Callao', city: 'La Punta', address: 'Jr. Bolognesi', address_number: '345', address_unit: 'Dpto. 401', reference: 'Frente al malecón',
+    })
+    expect(sanitizePaymentRequest({ lines, checkout: { ...checkout, city: 'Miraflores' } })).toEqual({ ok: false, errors: ['missing.district'] })
+    expect(sanitizePaymentRequest({ lines, checkout: { ...checkout, province: 'Cusco', addressNumber: '' } }))
+      .toEqual({ ok: false, errors: ['missing.province', 'missing.district', 'missing.addressNumber'] })
   })
 
   it('DHL guarda el peso estimado aunque el país no tenga tarifa (a cotizar); en Perú no se guarda peso', () => {

@@ -107,6 +107,36 @@ describe('Pedidos en /admin', () => {
       expect(rowsOf(shalomLima)).toEqual(['Distrito: Los Olivos', 'Agencia: Shalom Los Olivos', 'DNI / CE: 45678912'])
     })
 
+    it('Lima y Callao desglosado y los documentos de envíos al extranjero, también en "Copiar envío"', async () => {
+      const lima = { location: 'lima', province: 'Callao', city: 'La Punta', address: 'Jr. Bolognesi', address_number: '345', address_unit: 'Dpto. 401', reference: 'Malecón', dni: '45678912' }
+      const abroad = (code, doc) => order({ order_code: code, delivery_method: 'dhl', delivery_details: { location: 'extranjero', country: 'US', city: 'Miami', ...doc } })
+      const card = await show(
+        order({ order_code: 'VV-2026-0030', delivery_method: 'olva', delivery_details: lima }),
+        abroad('VV-2026-0031', { document_type: 'identity', document_number: '12345678' }),
+        abroad('VV-2026-0032', { document_type: 'passport', document_number: 'AB123456' }),
+        abroad('VV-2026-0033', { document_type: 'foreigner_card', document_number: 'CE1234' }),
+        abroad('VV-2026-0034', { document_type: 'other', document_type_other: 'Licencia', document_number: 'L9876' }),
+        order({ order_code: 'VV-2026-0035', delivery_method: 'olva', delivery_details: { location: 'lima', district: 'Surco', address: 'Av. Primavera 123' } }),
+      )
+      const rows = [
+        'Provincia: Callao', 'Distrito: La Punta', 'Calle / Av. / Jr. / Urb.: Jr. Bolognesi', 'Número / Mz. y Lote: 345',
+        'Dpto. / Piso / Interior: Dpto. 401', 'Referencia: Malecón', 'DNI / CE: 45678912',
+      ]
+      expect(rowsOf(card)).toEqual(rows)
+      const doc = (code) => rowsOf(screen.getByTestId(`order-${code}`)).slice(2)
+      expect(doc('VV-2026-0031')).toEqual(['Tipo de documento: Documento de identidad', 'Número de documento: 12345678'])
+      expect(doc('VV-2026-0032')).toEqual(['Tipo de documento: Pasaporte', 'Número de documento: AB123456'])
+      expect(doc('VV-2026-0033')).toEqual(['Tipo de documento: Carné de extranjería', 'Número de documento: CE1234'])
+      expect(doc('VV-2026-0034')).toEqual(['Tipo de documento: Licencia', 'Número de documento: L9876'])
+      expect(rowsOf(screen.getByTestId('order-VV-2026-0035'))).toEqual(['Distrito: Surco', 'Dirección: Av. Primavera 123'])
+
+      const user = userEvent.setup() // portapapeles simulado
+      await user.click(within(card).getByRole('button', { name: 'Copiar envío' }))
+      expect(await navigator.clipboard.readText()).toBe(
+        ['Destinatario: Ana Torres', 'Celular: +51987654321', 'Correo: ana@example.com', 'Entrega: Olva Courier', ...rows].join('\n'),
+      )
+    })
+
     it('pedidos antiguos: solo lo que existe, sin etiquetas vacías ni botón de copiar', async () => {
       const old = await show(
         order({

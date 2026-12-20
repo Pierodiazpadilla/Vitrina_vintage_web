@@ -4,6 +4,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { normalizeValidation } from '../shared/coupons.js'
 import { NAME_MAX, PHONE_MAX } from '../shared/customers.js'
+import { cleanDocument } from '../shared/document.js'
 
 /** Errores de Supabase Auth → claves de i18n. */
 const AUTH_ERRORS = [
@@ -35,6 +36,16 @@ export function profileFields({ fullName, phone, acceptsMarketing }) {
   }
 }
 
+/** Documento del perfil (opcional): completo o nada. */
+export function documentFields(form) {
+  const d = cleanDocument(form)
+  return {
+    document_type: d.documentType || null,
+    document_type_other: d.documentTypeOther || null,
+    document_number: (d.documentType && d.documentNumber) || null,
+  }
+}
+
 /** URL a la que vuelve Google OAuth (siempre /cuenta del sitio actual). */
 export const oauthRedirect = () => {
   const origin = globalThis.window?.location?.origin
@@ -47,7 +58,7 @@ const MEMBER_COUPON_COLUMNS = 'id, code, description_es, description_en, discoun
 const ORDER_COLUMNS = 'id, order_code, status, created_at, delivery_method, delivery_details, items, currency, subtotal_pen, shipping_pen, discount_pen, total_pen, total_charged, coupon_code'
 const ORDERS_MAX = 50
 
-const ADDRESS_COLUMNS = 'id, label, destination, courier, delivery_mode, meeting_point, department, province, district, agency, address, reference, postal_code, country_code, city, dni, is_default'
+const ADDRESS_COLUMNS = 'id, label, destination, courier, delivery_mode, meeting_point, department, province, district, agency, address, address_number, address_unit, reference, postal_code, country_code, city, dni, is_default'
 
 /** ¿La cuenta entra con correo y contraseña? (las que solo usan Google no tienen contraseña que cambiar). */
 export const hasPassword = (user) => Boolean(
@@ -147,7 +158,7 @@ export function createCustomerApi(client) {
     },
 
     async updateProfile(userId, form) {
-      const { data, error } = await client.from('customer_profiles').update(profileFields(form)).eq('user_id', userId).select('*').single()
+      const { data, error } = await client.from('customer_profiles').update({ ...profileFields(form), ...documentFields(form) }).eq('user_id', userId).select('*').single()
       if (error) throw new Error(error.message)
       return data
     },

@@ -1,12 +1,13 @@
 // Datos de entrega de un pedido (orders.delivery_details) como filas con etiqueta: las usa la tarjeta de
 // /admin/pedidos y el botón "Copiar envío". Solo salen los datos que existen (los pedidos antiguos traen menos).
 import { deliveryById } from '../../shared/checkoutRules.js'
-import { countryLabel, deliveryLabel } from '../../shared/labels.js'
+import { countryLabel, deliveryLabel, documentLabel } from '../../shared/labels.js'
 import { OTHER_COUNTRY, formatKg } from '../../shared/dhl.js'
 
 /** Claves con tratamiento propio; cualquier otra que aparezca se lista tal cual, para no ocultar datos. */
 const KNOWN = [
-  'location', 'agency_mode', 'dhl', 'pickup_point', 'country', 'city', 'agency', 'address', 'reference', 'postal_code', 'dni', 'weight_kg',
+  'location', 'agency_mode', 'dhl', 'pickup_point', 'country', 'province', 'city', 'district', 'agency', 'address', 'address_number',
+  'address_unit', 'reference', 'postal_code', 'dni', 'document_type', 'document_type_other', 'document_number', 'weight_kg',
   'payment_fee', 'payment_fee_pct', // van en el pie de montos, no en la entrega
 ]
 const CITY_LABEL = { lima: 'admin.orders.district', provincias: 'admin.orders.region' }
@@ -35,12 +36,19 @@ export function deliveryRows(t, order) {
   return [
     { key: 'pickup_point', label: t('admin.orders.pickup'), value: text(d.pickup_point) },
     { key: 'country', label: t('admin.orders.country'), value: countryText(t, d) },
+    { key: 'province', label: t('admin.orders.province'), value: text(d.province) },
     { key: 'city', label: t(CITY_LABEL[d.location] ?? 'admin.orders.city'), value: text(d.city) },
+    { key: 'district', label: t('admin.orders.district'), value: text(d.district) },
     { key: 'agency', label: t('admin.orders.agency'), value: text(d.agency) },
-    { key: 'address', label: t('admin.orders.address'), value: text(d.address) },
+    // pedidos anteriores: toda la dirección en un solo texto
+    { key: 'address', label: t(text(d.address_number) ? 'admin.orders.street' : 'admin.orders.address'), value: text(d.address) },
+    { key: 'address_number', label: t('admin.orders.addressNumber'), value: text(d.address_number) },
+    { key: 'address_unit', label: t('admin.orders.addressUnit'), value: text(d.address_unit) },
     { key: 'reference', label: t('admin.orders.reference'), value: text(d.reference) },
     { key: 'postal_code', label: t('admin.orders.postalCode'), value: text(d.postal_code), mono: true },
     { key: 'dni', label: t('admin.orders.docId'), value: text(d.dni), mono: true },
+    { key: 'document_type', label: t('admin.orders.documentType'), value: documentLabel(t, text(d.document_type), text(d.document_type_other)) },
+    { key: 'document_number', label: t('admin.orders.documentNumber'), value: text(d.document_number), mono: true },
     ...Object.keys(d).filter((key) => !KNOWN.includes(key)).map((key) => ({ key, label: key, value: text(d[key]) })),
     { key: 'weight_kg', label: t('admin.orders.weight'), value: kg > 0 ? formatKg(kg) : '', mono: true },
   ].filter((r) => r.value)

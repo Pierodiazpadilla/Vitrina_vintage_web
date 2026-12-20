@@ -45,7 +45,7 @@ describe('translate / translator', () => {
   })
 
   it('las claves del checkout por destino tienen paridad exacta ES/EN', () => {
-    const checkout = (k) => /^(checkout\.|missing\.|wa\.)/.test(k)
+    const checkout = (k) => /^(checkout\.|missing\.|wa\.|document\.)/.test(k)
     const es = Object.keys(MESSAGES.es).filter(checkout).sort()
     expect(es).toEqual(expect.arrayContaining([
       'checkout.manualTitle', 'checkout.region', 'checkout.cityState', 'checkout.address', 'checkout.addressFull',
@@ -54,6 +54,7 @@ describe('translate / translator', () => {
       'missing.docId', 'missing.postalCode', 'wa.address', 'wa.agency', 'wa.docId', 'wa.phone', 'wa.email',
     ]))
     expect(Object.keys(MESSAGES.en).filter(checkout).sort()).toEqual(es)
+    expect(translate('en', 'location.lima')).toBe('Lima & Callao')
     expect(MESSAGES.es['checkout.orWhatsApp']).toBeUndefined()
     expect(MESSAGES.en['payment.mercadopago.label']).toBeUndefined()
   })

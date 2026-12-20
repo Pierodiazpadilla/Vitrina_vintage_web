@@ -11,6 +11,8 @@ import {
   checkoutProblems,
   isOnlinePayment,
   shippingFieldsFor,
+  usesLimaDistrict,
+  withLimaDistrict,
   NAME_MAX,
   CITY_MAX,
   EMAIL_MAX,
@@ -18,12 +20,16 @@ import {
   SHIPPING_FIELD_MAX,
 } from '../../shared/checkoutRules.js'
 import { DELIVERY_KEYS, addressToCheckout } from '../../shared/addresses.js'
+import { DOCUMENT_FIELDS, cleanDocument } from '../../shared/document.js'
+import { LIMA_PROVINCES } from '../../shared/limaCallao.js'
 import { translator } from '../../shared/i18n/index.js'
 import { countryLabel, deliveryLabel, deliveryNote, locationLabel, paymentLabel, paymentNote } from '../../shared/labels.js'
 import { OTHER_COUNTRY, dhlCountryOptions, formatKg } from '../../shared/dhl.js'
 import { WHATSAPP_DISPLAY } from '../../shared/contact.js'
 import { IZIPAY_FEE_PCT } from '../../shared/orderTotals.js'
 import { useLocale } from '../../lib/locale.jsx'
+import DistrictPicker from './DistrictPicker.jsx'
+import DocumentFields from './DocumentFields.jsx'
 import YapeBox from './YapeBox.jsx'
 
 export { NAME_MAX, CITY_MAX }
@@ -37,13 +43,19 @@ export const INITIAL_CHECKOUT = {
   name: '',
   email: '',
   phone: '',
+  province: '', // solo Lima y Callao; su distrito va en city y la calle en address
   city: '',
   address: '',
+  addressNumber: '',
+  addressUnit: '',
   reference: '',
   postalCode: '',
   docId: '',
   agencyMode: 'agencia',
   agency: '',
+  documentType: '',
+  documentTypeOther: '',
+  documentNumber: '',
   acceptedPolicies: false,
   // valores que vinieron de la cuenta (customer_profiles) y aún no se editaron: se limpian al cerrar sesión
   prefilled: {},
@@ -52,21 +64,29 @@ export const INITIAL_CHECKOUT = {
 const oneLine = (s, max) => String(s ?? '').replace(/\s+/g, ' ').slice(0, max)
 
 /** Datos de contacto que se precargan desde la cuenta del cliente. */
-export const PROFILE_FIELDS = ['name', 'email', 'phone']
+export const PROFILE_FIELDS = ['name', 'email', 'phone', ...DOCUMENT_FIELDS]
 
-/** Nombre, correo y celular de la cuenta: customer_profiles primero, luego los datos de la sesión. */
+/** Nombre, correo, celular y documento de la cuenta: customer_profiles primero, luego los datos de la sesión. */
 export function profileValues(user, profile) {
   return {
     name: oneLine(profile?.full_name || user?.user_metadata?.full_name || '', NAME_MAX).trim(),
     email: String(profile?.email || user?.email || '').trim().slice(0, EMAIL_MAX),
     phone: String(profile?.phone || '').replace(/[^\d+\s()-]/g, '').trim().slice(0, PHONE_MAX + 6),
+    ...cleanDocument({
+      documentType: profile?.document_type,
+      documentTypeOther: profile?.document_type_other,
+      documentNumber: profile?.document_number,
+    }),
   }
 }
 
 /** Precarga solo los campos vacíos (nunca pisa lo que el comprador escribió) y recuerda qué se precargó. */
 export function applyProfile(state, values) {
   const patch = {}
+  // el documento va completo: nunca se mezcla el tipo guardado con un número escrito a mano
+  const ownDocument = DOCUMENT_FIELDS.some((k) => String(state[k] ?? '').trim())
   for (const key of PROFILE_FIELDS) {
+    if (ownDocument && DOCUMENT_FIELDS.includes(key)) continue
     if (values?.[key] && !String(state[key] ?? '').trim()) patch[key] = values[key]
   }
   if (!Object.keys(patch).length) return state
@@ -101,19 +121,22 @@ export function clearAddress(state) {
   const untouched = (k) => (rest[k] ?? '') === addressFill.values[k]
   if (DELIVERY_KEYS.every(untouched)) return updateCheckout(rest, pickDelivery(INITIAL_CHECKOUT))
   const patch = {}
-  for (const k of ['pickupPoint', 'city', 'address', 'reference', 'postalCode', 'docId', 'agency']) if (untouched(k)) patch[k] = ''
-  return updateCheckout(rest, patch)
+  for (const k of ['pickupPoint', 'province', 'city', 'address', 'addressNumber', 'addressUnit', 'reference', 'postalCode', 'docId', 'agency']) if (untouched(k)) patch[k] = ''
+  return updateCheckout(rest, { city: rest.city, ...patch })
 }
 
 /** Aplica un cambio y mantiene entrega/pago coherentes con la ubicación (políticas §4–§5). Izipay por defecto. */
 export function updateCheckout(state, patch) {
-  const next = { ...state, ...patch }
+  let next = { ...state, ...patch }
+  // otra provincia = otra lista de distritos
+  if ('province' in patch && !('city' in patch) && patch.province !== state.province) next.city = ''
   const deliveries = deliveryOptionsFor(next.location)
   if (!deliveries.some((d) => d.id === next.deliveryId)) next.deliveryId = deliveries[0]?.id ?? ''
   if (next.deliveryId !== 'punto-lima') next.pickupPoint = ''
   if (next.location !== 'extranjero') next.country = ''
   // Shalom solo entrega en agencia: si venía "a domicilio" (de Olva o de un borrador guardado), vuelve a agencia
   if (!agencyModesFor(next.deliveryId).includes(next.agencyMode)) next.agencyMode = 'agencia'
+  next = withLimaDistrict(next)
   const payments = paymentMethodsFor(next.location, next.deliveryId)
   if (!payments.some((m) => m.id === next.paymentId)) next.paymentId = IZIPAY_PAYMENT_ID
   // lo que el comprador edita deja de contar como precargado
@@ -170,6 +193,9 @@ function Field({ label, help, helpId, className = 'vv-input', ...input }) {
   )
 }
 
+/** Orden de los datos de envío en el formulario (los opcionales van junto a su grupo). */
+const SHIPPING_ORDER = ['province', 'city', 'address', 'addressNumber', 'addressUnit', 'agency', 'postalCode', 'reference', 'docId']
+
 /** Etiqueta, autocompletado y teclado de cada dato de envío según el destino. */
 function shippingFieldProps(key, location, t) {
   switch (key) {
@@ -178,9 +204,14 @@ function shippingFieldProps(key, location, t) {
       if (location === 'provincias') return { label: t('checkout.region'), autoComplete: 'address-level1', placeholder: t('checkout.regionPlaceholder') }
       return { label: t('checkout.cityState'), autoComplete: 'address-level2' }
     case 'address':
+      if (location === 'lima') return { label: t('checkout.street'), autoComplete: 'address-line1', placeholder: t('checkout.streetPlaceholder') }
       return location === 'extranjero'
         ? { label: t('checkout.addressFull'), autoComplete: 'street-address' }
         : { label: t('checkout.address'), autoComplete: 'street-address', placeholder: t('checkout.addressPlaceholder') }
+    case 'addressNumber':
+      return { label: t('checkout.addressNumber'), autoComplete: 'off', placeholder: t('checkout.addressNumberPlaceholder') }
+    case 'addressUnit':
+      return { label: t('checkout.addressUnit'), autoComplete: 'address-line2' }
     case 'reference':
       return { label: t('checkout.reference') }
     case 'agency':
@@ -217,7 +248,8 @@ export function DeliveryFields({ value, onChange, rates = [], shipping = null, q
   const delivery = deliveryById(value.deliveryId)
   const fields = shippingFieldsFor(value)
   const agencyModes = fields.required.includes('agencyMode') ? agencyModesFor(value.deliveryId) : []
-  const shippingKeys = [...fields.required, ...fields.optional].filter((k) => k !== 'agencyMode')
+  const shippingKeys = SHIPPING_ORDER.filter((k) => fields.required.includes(k) || fields.optional.includes(k))
+  const pickDistrict = usesLimaDistrict(value)
   const showQuote = quoted && rates.length > 0
   return (
     <>
@@ -316,6 +348,20 @@ export function DeliveryFields({ value, onChange, rates = [], shipping = null, q
         {shippingKeys.length > 0 && (
           <div className="space-y-3 pt-1" data-testid="shipping-fields">
             {shippingKeys.map((key) => {
+              if (key === 'province') {
+                return (
+                  <label key={key} className="block">
+                    <span className="mb-1 block text-sm font-bold">{t('checkout.province')}</span>
+                    <select name="province" className="vv-input" value={value.province} onChange={(e) => set({ province: e.target.value })}>
+                      <option value="">{t('checkout.chooseProvince')}</option>
+                      {LIMA_PROVINCES.map((p) => <option key={p} value={p}>{p}</option>)}
+                    </select>
+                  </label>
+                )
+              }
+              if (key === 'city' && pickDistrict) {
+                return <DistrictPicker key={key} province={value.province} value={value.city} onChange={(city) => set({ city })} />
+              }
               const { help, ...props } = shippingFieldProps(key, value.location, t)
               const max = SHIPPING_FIELD_MAX[key]
               return (
@@ -387,6 +433,7 @@ export default function CheckoutForm({ value, onChange, hasPreorder, rates = [],
           help={isOnline ? t('checkout.emailHelp') : null}
           helpId={`${id}-email-help`}
         />
+        {value.location === 'extranjero' && <DocumentFields value={value} onChange={set} />}
       </Step>
 
       <Step title={t('checkout.payment')}>
