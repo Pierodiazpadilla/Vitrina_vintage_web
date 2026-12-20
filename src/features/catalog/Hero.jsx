@@ -14,6 +14,7 @@ import ImageViewer from '../product/ImageViewer.jsx'
 import FavoriteButton from '../wishlist/FavoriteButton.jsx'
 import { IconMenu, IconZoomIn } from '../layout/icons.jsx'
 import { useQuickViewLink } from '../../lib/quickView.js'
+import { openAudio } from '../../lib/audioContext.js'
 import { useLocale } from '../../lib/locale.jsx'
 import { newArrivals } from '../../shared/homeSections.js'
 
@@ -102,6 +103,11 @@ export default function Hero({ products, className = '' }) {
     playTab.current?.focus({ preventScroll: true })
   }, [])
 
+  const play = () => {
+    openAudio() // dentro del toque: iOS no deja sonar lo que se abre después
+    setPlaying(true)
+  }
+
   if (!count) return null
   const current = slides[Math.min(index, count - 1)]
   const title = text(current, 'title')
@@ -134,7 +140,7 @@ export default function Hero({ products, className = '' }) {
       onKeyUp={() => setKeyDir(null)}
       onBlur={() => setKeyDir(null)}
     >
-      <ConsoleTabs id="nuevos-ingresos" playing={playing} onNew={() => setPlaying(false)} onPlay={() => setPlaying(true)} playRef={playTab} />
+      <ConsoleTabs id="nuevos-ingresos" playing={playing} onNew={() => setPlaying(false)} onPlay={play} playRef={playTab} />
       {playing ? (
         <Suspense fallback={<ArcadeLoading />}>
           <Arcade products={products} onExit={exitArcade} />

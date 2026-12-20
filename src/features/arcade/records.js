@@ -27,12 +27,13 @@ export function saveRecord(game, value) {
 /** Solo pruebas: olvida lo guardado en memoria. */
 export const forgetRecords = () => memory.clear()
 
-/** @returns {{ record: number|null, isNew: boolean, submit: (value: number) => void }} */
+/** @returns {{ record: number|null, isNew: boolean, submit: (value: number) => void, forgetNew: () => void }} forgetNew: al empezar otra partida */
 export function useRecord(game) {
   const [state, setState] = useState(() => ({ record: readRecord(game), isNew: false }))
   const submit = useCallback((value) => {
     const isNew = saveRecord(game, value)
     setState({ record: readRecord(game), isNew })
   }, [game])
-  return { ...state, submit }
+  const forgetNew = useCallback(() => setState((s) => ({ ...s, isNew: false })), [])
+  return { ...state, submit, forgetNew }
 }

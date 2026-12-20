@@ -2,11 +2,13 @@ import { useCallback, useEffect, useState } from 'react'
 import { useLocale } from '../../lib/locale.jsx'
 import ArcadeFrame, { Stat } from './ArcadeFrame.jsx'
 import Mascot from './Mascot.jsx'
-import { useInterval } from './hooks.js'
+import { useInterval, useRise } from './hooks.js'
 import { SHAPES, blocksDelay, drop, hardDrop, move, newBlocks, paint, rotate } from './logic/blocks.js'
 import { useRecord } from './records.js'
+import { cue } from './vin.js'
 
 const REPEAT = ['left', 'right', 'down']
+const DIR_CUES = { up: 'rotate' }
 const MOVES = {
   left: (g) => move(g, -1),
   right: (g) => move(g, 1),
@@ -27,7 +29,7 @@ export default function BlocksGame() {
   const { t } = useLocale()
   const [game, setGame] = useState(() => newBlocks())
   const [phase, setPhase] = useState('ready')
-  const { record, isNew, submit } = useRecord('blocks')
+  const { record, isNew, submit, forgetNew } = useRecord('blocks')
   const status = phase === 'on' ? game.status : phase
 
   useInterval(() => setGame((g) => drop(g)), status === 'playing' ? blocksDelay(game.level) : null)
@@ -35,7 +37,10 @@ export default function BlocksGame() {
     if (game.status !== 'playing') submit(game.score)
   }, [game.status, game.score, submit])
 
+  useRise(game.lines, (lines) => cue(lines >= 4 ? 'bonus' : 'line'))
+
   const start = () => {
+    forgetNew()
     setGame(newBlocks())
     setPhase('on')
   }
@@ -51,9 +56,13 @@ export default function BlocksGame() {
       isRecord={isNew}
       onDir={(dir) => status === 'playing' && setGame(MOVES[dir])}
       onStart={start}
-      onAction={() => setGame((g) => hardDrop(g))}
+      onAction={() => {
+        cue('drop')
+        setGame((g) => hardDrop(g))
+      }}
       onPause={togglePause}
       repeat={REPEAT}
+      dirCues={DIR_CUES}
       actionLabel={t('arcade.blocks.drop')}
       hud={(
         <>

@@ -5,6 +5,8 @@ import DPad, { usePress } from '../catalog/DPad.jsx'
 import { useLocale } from '../../lib/locale.jsx'
 import Mascot from './Mascot.jsx'
 import { PadButton } from './PadButton.jsx'
+import VinBar from './VinBar.jsx'
+import { cue } from './vin.js'
 
 /** { root: ref, goMenu, goProducts, expanded, canExpand, toggleExpanded } */
 export const ArcadeShell = createContext({ root: { current: null }, goMenu() {}, goProducts() {} })
@@ -23,14 +25,21 @@ const isField = (el) => Boolean(el?.closest?.('input, textarea, select, [content
 const isControl = (el) => Boolean(el?.closest?.('button, a, summary'))
 const ended = (status) => status === 'over' || status === 'won'
 
+/** Sonido de cada cambio de estado (null: entrar a un juego ya sonó al elegirlo). */
+function statusCue(before, now) {
+  if (now === 'playing') return before === 'paused' ? 'resume' : 'start'
+  return { paused: 'pause', over: 'over', won: 'win' }[now] ?? null
+}
+
 /**
  * status: 'menu' | 'ready' | 'playing' | 'paused' | 'over' | 'won'
  * onAction: botón inferior (y Espacio / Enter) mientras se juega; fuera de eso empieza, continúa o reintenta.
- * repeat: direcciones que se repiten al mantenerlas.
+ * repeat: direcciones que se repiten al mantenerlas (suena solo el primer toque, para no saturar).
+ * dirCues: sonido propio de alguna dirección; las demás usan el toque común de la cruceta.
  */
 export default function ArcadeFrame({
   status, title, hint, result, record, isRecord = false, compactEnd = false,
-  onDir, onStart, onAction, onPause, actionLabel, repeat = NONE, hud, announce, children,
+  onDir, onStart, onAction, onPause, actionLabel, repeat = NONE, dirCues, hud, announce, children,
 }) {
   const { t } = useLocale()
   const shell = useContext(ArcadeShell)
@@ -52,6 +61,7 @@ export default function ArcadeFrame({
   const pressDir = (dir) => {
     stopRepeat()
     if (!['playing', 'ready', 'menu'].includes(status)) return
+    cue(dirCues?.[dir] ?? 'move')
     onDir?.(dir)
     if (!playing || !repeat.includes(dir)) return
     hold.current = { dir }
@@ -71,6 +81,18 @@ export default function ArcadeFrame({
     if (status !== 'playing') stopRepeat()
   }, [status, stopRepeat])
   useEffect(() => stopRepeat, [stopRepeat])
+
+  const before = useRef(status)
+  useEffect(() => {
+    const name = before.current === status ? null : statusCue(before.current, status)
+    before.current = status
+    if (name) cue(name)
+  }, [status])
+  // el récord se sabe un instante después del final: su fanfarria reemplaza a la del final
+  const newRecord = ended(status) && isRecord
+  useEffect(() => {
+    if (newRecord) cue('record')
+  }, [newRecord])
 
   // Al entrar a un juego (o volver al menú) el foco queda en la consola: Espacio y Enter funcionan enseguida
   useEffect(() => {
@@ -161,6 +183,7 @@ export default function ArcadeFrame({
   return (
     <>
       <div className="rounded-[8px] rounded-br-[20px] bg-navy p-2.5">
+        <VinBar />
         <div className="vv-arc-hud mb-2 h-11 text-card lg:h-9">
           <div className="flex h-full items-center justify-between gap-1.5">{hud}</div>
         </div>

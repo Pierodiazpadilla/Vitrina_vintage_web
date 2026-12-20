@@ -18,6 +18,18 @@ export function useSeconds(running) {
   return [seconds, () => setSeconds(0)]
 }
 
+/** Llama a fn(cuánto) cada vez que `value` sube (puntos, filas, pares); reiniciar a 0 no cuenta. */
+export function useRise(value, fn) {
+  const last = useRef(value)
+  const latest = useRef(fn)
+  latest.current = fn
+  useEffect(() => {
+    const delta = value - last.current
+    last.current = value
+    if (delta > 0) latest.current(delta)
+  }, [value])
+}
+
 export const ALL_DIRS = ['up', 'down', 'left', 'right']
 
 /** Cursor de una cuadrícula size × size movido con la cruceta (no da la vuelta en los bordes). */

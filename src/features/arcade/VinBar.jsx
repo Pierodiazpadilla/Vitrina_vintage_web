@@ -1,0 +1,72 @@
+// Barra superior de JUGAR: Vin (la mascota activa de la tienda) reaccionando, y el volumen a la mano.
+import { useContext } from 'react'
+import { useLocale } from '../../lib/locale.jsx'
+import { ArcadeShell } from './ArcadeFrame.jsx'
+import Mascot from './Mascot.jsx'
+import { isSilent, setVolume, toggleMuted, useAudioSettings } from './retroAudio.js'
+import { cue, useVin } from './vin.js'
+
+function VolumeControl() {
+  const { t } = useLocale()
+  const { root } = useContext(ArcadeShell)
+  const settings = useAudioSettings()
+  const silent = isSilent(settings)
+  const shown = silent ? 0 : settings.volume
+  return (
+    <div role="group" aria-label={t('arcade.sound')} className="flex shrink-0 items-center">
+      <button
+        type="button"
+        aria-pressed={silent}
+        aria-label={t('arcade.mute')}
+        title={t(silent ? 'arcade.unmute' : 'arcade.mute')}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => {
+          toggleMuted()
+          cue('tap') // al activar se oye; al silenciar, no
+        }}
+        data-testid="arcade-mute"
+        className="flex h-11 w-11 items-center justify-center"
+      >
+        <svg width="22" height="22" viewBox="0 0 16 16" fill="currentColor" shapeRendering="crispEdges" aria-hidden="true" focusable="false">
+          <path d="M2 6h2V5h1V4h1V3h1V2h1v12H7v-1H6v-1H5v-1H4v-1H2z" />
+          {silent
+            ? <path fill="var(--color-accent-warm)" d="M10 5h1v1h1v1h1V6h1V5h1v1h-1v1h-1v2h1v1h1v1h-1v-1h-1V9h-1v1h-1v1h-1v-1h1V9h1V7h-1V6h-1z" />
+            : <path d="M10 6h1v4h-1zM12 4h1v8h-1z" />}
+        </svg>
+      </button>
+      <input
+        type="range"
+        min="0"
+        max="100"
+        step="5"
+        value={shown}
+        aria-label={t('arcade.volume')}
+        aria-valuetext={`${shown} %`}
+        onChange={(e) => {
+          setVolume(Number(e.target.value))
+          cue('tap')
+        }}
+        // tras arrastrar, las flechas vuelven a ser del juego
+        onPointerUp={() => root.current?.focus?.({ preventScroll: true })}
+        data-testid="arcade-volume"
+        className="vv-arc-volume h-11 w-[76px] cursor-pointer sm:w-24"
+        style={{ '--level': `${shown}%` }}
+      />
+    </div>
+  )
+}
+
+export default function VinBar() {
+  const { t } = useLocale()
+  const { mood, line, n } = useVin()
+  return (
+    <div className="mb-1.5 flex h-9 items-center gap-2 text-card" data-testid="vin-bar">
+      <Mascot key={n} mood={mood} className="vv-arc-vin h-10 w-10 shrink-0" />
+      <p className="min-w-0 flex-1 leading-none">
+        <span className="block font-display text-[11px]">{t('arcade.vin.name')}</span>
+        <span className="mt-1 block truncate text-xs font-bold leading-tight" data-testid="vin-line">{t(`arcade.vin.${line}`)}</span>
+      </p>
+      <VolumeControl />
+    </div>
+  )
+}

@@ -2,10 +2,11 @@ import { useCallback, useEffect, useState } from 'react'
 import { useLocale } from '../../lib/locale.jsx'
 import ArcadeFrame, { Stat } from './ArcadeFrame.jsx'
 import ArcadeIcon, { FACE_ICONS } from './ArcadeIcons.jsx'
-import Mascot, { useMascotUrl } from './Mascot.jsx'
-import { ALL_DIRS, moveCursor, useSeconds } from './hooks.js'
+import { useMascotUrl } from './Mascot.jsx'
+import { ALL_DIRS, moveCursor, useRise, useSeconds } from './hooks.js'
 import { PAIRS, SIZE, flip, hidePair, memoryFaces, newMemory, pendingPair } from './logic/memory.js'
 import { useRecord } from './records.js'
+import { cue } from './vin.js'
 
 /** Cuánto se ven dos cartas distintas antes de taparse. */
 export const PEEK_MS = 850
@@ -18,7 +19,7 @@ export default function MemoryGame({ products = [] }) {
   const [phase, setPhase] = useState('ready')
   const [cursor, setCursor] = useState({ i: 0, shown: false })
   const [broken, setBroken] = useState([]) // fotos que no cargaron: sus dos cartas usan el ícono
-  const { record, isNew, submit } = useRecord('memory')
+  const { record, isNew, submit, forgetNew } = useRecord('memory')
   const status = phase === 'on' ? game.status : phase
   const [seconds, resetSeconds] = useSeconds(status === 'playing' && (game.moves > 0 || game.cards.some((c) => c.up)))
   const found = game.cards.filter((c) => c.done).length / 2
@@ -28,18 +29,28 @@ export default function MemoryGame({ products = [] }) {
     const id = setTimeout(() => setGame(hidePair), PEEK_MS)
     return () => clearTimeout(id)
   }, [game, status])
+  const mismatch = pendingPair(game)
+  useEffect(() => {
+    if (mismatch) cue('miss')
+  }, [mismatch])
+  useRise(found, () => cue('match'))
   useEffect(() => {
     if (game.status === 'won') submit(game.moves)
   }, [game.status, game.moves, submit])
 
   const start = () => {
+    forgetNew()
     setGame(deal())
     setBroken([])
     resetSeconds()
     setPhase('on')
   }
   const togglePause = useCallback(() => setPhase((p) => (p === 'paused' ? 'on' : 'paused')), [])
-  const pick = (i) => status === 'playing' && setGame((g) => flip(g, i))
+  const pick = (i) => {
+    if (status !== 'playing') return
+    cue('tap')
+    setGame((g) => flip(g, i))
+  }
 
   const describe = (card, i) => t('arcade.cell', {
     row: Math.floor(i / SIZE) + 1,
@@ -65,7 +76,6 @@ export default function MemoryGame({ products = [] }) {
       hud={(
         <>
           <Stat label={t('arcade.memory.moves')} value={game.moves} testId="memory-moves" />
-          <Mascot key={found} mood={found ? 'happy' : 'idle'} className="h-9 w-9" />
           <Stat label={t('arcade.memory.pairs')} value={`${found}/${PAIRS}`} />
           <Stat label={t('arcade.time')} value={String(seconds).padStart(3, '0')} testId="arcade-time" />
         </>

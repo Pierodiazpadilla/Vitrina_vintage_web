@@ -3,9 +3,10 @@ import { useLocale } from '../../lib/locale.jsx'
 import ArcadeFrame, { Stat } from './ArcadeFrame.jsx'
 import ArcadeIcon, { FOOD_ICONS } from './ArcadeIcons.jsx'
 import Mascot from './Mascot.jsx'
-import { useInterval } from './hooks.js'
-import { SIZE, newSnake, snakeDelay, step, turn } from './logic/snake.js'
+import { useInterval, useRise } from './hooks.js'
+import { BONUS_POINTS, SIZE, newSnake, snakeDelay, step, turn } from './logic/snake.js'
 import { useRecord } from './records.js'
+import { cue } from './vin.js'
 
 const CELL = 100 / SIZE
 const at = ({ x, y }) => ({ left: `${x * CELL}%`, top: `${y * CELL}%`, width: `${CELL}%`, height: `${CELL}%` })
@@ -16,7 +17,7 @@ export default function SnakeGame() {
   const { t } = useLocale()
   const [game, setGame] = useState(() => newSnake())
   const [phase, setPhase] = useState('ready') // ready | on | paused
-  const { record, isNew, submit } = useRecord('snake')
+  const { record, isNew, submit, forgetNew } = useRecord('snake')
   const status = phase === 'on' ? game.status : phase
   const swipe = useRef(null)
 
@@ -25,7 +26,10 @@ export default function SnakeGame() {
     if (game.status !== 'playing') submit(game.score)
   }, [game.status, game.score, submit])
 
+  useRise(game.score, (points) => cue(points >= BONUS_POINTS ? 'bonus' : 'eat'))
+
   const start = () => {
+    forgetNew()
     setGame(newSnake())
     setPhase('on')
   }
@@ -41,6 +45,7 @@ export default function SnakeGame() {
     const dy = e.clientY - swipe.current.y
     if (Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE_STEP) return
     swipe.current = { x: e.clientX, y: e.clientY }
+    cue('move')
     if (Math.abs(dx) > Math.abs(dy)) steer(dx > 0 ? 'right' : 'left')
     else steer(dy > 0 ? 'down' : 'up')
   }
@@ -62,7 +67,6 @@ export default function SnakeGame() {
       hud={(
         <>
           <Stat label={t('arcade.score')} value={game.score} testId="arcade-score" />
-          <Mascot key={game.eaten} mood={game.eaten ? 'happy' : 'idle'} className="h-9 w-9" />
           <Stat label={t('arcade.best')} value={Math.max(record ?? 0, game.score)} />
         </>
       )}

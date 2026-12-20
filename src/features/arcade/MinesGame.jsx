@@ -3,9 +3,10 @@ import { useLocale } from '../../lib/locale.jsx'
 import ArcadeFrame, { Stat } from './ArcadeFrame.jsx'
 import ArcadeIcon from './ArcadeIcons.jsx'
 import Mascot from './Mascot.jsx'
-import { ALL_DIRS, moveCursor, useSeconds } from './hooks.js'
+import { ALL_DIRS, moveCursor, useRise, useSeconds } from './hooks.js'
 import { SIZE, flagsLeft, newMines, open, toggleFlag } from './logic/mines.js'
 import { useRecord } from './records.js'
+import { cue } from './vin.js'
 
 export default function MinesGame() {
   const { t } = useLocale()
@@ -13,7 +14,7 @@ export default function MinesGame() {
   const [phase, setPhase] = useState('ready')
   const [flagging, setFlagging] = useState(false)
   const [cursor, setCursor] = useState({ i: 27, shown: false })
-  const { record, isNew, submit } = useRecord('mines')
+  const { record, isNew, submit, forgetNew } = useRecord('mines')
   const status = phase === 'on' ? game.status : phase
   const [seconds, resetSeconds] = useSeconds(status === 'playing' && game.placed)
 
@@ -22,14 +23,20 @@ export default function MinesGame() {
     // el reloj ya está detenido al ganar
   }, [game.status, submit]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // al perder se destapan las minas: eso no es una casilla segura
+  useRise(game.cells.filter((c) => c.open && !c.mine).length, () => cue('safe'))
+
   const start = () => {
+    forgetNew()
     setGame(newMines())
     resetSeconds()
     setPhase('on')
   }
   const togglePause = useCallback(() => setPhase((p) => (p === 'paused' ? 'on' : 'paused')), [])
   const play = (i, flag = flagging) => {
-    if (status === 'playing') setGame((g) => (flag ? toggleFlag(g, i) : open(g, i)))
+    if (status !== 'playing') return
+    cue(flag ? 'flag' : 'tap')
+    setGame((g) => (flag ? toggleFlag(g, i) : open(g, i)))
   }
 
   const describe = (cell, i) => {
@@ -57,7 +64,7 @@ export default function MinesGame() {
       hud={(
         <>
           <Stat label={t('arcade.mines.left')} value={flagsLeft(game)} testId="mines-left" />
-          <button type="button" onClick={start} onMouseDown={(e) => e.preventDefault()} aria-label={t('arcade.restart')} title={t('arcade.restart')} className="vv-arc-mini flex h-11 w-11 shrink-0 items-center justify-center rounded-brand lg:h-9 lg:w-9">
+          <button type="button" onClick={() => { cue('start'); start() }} onMouseDown={(e) => e.preventDefault()} aria-label={t('arcade.restart')} title={t('arcade.restart')} className="vv-arc-mini flex h-11 w-11 shrink-0 items-center justify-center rounded-brand lg:h-9 lg:w-9">
             <Mascot key={status} mood={{ won: 'happy', over: 'sad' }[status] ?? 'idle'} className="h-8 w-8 lg:h-7 lg:w-7" />
           </button>
           <Stat label={t('arcade.time')} value={String(seconds).padStart(3, '0')} testId="arcade-time" />

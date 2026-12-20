@@ -19,7 +19,7 @@
 .vv-arcade[data-expanded] {
   position: fixed;
   inset: 0;
-  width: min(34rem, 100vw - 1rem, max(15rem, 100dvh - 19rem));
+  width: min(34rem, 100vw - 1rem, max(15rem, 100dvh - 21.75rem));
   height: fit-content;
   max-height: 100dvh;
   margin: auto;
@@ -60,6 +60,27 @@
 .vv-arc-mascot[data-mood='happy'] { animation: vv-arc-jump 420ms steps(6, end); }
 .vv-arc-mascot[data-mood='sad'] { filter: grayscale(0.8); transform: rotate(-8deg); }
 .vv-arc-hop { animation: vv-arc-hop 900ms steps(2, end) infinite; }
+/* Vin en la barra: saluda, se asusta y pierde con su propio movimiento */
+.vv-arc-vin { transform-origin: 50% 90%; }
+.vv-arc-vin[data-mood='hello'] { animation: vv-arc-wave 900ms steps(8, end) 2; }
+.vv-arc-vin[data-mood='surprised'] { animation: vv-arc-shake 360ms steps(6, end); }
+.vv-arc-vin[data-mood='sad'] { animation: vv-arc-faint 620ms steps(8, end); }
+@keyframes vv-arc-wave {
+  0%, 100% { transform: none; }
+  25% { transform: translateY(-8%) rotate(-14deg); }
+  50% { transform: scale(1.08); }
+  75% { transform: translateY(-8%) rotate(14deg); }
+}
+@keyframes vv-arc-shake {
+  0%, 100% { transform: none; }
+  20%, 60% { transform: translateX(-10%); }
+  40%, 80% { transform: translateX(10%); }
+}
+@keyframes vv-arc-faint {
+  0% { transform: none; filter: none; }
+  30% { transform: translateY(-22%) scale(1.12); filter: none; }
+  100% { transform: rotate(-8deg); }
+}
 @keyframes vv-arc-jump {
   0%, 100% { transform: none; }
   35% { transform: translateY(-18%) rotate(8deg) scale(1.08); }
@@ -69,8 +90,29 @@
   50% { transform: translateY(-8%); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .vv-arc-hop, .vv-arc-mascot[data-mood='happy'] { animation: none; }
+  .vv-arc-hop, .vv-arc-mascot[data-mood] { animation: none; }
 }
+
+/* Volumen: riel fino y perilla cuadrada; el alto del input (44 px) es el área táctil */
+.vv-arc-volume { appearance: none; background: none; touch-action: pan-y; }
+.vv-arc-volume::-webkit-slider-runnable-track {
+  height: 8px;
+  border: 2px solid var(--color-card);
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--color-header) var(--level), var(--color-navy-deep) var(--level));
+}
+.vv-arc-volume::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 20px;
+  margin-top: -8px;
+  border: 2px solid var(--color-navy);
+  border-radius: 3px;
+  background: var(--color-card);
+}
+.vv-arc-volume::-moz-range-track { height: 4px; border: 2px solid var(--color-card); border-radius: 2px; background: var(--color-navy-deep); }
+.vv-arc-volume::-moz-range-progress { height: 4px; background: var(--color-header); }
+.vv-arc-volume::-moz-range-thumb { width: 10px; height: 16px; border: 2px solid var(--color-navy); border-radius: 3px; background: var(--color-card); }
 
 /* Menú */
 .vv-arc-menu { background: var(--color-header); }

@@ -3,7 +3,6 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocale } from '../../lib/locale.jsx'
 import ArcadeFrame, { ArcadeShell } from './ArcadeFrame.jsx'
 import ArcadeIcon, { GAME_ICONS } from './ArcadeIcons.jsx'
-import Mascot from './Mascot.jsx'
 import { PadButton } from './PadButton.jsx'
 import BlocksGame from './BlocksGame.jsx'
 import MemoryGame from './MemoryGame.jsx'
@@ -11,6 +10,8 @@ import MinesGame from './MinesGame.jsx'
 import SnakeGame from './SnakeGame.jsx'
 import { moveCursor } from './hooks.js'
 import { readRecord } from './records.js'
+import { keepAudioAwake } from './retroAudio.js'
+import { cue, resetVin } from './vin.js'
 import './arcade.css'
 
 export const GAMES = [
@@ -29,10 +30,7 @@ function Menu({ selected, onSelect, onPlay }) {
       onAction={() => onPlay(selected)}
       actionLabel={t('arcade.choose')}
       hud={(
-        <>
-          <p className="min-w-0 font-title text-base font-bold leading-tight">{t('arcade.pick')}</p>
-          <Mascot className="vv-arc-hop h-9 w-9 shrink-0" />
-        </>
+        <p className="min-w-0 flex-1 text-center font-title text-base font-bold leading-tight">{t('arcade.pick')}</p>
       )}
     >
       <ul className="vv-arc-menu absolute inset-0 grid grid-cols-2 grid-rows-2 gap-2 p-2">
@@ -89,7 +87,10 @@ export default function Arcade({ products = [], onExit }) {
     }
     return {
       root,
-      goMenu: () => setGame(null),
+      goMenu: () => {
+        cue('back')
+        setGame(null)
+      },
       goProducts: () => {
         if (expanded) collapse()
         onExit()
@@ -100,6 +101,16 @@ export default function Arcade({ products = [], onExit }) {
       toggleExpanded: expanded ? collapse : expand,
     }
   }, [expanded, onExit])
+
+  // La consola se enciende: tonada de arranque y saludo de Vin
+  useEffect(() => {
+    const sleep = keepAudioAwake()
+    cue('boot')
+    return () => {
+      sleep()
+      resetVin()
+    }
+  }, [])
 
   // Al abrir JUGAR y al empezar cada juego: tablero y cruceta juntos a la vista, bajo el header
   useEffect(() => {
@@ -132,6 +143,7 @@ export default function Arcade({ products = [], onExit }) {
   }, [expanded])
 
   const play = (i) => {
+    cue('select')
     setSelected(i)
     setGame(GAMES[i])
   }
