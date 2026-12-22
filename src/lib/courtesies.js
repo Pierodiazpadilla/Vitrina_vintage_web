@@ -3,8 +3,8 @@ import { createContext, createElement, useContext, useEffect, useState } from 'r
 import { safeStorage } from './storage.js'
 import { activeCourtesies } from '../shared/courtesies.js'
 
-export const COURTESIES_CACHE_KEY = 'vv:courtesies:v1'
-export const COURTESY_COLUMNS = 'id,title_es,title_en,conditions_es,conditions_en,image_url,sort_order,is_active,created_at'
+export const COURTESIES_CACHE_KEY = 'vv:courtesies:v2'
+export const COURTESY_COLUMNS = 'id,title_es,title_en,conditions_es,conditions_en,image_url,sort_order,is_active,created_at,extra_price_pen,max_free_qty'
 
 /** @param {object|null} [client]  sin argumento carga supabase-js en un chunk aparte; null = sin configurar. */
 export async function fetchCourtesies(client) {

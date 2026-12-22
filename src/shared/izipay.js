@@ -17,6 +17,7 @@ import {
 import { documentData } from './document.js'
 import { isCurrency, safeRate, toUsd } from './currency.js'
 import { normalizeCode } from './coupons.js'
+import { sanitizeCourtesyPicks } from './courtesies.js'
 
 /** Minutos que los álbumes quedan separados mientras el cliente paga (igual que el formToken de Izipay). */
 export const RESERVATION_MINUTES = 15
@@ -85,8 +86,10 @@ export function sanitizePaymentRequest(body) {
   const currency = isCurrency(raw.currency) ? raw.currency : 'PEN'
   const couponCode = normalizeCode(raw.couponCode).slice(0, 32) || null
   const lang = raw.lang === 'en' ? 'en' : 'es'
+  // Cortesías: solo ids y cantidades; lo gratis y los precios los decide el servidor (courtesyQuote)
+  const courtesies = sanitizeCourtesyPicks(raw.courtesies)
   if (errors.length) return { ok: false, errors }
-  return { ok: true, value: { lines, checkout, currency, couponCode, lang } }
+  return { ok: true, value: { lines, checkout, currency, couponCode, lang, courtesies } }
 }
 
 /**
@@ -135,9 +138,10 @@ export function priceLines(lines, products) {
  * Montos finales del pedido: mismas reglas que el carrito (cupón sobre el subtotal, envío DHL Emprende por peso y
  * zona con Fuel + IGV, y la comisión de Izipay sobre todo eso) y el total convertido a la moneda que se cobra.
  * Si el paquete pasa de 25 kg, `shipping.exceedsMaxWeight` es true: la Edge Function no cobra (carga pesada).
- * @param {{ lines, checkout, rateRows, zoneRateRows, settings, usdRate, coupon: {code, discountPen}|null, currency }} input
+ * Las cortesías adicionales pagadas (courtesyExtraPen, ya validadas con courtesyQuote) se suman a la base antes de la comisión.
+ * @param {{ lines, checkout, rateRows, zoneRateRows, settings, usdRate, coupon: {code, discountPen}|null, currency, courtesyExtraPen? }} input
  */
-export function orderAmounts({ lines, checkout, rateRows = [], zoneRateRows = [], settings = {}, usdRate, coupon = null, currency = 'PEN' }) {
+export function orderAmounts({ lines, checkout, rateRows = [], zoneRateRows = [], settings = {}, usdRate, coupon = null, currency = 'PEN', courtesyExtraPen = 0 }) {
   const rate = safeRate(usdRate)
   const shipping = dhlQuote({
     rates: normalizeRates(rateRows),
@@ -147,7 +151,7 @@ export function orderAmounts({ lines, checkout, rateRows = [], zoneRateRows = []
     lines,
     ...checkout,
   })
-  const totals = orderTotals(lines, IZIPAY_PAYMENT_ID, checkout.country, coupon, shipping?.exceedsMaxWeight ? 0 : shipping?.pricePen ?? 0)
+  const totals = orderTotals(lines, IZIPAY_PAYMENT_ID, checkout.country, coupon, shipping?.exceedsMaxWeight ? 0 : shipping?.pricePen ?? 0, courtesyExtraPen)
   const totalCharged = chargedAmount(totals.total, currency, rate)
   return {
     shipping,
@@ -158,6 +162,7 @@ export function orderAmounts({ lines, checkout, rateRows = [], zoneRateRows = []
     subtotal_pen: totals.sub,
     shipping_pen: totals.shipping,
     discount_pen: totals.discount,
+    courtesy_extra_pen: totals.courtesyExtra,
     payment_fee: totals.paymentFee,
     payment_fee_pct: totals.paymentFeePct,
     total_pen: totals.total,

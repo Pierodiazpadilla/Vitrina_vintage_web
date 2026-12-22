@@ -128,6 +128,10 @@ Solo se trabaja con **Olva Courier** y **Shalom** (no otras agencias):
 * **Canal oficial de atención y reclamos:** Las consultas, quejas y reclamos se atienden por el **WhatsApp oficial (+51 941 392 619)**, indicando el número o detalle del pedido, el problema y fotos o videos del producto recibido. Se aplica el plazo de reclamos de la sección 2 (05 días calendario desde la entrega o envío), sin perjuicio de los derechos que reconoce al consumidor el **Código de Protección y Defensa del Consumidor (Ley N° 29571)**.
 
 ## 12. Cortesías
-* **Sin costo:** Las cortesías son regalos de la tienda. Se entregan **mientras haya stock** y según las condiciones de cada una, publicadas en la pestaña **Cortesías** de la web.
-* **Cómo pedirla:** El cliente escribe por **WhatsApp (+51 941 392 619)** indicando cuál le interesa y la tienda confirma la disponibilidad.
-* **No canjeables:** No se cambian por dinero ni por descuentos.
+> **Por compras a partir de S/ 40.00.** *"Si deseas puedes elegir GRATIS 1 póster gigante o 4 armables A4. Aplica por monto total de compra, no por colección adquirida. Son los únicos modelos."*
+
+* **Desde S/ 40.00:** Aplica desde **S/ 40.00** de compra en productos (sin contar envío ni comisión de tarjeta), **por monto total de compra, no por colección adquirida**.
+* **Máximo 1 artículo gratis por pedido:** **1 póster gigante** o **el pack de 4 armables A4**. Son los únicos modelos.
+* **Unidades adicionales:** Tienen **costo extra según la tarifa vigente**; si un modelo aún no tiene tarifa, el adicional queda **por confirmar**.
+* **Cómo elegirla:** Se elige en el carrito al llegar al monto mínimo; si luego la compra baja del mínimo, la cortesía gratis se retira.
+* **No canjeables:** Se entregan **mientras haya stock**. No se cambian por dinero ni por descuentos.

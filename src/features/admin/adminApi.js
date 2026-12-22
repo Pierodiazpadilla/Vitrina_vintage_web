@@ -7,7 +7,7 @@ import { BANNER_EDGE_STYLES, DEFAULT_EDGE_STYLE, normalizeLink, storagePathFromU
 import { parseRate } from '../../shared/currency.js'
 import { parseDhlForm, parseDhlParams, parseUsd } from '../../shared/dhl.js'
 import { DHL_ZONES } from '../../shared/orderTotals.js'
-import { courtesyForm, courtesyPatch, isOwnCourtesyImage, toCourtesyPatch } from '../../shared/courtesies.js'
+import { courtesyForm, courtesyPatch, isOwnCourtesyImage, parseCourtesyMin, toCourtesyPatch } from '../../shared/courtesies.js'
 import { BADGE_MODES, badgeVariant, cleanBadges } from '../../shared/priceBadge.js'
 import { parseCouponForm } from '../../shared/coupons.js'
 import { licenseFromBool } from '../../shared/license.js'
@@ -575,6 +575,13 @@ export function createAdminApi(client = supabase, deps = {}) {
       const { ok, value } = parsePromoForm(form)
       if (!ok) throw new Error('Escribe el nombre de la campaña en los dos idiomas.')
       return must(await client.from('store_settings').update(value).eq('id', 1).select('*').single())
+    },
+
+    /** Compra mínima (S/) para elegir la cortesía GRATIS: store_settings.courtesy_min_purchase_pen. */
+    async updateCourtesyMin(input) {
+      const parsed = parseCourtesyMin(input)
+      if (!parsed.ok) throw new Error(parsed.error)
+      return must(await client.from('store_settings').update({ courtesy_min_purchase_pen: parsed.value }).eq('id', 1).select('*').single())
     },
 
     // ─────────────── Fondos globales (public.site_backgrounds + catalog/backgrounds/) ───────────────

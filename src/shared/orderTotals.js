@@ -18,19 +18,22 @@ export function couponDiscount(coupon, sub) {
 }
 
 /**
- * El cupón ({ code, discountPen }) se descuenta del subtotal y el envío DHL se suma antes del recargo:
- * la pasarela cobra sobre todo el depósito (políticas §4B). Con Izipay se añade su comisión sobre esa misma base.
+ * El cupón ({ code, discountPen }) se descuenta del subtotal; las cortesías adicionales pagadas y el envío DHL se suman
+ * antes del recargo: la pasarela cobra sobre todo el depósito (políticas §4B). Con Izipay se añade su comisión sobre
+ * esa misma base: base = subtotal − cupón + cortesías adicionales + envío.
  * @param {Array<{ product, variant, qty }>} items
+ * @param {number} [courtesyExtraPen]  courtesyQuote(...).extraTotalPen (la cortesía GRATIS no suma nada)
  */
-export function orderTotals(items, paymentId, country, coupon = null, shippingPen = 0) {
+export function orderTotals(items, paymentId, country, coupon = null, shippingPen = 0, courtesyExtraPen = 0) {
   const shipping = round2(Number(shippingPen) || 0)
+  const courtesyExtra = round2(Math.max(0, Number(courtesyExtraPen) || 0))
   const sub = subtotal(items)
   const discount = couponDiscount(coupon, sub)
-  const base = round2(sub - discount + shipping)
+  const base = round2(sub - discount + courtesyExtra + shipping)
   const s = surchargeFor(paymentId, base, country)
   const paymentFee = izipayFee(paymentId, base)
   return {
-    sub, discount, shipping, base, surcharge: s, paymentFee, paymentFeePct: paymentFee > 0 ? IZIPAY_FEE_PCT : 0,
+    sub, discount, courtesyExtra, shipping, base, surcharge: s, paymentFee, paymentFeePct: paymentFee > 0 ? IZIPAY_FEE_PCT : 0,
     total: round2(base + s.amount + paymentFee),
   }
 }

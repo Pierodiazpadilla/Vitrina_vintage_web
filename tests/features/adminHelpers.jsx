@@ -104,6 +104,7 @@ export function fakeApi(overrides = {}) {
     updateCourtesy: vi.fn(async (courtesy, form) => ({ ...courtesy, ...form })),
     deleteCourtesy: vi.fn(async () => undefined),
     reorderCourtesies: vi.fn(async () => undefined),
+    updateCourtesyMin: vi.fn(async (value) => ({ id: 1, courtesy_min_purchase_pen: Number(value) })),
     getSettings: vi.fn(async () => ({ id: 1, usd_exchange_rate: '3.7500', updated_at: '2026-11-28T12:00:00Z' })),
     updateExchangeRate: vi.fn(async (rate) => ({ id: 1, usd_exchange_rate: Number(rate), updated_at: '2026-11-28T13:00:00Z' })),
     updatePromoSettings: vi.fn(async (form) => ({ id: 1, ...form })),

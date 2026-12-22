@@ -3,12 +3,14 @@
 import { deliveryById } from '../../shared/checkoutRules.js'
 import { countryLabel, deliveryLabel, documentLabel } from '../../shared/labels.js'
 import { OTHER_COUNTRY, formatKg } from '../../shared/dhl.js'
+import { formatPen } from '../../shared/currency.js'
 
 /** Claves con tratamiento propio; cualquier otra que aparezca se lista tal cual, para no ocultar datos. */
 const KNOWN = [
   'location', 'agency_mode', 'dhl', 'pickup_point', 'country', 'province', 'city', 'district', 'agency', 'address', 'address_number',
   'address_unit', 'reference', 'postal_code', 'dni', 'document_type', 'document_type_other', 'document_number', 'weight_kg',
-  'payment_fee', 'payment_fee_pct', // van en el pie de montos, no en la entrega
+  'payment_fee', 'payment_fee_pct', 'courtesies_extra_pen', // van en el pie de montos, no en la entrega
+  'courtesies',
 ]
 const CITY_LABEL = { lima: 'admin.orders.district', provincias: 'admin.orders.region' }
 
@@ -27,6 +29,20 @@ function countryText(t, d) {
   if (code === OTHER_COUNTRY) return t('dhl.otherCountry')
   const name = countryLabel(t, code)
   return name === code ? text(d.dhl?.name_es) || code : name
+}
+
+/**
+ * Cortesías validadas por el servidor (delivery_details.courtesies) en una línea: qué va GRATIS y qué es adicional
+ * pagado. Pedidos antiguos (sin cortesías) → ''.
+ */
+export function courtesiesText(t, details) {
+  const list = Array.isArray(details?.courtesies) ? details.courtesies : []
+  return list.map((c) => {
+    const parts = []
+    if (Number(c?.free_qty) > 0) parts.push(t('cart.courtesy.freeQty', { n: Number(c.free_qty) }))
+    if (Number(c?.paid_qty) > 0) parts.push(t('cart.courtesy.extraQty', { n: Number(c.paid_qty), amount: formatPen(c.unit_extra_pen) }))
+    return parts.length ? `${text(c?.title) || '—'}: ${parts.join(' + ')}` : ''
+  }).filter(Boolean).join('; ')
 }
 
 /** @returns {Array<{ key: string, label: string, value: string, mono?: boolean }>} */
@@ -51,6 +67,7 @@ export function deliveryRows(t, order) {
     { key: 'document_number', label: t('admin.orders.documentNumber'), value: text(d.document_number), mono: true },
     ...Object.keys(d).filter((key) => !KNOWN.includes(key)).map((key) => ({ key, label: key, value: text(d[key]) })),
     { key: 'weight_kg', label: t('admin.orders.weight'), value: kg > 0 ? formatKg(kg) : '', mono: true },
+    { key: 'courtesies', label: t('admin.orders.courtesies'), value: courtesiesText(t, d) },
   ].filter((r) => r.value)
 }
 

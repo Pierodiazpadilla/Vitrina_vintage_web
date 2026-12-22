@@ -44,15 +44,17 @@ const fmtDate = (iso, lang) => (iso
   ? new Intl.DateTimeFormat(lang === 'en' ? 'en-US' : 'es-PE', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Lima' }).format(new Date(iso))
   : '—')
 
-/** "Subtotal · Envío · Descuento · Comisión Izipay · total" en soles; descuento y comisión solo si los hubo. */
+/** "Subtotal · Envío · Descuento · Cortesías adicionales · Comisión Izipay · total" en soles; los opcionales solo si los hubo. */
 export function amountBreakdown(t, order) {
   const fee = Number(order.delivery_details?.payment_fee) || 0
+  const extra = Number(order.delivery_details?.courtesies_extra_pen) || 0
   return [
     t('admin.orders.breakdown', { sub: formatPen(order.subtotal_pen), shipping: formatPen(order.shipping_pen) }),
     Number(order.discount_pen) > 0 && t('admin.orders.discount', { amount: formatPen(order.discount_pen) }),
     order.coupon_code,
+    extra > 0 && t('admin.orders.courtesyExtra', { amount: formatPen(extra) }),
     fee > 0 && t('admin.orders.paymentFee', { pct: Number(order.delivery_details.payment_fee_pct), amount: formatPen(fee) }),
-    fee > 0 && formatPen(order.total_pen),
+    (fee > 0 || extra > 0) && formatPen(order.total_pen),
   ].filter(Boolean).join(' · ')
 }
 

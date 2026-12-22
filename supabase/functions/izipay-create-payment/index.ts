@@ -4,6 +4,7 @@
 // (el comprador volvió atrás). cancelToken = HMAC del código: solo quien creó el pedido puede cancelarlo.
 //
 // Nunca confía en montos del navegador: recalcula precios desde public.products, envío DHL, cupón y tipo de cambio
+// (y las cortesías: GRATIS solo desde store_settings.courtesy_min_purchase_pen, una en total, adicionales a extra_price_pen)
 // con las mismas reglas del carrito (src/shared/*), suma la comisión de tarjeta (IZIPAY_FEE_PCT), crea la orden 'pending_payment', separa el stock 15 minutos
 // (reserve_order_stock) y pide el formToken a Izipay (Basic Auth con la contraseña REST, solo en el servidor).
 //
@@ -21,10 +22,12 @@ import {
   sanitizePaymentRequest,
 } from '../../../src/shared/izipay.js'
 import { normalizeValidation } from '../../../src/shared/coupons.js'
+import { courtesyDetails, courtesyMinPen, courtesyQuote } from '../../../src/shared/courtesies.js'
 import { cancelTokenFor, safeEqual } from '../../../src/shared/izipayHash.js'
 
 const PRODUCT_COLUMNS = 'id, code, title, price, discount_percent, variants, stock, is_preorder, status, weight'
-const SETTINGS_COLUMNS = 'usd_exchange_rate, dhl_fuel_surcharge_pct, dhl_igv_pct, dhl_default_item_weight_kg'
+const SETTINGS_COLUMNS = 'usd_exchange_rate, dhl_fuel_surcharge_pct, dhl_igv_pct, dhl_default_item_weight_kg, courtesy_min_purchase_pen'
+const COURTESY_COLUMNS = 'id, title_es, title_en, extra_price_pen, max_free_qty, is_active'
 
 /**
  * Comprador con sesión: el id sale SOLO del JWT verificado por Supabase Auth, nunca del body.
@@ -78,7 +81,7 @@ Deno.serve(async (req: Request) => {
 
   const parsed = sanitizePaymentRequest(body)
   if (!parsed.ok) return json({ error: 'invalid_checkout', missing: parsed.errors }, 422)
-  const { lines, checkout, currency, couponCode, lang } = parsed.value
+  const { lines, checkout, currency, couponCode, lang, courtesies: courtesyPicks } = parsed.value
 
   const admin = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false } })
 
@@ -86,19 +89,33 @@ Deno.serve(async (req: Request) => {
   await admin.rpc('release_expired_reservations')
 
   const codes = [...new Set(lines.map((l) => l.code))]
-  const [productsRes, ratesRes, zonesRes, settingsRes] = await Promise.all([
+  const courtesyIds = courtesyPicks.map((p) => p.id)
+  const [productsRes, ratesRes, zonesRes, settingsRes, courtesiesRes] = await Promise.all([
     admin.from('products').select(PRODUCT_COLUMNS).in('code', codes),
     admin.from('dhl_shipping_rates').select('country_code, country_name_es, country_name_en, zone, is_active').eq('is_active', true),
     admin.from('dhl_zone_rates').select('weight_kg, zone_1_usd, zone_2_usd, zone_3_usd, zone_4_usd'),
     admin.from('store_settings').select(SETTINGS_COLUMNS).eq('id', 1).maybeSingle(),
+    // solo las activas: una desactivada (o un id inventado) se rechaza como no disponible
+    courtesyIds.length
+      ? admin.from('courtesies').select(COURTESY_COLUMNS).eq('is_active', true).in('id', courtesyIds)
+      : Promise.resolve({ data: [], error: null }),
   ])
-  if (productsRes.error || ratesRes.error || zonesRes.error || settingsRes.error) {
-    console.error('izipay-create-payment: lectura', productsRes.error ?? ratesRes.error ?? zonesRes.error ?? settingsRes.error)
+  if (productsRes.error || ratesRes.error || zonesRes.error || settingsRes.error || courtesiesRes.error) {
+    console.error('izipay-create-payment: lectura', productsRes.error ?? ratesRes.error ?? zonesRes.error ?? settingsRes.error ?? courtesiesRes.error)
     return json({ error: 'server_error' }, 500)
   }
 
   const priced = priceLines(lines, productsRes.data)
   if (!priced.ok) return json({ error: 'items_unavailable', items: priced.problems }, 409)
+
+  // Cortesías: el mínimo se mide sobre los productos con precio del servidor (sin envío ni comisión).
+  const courtesy = courtesyQuote(courtesyPicks, courtesiesRes.data ?? [], {
+    productsPen: priced.subtotalPen,
+    minPen: courtesyMinPen(settingsRes.data),
+  })
+  if (!courtesy.ok) {
+    return json({ error: 'courtesy_invalid', problems: courtesy.problems, min_purchase_pen: courtesyMinPen(settingsRes.data) }, 409)
+  }
 
   const userId = await verifiedUserId(admin, req, anonKey)
 
@@ -129,6 +146,7 @@ Deno.serve(async (req: Request) => {
     usdRate: settingsRes.data?.usd_exchange_rate,
     coupon,
     currency,
+    courtesyExtraPen: courtesy.extraTotalPen,
   })
   // Más de 25 kg: DHL Emprende no lo cubre; se coordina por WhatsApp como carga pesada.
   if (amounts.shipping?.exceedsMaxWeight) return json({ error: 'dhl_too_heavy', total_weight_kg: amounts.shipping.totalWeightKg }, 422)
@@ -142,7 +160,11 @@ Deno.serve(async (req: Request) => {
       customer_email: checkout.email,
       customer_phone: checkout.phone,
       delivery_method: checkout.deliveryId,
-      delivery_details: { ...deliveryDetails(checkout, amounts.shipping, amounts.weight_kg), ...paymentFeeDetails(amounts) },
+      delivery_details: {
+        ...deliveryDetails(checkout, amounts.shipping, amounts.weight_kg),
+        ...paymentFeeDetails(amounts),
+        ...courtesyDetails(courtesy),
+      },
       items: priced.snapshot,
       currency: amounts.currency,
       exchange_rate: amounts.exchange_rate,

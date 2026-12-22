@@ -1,7 +1,9 @@
-// Cortesías activas dentro de /politicas#cortesias: foto, título y condiciones.
+// Cortesías activas dentro de /politicas#cortesias: regla oficial (GRATIS desde la compra mínima) y, por cortesía,
+// foto, título, condiciones y, si tiene precio, el costo de cada unidad adicional. Nunca un precio base de venta.
 import { useState } from 'react'
 import { useCourtesies } from '../../lib/courtesies.js'
-import { courtesyText } from '../../shared/courtesies.js'
+import { courtesyExtraPrice, courtesyMinPen, courtesyText } from '../../shared/courtesies.js'
+import { useSettings } from '../../lib/storeSettings.js'
 import { useLocale } from '../../lib/locale.jsx'
 import LoadingFace from '../catalog/LoadingFace.jsx'
 
@@ -16,9 +18,21 @@ export function CourtesyImage({ url, className = '' }) {
   )
 }
 
+/** Insignia GRATIS + "Desde S/ 40.00" (dinámico). */
+export function FreeBadge({ minPen, className = '' }) {
+  const { t, money } = useLocale()
+  return (
+    <span className={`inline-flex flex-wrap items-center gap-2 ${className}`}>
+      <span className="vv-sticker vv-sticker-cyan px-1.5 py-0.5 text-xs" style={{ transform: 'rotate(-2deg)' }}>{t('courtesies.free')}</span>
+      <span className="font-mono text-xs font-bold">{t('courtesies.fromMin', { amount: money(minPen) })}</span>
+    </span>
+  )
+}
+
 export default function CourtesyList() {
-  const { t, lang } = useLocale()
+  const { t, lang, money } = useLocale()
   const { courtesies, loading } = useCourtesies()
+  const minPen = courtesyMinPen(useSettings())
   if (loading && !courtesies.length) return <LoadingFace label={t('courtesies.loading')} />
   if (!courtesies.length) {
     return (
@@ -30,21 +44,31 @@ export default function CourtesyList() {
     )
   }
   return (
-    <ul className="mt-6 grid gap-4 sm:grid-cols-2" aria-label={t('courtesies.list')}>
+    <>
+    <div className="vv-box mt-6 p-4" data-testid="courtesy-rule">
+      <FreeBadge minPen={minPen} />
+      <p className="mt-2 font-title font-bold leading-snug">{t('courtesies.threshold', { amount: money(minPen) })}</p>
+      <p className="mt-1 leading-relaxed" data-testid="courtesy-speech">{t('courtesies.speech')}</p>
+    </div>
+    <ul className="mt-4 grid gap-4 sm:grid-cols-2" aria-label={t('courtesies.list')}>
       {courtesies.map((c) => {
         const conditions = courtesyText(c, 'conditions', lang)
+        const extra = courtesyExtraPrice(c)
         return (
           <li key={c.id} className="vv-box flex min-w-0 flex-col overflow-hidden" data-testid="courtesy-card">
             <div style={{ borderBottom: 'var(--border-hard)' }}>
               <CourtesyImage url={c.image_url} className="aspect-[4/3] w-full" />
             </div>
             <div className="p-4">
+              <FreeBadge minPen={minPen} className="mb-1.5" />
               <h3 className="break-words font-title text-lg font-bold leading-snug">{courtesyText(c, 'title', lang)}</h3>
               {conditions && <p className="mt-1 whitespace-pre-line break-words leading-relaxed text-muted">{conditions}</p>}
+              {extra != null && <p className="mt-1.5 font-mono text-xs text-muted" data-testid="courtesy-extra">{t('courtesies.extraNote', { amount: money(extra) })}</p>}
             </div>
           </li>
         )
       })}
     </ul>
+    </>
   )
 }

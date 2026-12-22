@@ -162,7 +162,7 @@ describe('Filtros de precio en USD', () => {
 })
 
 describe('store_settings en la tienda', () => {
-  const DEFAULTS = { mascot_variant: 'christmas', background_image_url: null, dhl_fuel_surcharge_pct: 43, dhl_igv_pct: 18, dhl_default_item_weight_kg: 0.35, ...PROMO_DEFAULTS }
+  const DEFAULTS = { mascot_variant: 'christmas', background_image_url: null, dhl_fuel_surcharge_pct: 43, dhl_igv_pct: 18, dhl_default_item_weight_kg: 0.35, ...PROMO_DEFAULTS, courtesy_min_purchase_pen: 40 }
 
   it('normaliza el valor de Supabase y nunca deja un tipo de cambio inválido', () => {
     expect(normalizeSettings({ usd_exchange_rate: '3.8000' })).toEqual({ usd_exchange_rate: 3.8, ...DEFAULTS })
@@ -209,7 +209,7 @@ describe('store_settings en la tienda', () => {
     expect(await fetchStoreSettings(client))
       .toEqual({ ...DEFAULTS, usd_exchange_rate: 3.9, mascot_variant: 'normal', background_image_url: '/images/FONDO%20NIEVE.webp' })
     expect(calls).toEqual([
-      ['store_settings', 'select', 'usd_exchange_rate, mascot_variant, dhl_fuel_surcharge_pct, dhl_igv_pct, dhl_default_item_weight_kg, promo_section_enabled, promo_section_title_es, promo_section_title_en, promo_include_discounted'], ['store_settings', 'eq', 'id', 1],
+      ['store_settings', 'select', 'usd_exchange_rate, mascot_variant, dhl_fuel_surcharge_pct, dhl_igv_pct, dhl_default_item_weight_kg, promo_section_enabled, promo_section_title_es, promo_section_title_en, promo_include_discounted, courtesy_min_purchase_pen'], ['store_settings', 'eq', 'id', 1],
       ['site_backgrounds', 'select', 'image_url'], ['site_backgrounds', 'eq', 'is_active', true], ['site_backgrounds', 'limit', 1],
     ])
     expect(await fetchStoreSettings(null)).toEqual({ usd_exchange_rate: DEFAULT_USD_RATE, ...DEFAULTS })

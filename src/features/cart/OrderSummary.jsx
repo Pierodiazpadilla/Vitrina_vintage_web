@@ -5,13 +5,16 @@ import { formatKg } from '../../shared/dhl.js'
 import { shippingCountry } from '../../shared/whatsapp.js'
 import { paymentLabel, shippingLabel, surchargeNote } from '../../shared/labels.js'
 import { useLocale } from '../../lib/locale.jsx'
+import { courtesyText } from '../../shared/courtesies.js'
+import { courtesyLineText } from './CourtesyPicker.jsx'
 
 /** Montos del pedido: mismas reglas que el mensaje y que el cobro con Izipay (shared/orderTotals.js). */
 export { orderTotals }
 
-export default function OrderSummary({ items, paymentId, country, deliveryId, coupon = null, shipping = null }) {
+export default function OrderSummary({ items, paymentId, country, deliveryId, coupon = null, shipping = null, courtesy = null }) {
   const { t, money, total: totalText, currency, rate, lang } = useLocale()
-  const { sub, discount, base, surcharge, paymentFee, paymentFeePct, total } = orderTotals(items, paymentId, country, coupon, shipping?.pricePen)
+  const courtesyLines = courtesy?.ok ? courtesy.lines : []
+  const { sub, discount, courtesyExtra, base, surcharge, paymentFee, paymentFeePct, total } = orderTotals(items, paymentId, country, coupon, shipping?.pricePen, courtesy?.ok ? courtesy.extraTotalPen : 0)
   const priced = shipping?.pricePen != null && !shipping.exceedsMaxWeight
   const method = paymentById(paymentId)
   const note = surchargeNote(t, paymentId, surcharge)
@@ -30,6 +33,19 @@ export default function OrderSummary({ items, paymentId, country, deliveryId, co
             <span className="block whitespace-nowrap">-{currency === 'USD' ? formatUsd(toUsd(discount, rate)) : formatPen(discount)}</span>
             <span className="block whitespace-nowrap text-xs font-medium text-muted">≈ -{currency === 'USD' ? formatPen(discount) : formatUsd(toUsd(discount, rate))}</span>
           </span>
+        </div>
+      )}
+      {courtesyLines.length > 0 && (
+        <div data-testid="summary-courtesy">
+          <div className={row}>
+            <span>{t(courtesyExtra > 0 ? 'summary.courtesyExtra' : 'summary.courtesyFree')}</span>
+            <span className="notranslate whitespace-nowrap font-mono" translate="no">{courtesyExtra > 0 ? money(courtesyExtra) : t('courtesies.free')}</span>
+          </div>
+          <ul className="font-mono text-xs text-muted">
+            {courtesyLines.map((l) => (
+              <li key={l.id}>{courtesyText(l, 'title', lang)}: {courtesyLineText(t, money, l)}</li>
+            ))}
+          </ul>
         </div>
       )}
       {priced && (

@@ -8,6 +8,7 @@ import { countryLabel, deliveryLabel, deliveryMessageNote, documentLabel, paymen
 import { normalizeCode } from './coupons.js'
 import { couponDiscount } from './orderTotals.js'
 import { WHATSAPP_NUMBER, YAPE_DISPLAY } from './contact.js'
+import { courtesyText } from './courtesies.js'
 
 /** Límite práctico para que el enlace wa.me abra con el texto completo. */
 export const MAX_MESSAGE = 1800
@@ -121,6 +122,19 @@ function clientLines(c, order) {
 
 export { couponDiscount }
 
+/** Cortesías elegidas (courtesyQuote validado): qué va GRATIS y qué es adicional pagado. */
+function courtesyLines(c, order) {
+  const q = order.courtesy
+  if (!q?.ok || !q.lines?.length) return []
+  const out = ['', `*${c.t('wa.courtesies')}:*`]
+  for (const l of q.lines) {
+    const title = plainText(courtesyText(l, 'title', c.lang))
+    if (l.freeQty > 0) out.push(`- ${title} (x${l.freeQty}) — ${c.t('wa.courtesyFree')}`)
+    if (l.paidQty > 0) out.push(`- ${title} (x${l.paidQty}) — ${c.t('wa.courtesyPaid', { amount: c.money(l.unitExtraPen) })} = ${c.money(l.extraPen)}`)
+  }
+  return out
+}
+
 /**
  * Subtotal y comisión solo cuando hay recargo (PayPal) o cupón; si no, directo el total.
  * El cupón se descuenta del subtotal antes de calcular el recargo de la pasarela.
@@ -131,18 +145,20 @@ function amountLines(c, order, sub) {
   const discount = couponDiscount(order.coupon, sub)
   const priced = pricedShipping(order.shipping)
   const shipping = priced ? round2(Number(order.shipping.pricePen) || 0) : 0
-  // la pasarela cobra sobre todo el depósito: productos menos cupón más envío DHL
-  const base = round2(sub - discount + shipping)
+  const courtesyExtra = order.courtesy?.ok ? round2(Number(order.courtesy.extraTotalPen) || 0) : 0
+  // la pasarela cobra sobre todo el depósito: productos menos cupón más cortesías adicionales y envío DHL
+  const base = round2(sub - discount + courtesyExtra + shipping)
   const s = surchargeFor(order.paymentId, base, order.country)
   const total = round2(base + s.amount)
   const bold = (key) => `*${c.t(key)}:*`
   const lines = []
-  if (priced || discount > 0 || s.percent > 0 || s.fixedUsd > 0) lines.push(`${bold('wa.subtotal')} ${c.money(sub)}`)
+  if (priced || discount > 0 || courtesyExtra > 0 || s.percent > 0 || s.fixedUsd > 0) lines.push(`${bold('wa.subtotal')} ${c.money(sub)}`)
   if (discount > 0) {
     // en dólares se deja el descuento en soles como referencia, igual que el total
     const ref = c.opts.currency === 'USD' ? ` (-${formatPen(discount)})` : ''
     lines.push(`${bold('wa.coupon')} ${normalizeCode(order.coupon.code)} — -${c.money(discount)}${ref}`)
   }
+  if (courtesyExtra > 0) lines.push(`${bold('wa.courtesyExtra')} ${c.money(courtesyExtra)}`)
   if (priced) {
     lines.push(`${bold('wa.dhl')} ${shippingCountry(order.shipping, c.lang)} — ${c.money(shipping)} (${dhlWeightText(c.t, order.shipping)})`)
   }
@@ -166,7 +182,7 @@ function amountLines(c, order, sub) {
  * @param {{ lines: {product, variant, qty}[], location, country?, deliveryId, pickupPoint?,
  *           paymentId, name, phone?, email?, province?, city?, address?, addressNumber?, addressUnit?, reference?, postalCode?, docId?, agencyMode?,
  *           agency?, documentType?, documentTypeOther?, documentNumber?, acceptedPolicies: boolean, coupon?: { code, discountPen },
- *           shipping?: { name_es, name_en, pricePen } | null }} order
+ *           shipping?: { name_es, name_en, pricePen } | null, courtesy?: ReturnType<typeof courtesyQuote> }} order
  * @param {{ lang?: string, currency?: string, rate?: number }} [locale]
  */
 export function buildOrderMessage(order, locale) {
@@ -185,6 +201,7 @@ export function buildOrderMessage(order, locale) {
 
   const head = [c.t('wa.orderIntro', { brand: BRAND }), '', `*${c.t('wa.products')}:*`]
   const tail = [
+    ...courtesyLines(c, order),
     '',
     ...amountLines(c, order, sub),
     `*${c.t('wa.delivery')}:* ${deliveryText(c, order)}`,

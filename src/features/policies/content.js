@@ -138,14 +138,16 @@ export const POLICY_TABS = [
     // Las cortesías activas se cargan de la base (/admin → Cortesías); aquí solo van las condiciones generales.
     id: 'cortesias',
     label: 'Cortesías',
-    intro: 'Regalos de la tienda para coleccionistas. Estas son las cortesías disponibles ahora; cada una indica sus condiciones.',
+    intro: 'Por compras a partir de S/ 40.00. Si deseas puedes elegir GRATIS 1 póster gigante o 4 armables A4. Aplica por monto total de compra, no por colección adquirida. Son los únicos modelos.',
     blocks: [
       {
         title: 'Condiciones generales',
         items: [
-          'Las cortesías no tienen costo. Se entregan mientras haya stock y según las condiciones de cada una.',
-          'Para pedir la tuya, escríbenos por WhatsApp al +51 941 392 619 e indica cuál te interesa; te confirmamos si está disponible.',
-          'No se cambian por dinero ni por descuentos.',
+          'Aplica desde S/ 40.00 de compra en productos (sin contar envío ni comisión de tarjeta), por monto total de compra, no por colección adquirida.',
+          'Máximo 1 artículo gratis por pedido: 1 póster gigante o el pack de 4 armables A4. Son los únicos modelos.',
+          'Las unidades adicionales tienen costo extra según la tarifa vigente; si un modelo aún no tiene tarifa, el adicional queda por confirmar.',
+          'La eliges en tu carrito al llegar al monto mínimo; si luego la compra baja del mínimo, la cortesía gratis se retira.',
+          'Se entregan mientras haya stock. No se cambian por dinero ni por descuentos.',
         ],
       },
     ],
@@ -339,14 +341,16 @@ export const POLICY_TABS_EN = [
   {
     id: 'cortesias',
     label: 'Courtesy gifts',
-    intro: 'Gifts from the store for collectors. These are the ones available right now; each one lists its conditions.',
+    intro: 'On purchases from S/ 40.00. If you wish, you can choose 1 giant poster or 4 A4 build-it-yourself cutouts for FREE. It applies to the total purchase amount, not per collection purchased. These are the only models.',
     blocks: [
       {
         title: 'General conditions',
         items: [
-          'Courtesy gifts are free of charge. They are given while stock lasts and under the conditions of each one.',
-          'To request yours, message us on WhatsApp at +51 941 392 619 and tell us which one you want; we will confirm availability.',
-          'They cannot be exchanged for money or discounts.',
+          'Applies from S/ 40.00 in products (shipping and card fee not included), based on the total purchase amount, not per collection purchased.',
+          'Maximum 1 free item per order: 1 giant poster or the pack of 4 A4 cutouts. These are the only models.',
+          'Extra units have an additional cost according to the current rate; if a model has no rate yet, the extra price is to be confirmed.',
+          'You choose it in your cart once you reach the minimum amount; if the purchase later drops below the minimum, the free gift is removed.',
+          'Given while stock lasts. They cannot be exchanged for money or discounts.',
         ],
       },
     ],

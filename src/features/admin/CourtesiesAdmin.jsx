@@ -1,13 +1,16 @@
 // Cortesías: crear, editar, cambiar la foto, ordenar, activar/desactivar y eliminar (independientes o ligadas a un producto).
-import { useEffect, useState } from 'react'
+// Regla oficial: compra mínima (store_settings) y, por cortesía, precio por unidad adicional y máximo gratis.
+import { useEffect, useId, useState } from 'react'
 import { changedOrder, withSortOrder } from '../../shared/banners.js'
 import { moveItem } from '../../shared/imageList.js'
 import { useLocale } from '../../lib/locale.jsx'
 import LoadingFace from '../catalog/LoadingFace.jsx'
 import { CourtesyImage } from '../policies/CourtesyList.jsx'
 import { useAdminApi } from './adminApi.js'
+import { COURTESY_MIN_DEFAULT, COURTESY_MAX_QTY, courtesyExtraPrice, courtesyMaxFree, courtesyMinPen } from '../../shared/courtesies.js'
+import { formatPen } from '../../shared/currency.js'
 
-const EMPTY = { title_es: '', title_en: '', conditions_es: '', conditions_en: '', is_active: true }
+const EMPTY = { title_es: '', title_en: '', conditions_es: '', conditions_en: '', is_active: true, extra_price_pen: '', max_free_qty: '1' }
 const small = 'vv-btn vv-btn-ghost min-h-[44px] px-3 text-sm'
 
 const toForm = (c) => ({
@@ -16,6 +19,8 @@ const toForm = (c) => ({
   conditions_es: c.conditions_es ?? '',
   conditions_en: c.conditions_en ?? '',
   is_active: !!c.is_active,
+  extra_price_pen: c.extra_price_pen == null ? '' : String(Number(c.extra_price_pen).toFixed(2)),
+  max_free_qty: String(courtesyMaxFree(c)),
 })
 
 /** Alta (sin `courtesy`) o edición. onSave(form, file) guarda; si falla, el formulario no se pierde. */
@@ -27,6 +32,7 @@ function CourtesyForm({ courtesy, onSave, onCancel }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const heading = t(courtesy ? 'admin.courtesies.edit' : 'admin.courtesies.new')
+  const uid = useId()
   const image = preview ?? courtesy?.image_url ?? null
 
   useEffect(() => () => preview && URL.revokeObjectURL?.(preview), [preview])
@@ -82,6 +88,39 @@ function CourtesyForm({ courtesy, onSave, onCancel }) {
       </div>
       {field('title_es', t('admin.courtesies.titleEs'))}
       {field('conditions_es', t('admin.courtesies.conditions'), true)}
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div>
+          <label className="block">
+            <span className="mb-1 block text-sm font-bold">{t('admin.courtesies.extraPrice')}</span>
+            <input
+              type="text"
+              inputMode="decimal"
+              placeholder={t('courtesies.extraPending')}
+              aria-describedby={`${uid}-extra`}
+              value={form.extra_price_pen}
+              onChange={(e) => setForm((f) => ({ ...f, extra_price_pen: e.target.value }))}
+              className="vv-input font-mono"
+            />
+          </label>
+          <p id={`${uid}-extra`} className="mt-1 text-xs text-muted">{t('admin.courtesies.extraHint')}</p>
+        </div>
+        <div>
+          <label className="block">
+            <span className="mb-1 block text-sm font-bold">{t('admin.courtesies.maxFree')}</span>
+            <input
+              type="number"
+              min={1}
+              max={COURTESY_MAX_QTY}
+              step={1}
+              aria-describedby={`${uid}-max`}
+              value={form.max_free_qty}
+              onChange={(e) => setForm((f) => ({ ...f, max_free_qty: e.target.value }))}
+              className="vv-input font-mono"
+            />
+          </label>
+          <p id={`${uid}-max`} className="mt-1 text-xs text-muted">{t('admin.courtesies.maxFreeHint')}</p>
+        </div>
+      </div>
       <details className="rounded-brand bg-card" style={{ border: 'var(--border-hard)' }} open={!!(courtesy?.title_en || courtesy?.conditions_en) || undefined}>
         <summary className="flex min-h-[44px] cursor-pointer items-center px-3 text-sm font-bold">{t('admin.courtesies.english')}</summary>
         <div className="space-y-3 px-3 pb-3">
@@ -100,6 +139,56 @@ function CourtesyForm({ courtesy, onSave, onCancel }) {
         </button>
         {onCancel && <button type="button" disabled={busy} onClick={onCancel} className="vv-btn vv-btn-ghost">{t('admin.courtesies.cancel')}</button>}
       </div>
+    </form>
+  )
+}
+
+/** Compra mínima para la cortesía GRATIS (store_settings.courtesy_min_purchase_pen). */
+function CourtesyMinForm() {
+  const api = useAdminApi()
+  const { t } = useLocale()
+  const [value, setValue] = useState(null)
+  const [state, setState] = useState({ busy: false, error: null, saved: false })
+
+  useEffect(() => {
+    let alive = true
+    Promise.resolve(api.getSettings?.()).then(
+      (row) => alive && setValue(courtesyMinPen(row).toFixed(2)),
+      () => alive && setValue(COURTESY_MIN_DEFAULT.toFixed(2)),
+    )
+    return () => { alive = false }
+  }, [api])
+
+  async function submit(e) {
+    e.preventDefault()
+    setState({ busy: true, error: null, saved: false })
+    try {
+      const row = await api.updateCourtesyMin(value)
+      setValue(courtesyMinPen(row).toFixed(2))
+      setState({ busy: false, error: null, saved: true })
+    } catch (err) {
+      setState({ busy: false, error: err.message, saved: false })
+    }
+  }
+
+  return (
+    <form onSubmit={submit} className="vv-box space-y-2 p-4" aria-label={t('admin.courtesies.minLabel')}>
+      <label htmlFor="courtesy-min" className="mb-1 block font-title font-bold">{t('admin.courtesies.minLabel')}</label>
+      <div className="flex flex-wrap gap-2">
+        <input
+          id="courtesy-min"
+          type="text"
+          inputMode="decimal"
+          value={value ?? ''}
+          disabled={value == null}
+          onChange={(e) => { setValue(e.target.value); setState((s) => ({ ...s, saved: false })) }}
+          className="vv-input w-32 font-mono"
+        />
+        <button type="submit" disabled={state.busy || value == null} className="vv-btn vv-btn-primary">{t('admin.courtesies.minSave')}</button>
+      </div>
+      <p className="text-xs text-muted">{t('admin.courtesies.minHint')}</p>
+      {state.error && <p role="alert" className="text-sm font-bold">{state.error}</p>}
+      {state.saved && <p role="status" className="text-sm font-bold">{t('admin.courtesies.minSaved')}</p>}
     </form>
   )
 }
@@ -155,6 +244,8 @@ export default function CourtesiesAdmin() {
         <p className="text-sm text-muted">{t('admin.courtesies.activeCount', { n: list.filter((c) => c.is_active).length })}</p>
       </div>
 
+      <CourtesyMinForm />
+
       <CourtesyForm
         onSave={async (form, file) => {
           const created = await api.createCourtesy({ ...form, sort_order: nextOrder }, file)
@@ -189,6 +280,10 @@ export default function CourtesiesAdmin() {
                     <div className="min-w-0 flex-1">
                       <p className="font-mono text-xs text-muted">
                         #{i + 1} · {t(c.is_active ? 'admin.courtesies.active' : 'admin.courtesies.inactive')} · {c.product ? t('admin.courtesies.linked', { code: c.product.code }) : t('admin.courtesies.independent')}
+                      </p>
+                      <p className="font-mono text-xs" data-testid={`courtesy-rule-${i}`}>
+                        {courtesyExtraPrice(c) != null ? t('admin.courtesies.extraShort', { amount: formatPen(courtesyExtraPrice(c)) }) : t('courtesies.extraPending')}
+                        {' · '}{t('admin.courtesies.maxFreeShort', { n: courtesyMaxFree(c) })}
                       </p>
                       <p className="break-words font-title font-semibold leading-snug">{c.title_es}</p>
                       <p className="whitespace-pre-line break-words text-sm text-muted">{c.conditions_es || t('admin.courtesies.noConditions')}</p>

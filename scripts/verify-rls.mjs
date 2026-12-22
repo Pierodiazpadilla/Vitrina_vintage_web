@@ -259,7 +259,7 @@ for (const [fn, args] of [
 
 // ─────────────── courtesies: lectura pública solo de activas, escritura solo is_admin() ───────────────
 async function checkCourtesies(client, who) {
-  const read = await client.from('courtesies').select('id, is_active, sort_order')
+  const read = await client.from('courtesies').select('id, is_active, sort_order, extra_price_pen, max_free_qty')
   if (read.error) return failures.push(`${who}: select de courtesies devolvió error: ${read.error.message}`)
   if (read.data.some((c) => !c.is_active)) failures.push(`${who} ve cortesías inactivas`)
   // inactiva: si la RLS fallara, no llegaría a verse en la tienda
@@ -273,7 +273,19 @@ async function checkCourtesies(client, who) {
   }
   const del = await client.from('courtesies').delete().eq('title_es', 'RLS-TEST').select('id')
   if (who === 'anon' ? !del.error : del.data?.length) failures.push(`${who} pudo borrar en courtesies`)
+  if (sample) {
+    // precio adicional: un id real con su mismo valor; si la RLS fallara, nada cambia
+    const price = await client.from('courtesies').update({ extra_price_pen: sample.extra_price_pen, max_free_qty: sample.max_free_qty }).eq('id', sample.id).select('id')
+    if (!price.error && price.data?.length) failures.push(`${who} pudo cambiar el precio adicional de una cortesía`)
+  }
 }
+
+// Compra mínima de la cortesía: lectura pública (la usa el carrito), escritura solo admin
+const courtesyMin = await supabase.from('store_settings').select('courtesy_min_purchase_pen').eq('id', 1).maybeSingle()
+if (courtesyMin.error) failures.push(`select de courtesy_min_purchase_pen devolvió error: ${courtesyMin.error.message}`)
+else if (!(Number(courtesyMin.data?.courtesy_min_purchase_pen) >= 0)) failures.push('store_settings.courtesy_min_purchase_pen no es válido')
+const courtesyMinUpdate = await supabase.from('store_settings').update({ courtesy_min_purchase_pen: 0 }).eq('id', 1).select('id')
+if (!courtesyMinUpdate.error && courtesyMinUpdate.data?.length) failures.push('anon pudo cambiar la compra mínima de la cortesía')
 await checkCourtesies(supabase, 'anon')
 
 // Opcional: con una cuenta de cliente de prueba (NO admin) se revisan las políticas de authenticated.

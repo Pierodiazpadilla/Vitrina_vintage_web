@@ -80,7 +80,7 @@ describe('Accesos a Cortesías', () => {
     const { unmount } = open('/')
     const strip = screen.getByTestId('courtesy-strip')
     expect(strip).toHaveAttribute('href', '/politicas#cortesias')
-    expect(strip).toHaveTextContent('Solicita gratis tu cortesía')
+    expect(strip).toHaveTextContent('Elige tu cortesía GRATIS')
     expect(strip).toHaveTextContent('Ver condiciones')
     expect(screen.getByTestId('explore').compareDocumentPosition(strip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(strip.compareDocumentPosition(document.getElementById('catalogo')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()

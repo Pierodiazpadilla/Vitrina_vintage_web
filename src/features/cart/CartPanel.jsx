@@ -26,6 +26,9 @@ import { IconClose, IconTrash, IconWhatsApp } from '../layout/icons.jsx'
 import { isOnlinePayment, shippingData } from '../../shared/checkoutRules.js'
 import IzipayCheckout, { IzipayReceipt } from './IzipayCheckout.jsx'
 import { cancelIzipayPayment, createIzipayPayment } from './izipayClient.js'
+import CourtesyPicker, { useCourtesyPicks } from './CourtesyPicker.jsx'
+import { useCourtesies } from '../../lib/courtesies.js'
+import { courtesyMinPen, courtesyQuote } from '../../shared/courtesies.js'
 
 const DRAFT_KEY = 'vv:checkout:v2'
 const LEGACY_DRAFT_KEY = 'vv:checkout:v1'
@@ -178,6 +181,26 @@ export default function CartPanel() {
       () => setBookNotice(t('address.saveError')),
     )
   }
+  const { courtesies, loading: courtesiesLoading } = useCourtesies()
+  const courtesyPicks = useCourtesyPicks()
+  const [courtesyNotice, setCourtesyNotice] = useState(null)
+  const minPen = courtesyMinPen(settings)
+  const courtesyQuoteState = courtesyQuote(courtesyPicks.picks, courtesies, { productsPen: subtotal(items), minPen })
+  const { picks, setPicks } = courtesyPicks
+  // Si la compra baja del mínimo, se retira la cortesía elegida y se avisa; una cortesía que ya no está activa se quita.
+  useEffect(() => {
+    if (loading || !picks.length) return
+    if (subtotal(items) < minPen) {
+      setPicks([])
+      if (items.length) setCourtesyNotice(t('cart.courtesy.removed'))
+      return
+    }
+    if (!courtesiesLoading) {
+      const kept = picks.filter((p) => courtesies.some((c) => c.id === p.id))
+      if (kept.length !== picks.length) setPicks(kept)
+    }
+  })
+  useEffect(() => { if (courtesyQuoteState.eligible) setCourtesyNotice(null) }, [courtesyQuoteState.eligible])
   const couponState = useCoupon(subtotal(items), {
     validateCoupon: customer.validateCoupon,
     userId: customer.user?.id ?? null,
@@ -191,8 +214,12 @@ export default function CartPanel() {
   const shipping = dhlQuote({ rates, zoneRates, settings, exchangeRate: options.rate, lines: items, ...form })
   // más de 25 kg: carga pesada, se coordina por WhatsApp (sin cobro automático)
   if (items.length && shipping?.exceedsMaxWeight && isOnlinePayment(form.paymentId)) missing.push(t('missing.dhlHeavy'))
+  // Cortesía: GRATIS desde la compra mínima (monto de productos en soles, sin envío ni comisión); adicionales pagados
+  const productsPen = subtotal(items)
+  if (items.length && !courtesyQuoteState.ok) missing.push(t('missing.courtesy'))
+  const courtesyExtra = courtesyQuoteState.ok ? courtesyQuoteState.extraTotalPen : 0
   const ready = missing.length === 0
-  const totals = orderTotals(items, form.paymentId, form.country, coupon, shipping?.pricePen)
+  const totals = orderTotals(items, form.paymentId, form.country, coupon, shipping?.pricePen, courtesyExtra)
   const online = isOnlinePayment(form.paymentId)
 
   function payErrorText(e) {
@@ -224,6 +251,7 @@ export default function CartPanel() {
           acceptedPolicies: form.acceptedPolicies,
         },
         couponCode: coupon?.code ?? null,
+        courtesies: courtesyPicks.picks,
         currency: options.currency,
         lang: options.lang,
       })
@@ -244,6 +272,7 @@ export default function CartPanel() {
     setPay({ phase: 'idle', session: null, error: null })
     clear()
     couponState.remove()
+    courtesyPicks.reset()
   }
 
   const message = ready
@@ -262,6 +291,7 @@ export default function CartPanel() {
         acceptedPolicies: form.acceptedPolicies,
         shipping,
         coupon: coupon ? { code: coupon.code, discountPen: coupon.discountPen } : null,
+        courtesy: courtesyQuoteState,
       }, options)
     : null
 
@@ -314,7 +344,7 @@ export default function CartPanel() {
                 <a href={waLink(message ?? '')} target="_blank" rel="noopener noreferrer" className="vv-btn vv-btn-primary">
                   <IconWhatsApp /> {t('cart.reopen')}
                 </a>
-                <button type="button" className="vv-btn vv-btn-ghost" onClick={() => { clear(); couponState.remove(); setSent(false); closePanel() }}>
+                <button type="button" className="vv-btn vv-btn-ghost" onClick={() => { clear(); couponState.remove(); courtesyPicks.reset(); setSent(false); closePanel() }}>
                   {t('cart.clear')}
                 </button>
               </div>
@@ -374,9 +404,18 @@ export default function CartPanel() {
                 ) : null}
               />
               <CouponBox state={couponState} onNavigateAway={closePanel} />
+              <CourtesyPicker
+                courtesies={courtesies}
+                picks={courtesyPicks.picks}
+                onQty={courtesyPicks.setQty}
+                quote={courtesyQuoteState}
+                productsPen={productsPen}
+                minPen={minPen}
+                notice={courtesyNotice}
+              />
               <div className="vv-box p-4">
                 <h3 className="mb-2 font-title text-base font-bold">{t('cart.summary')}</h3>
-                <OrderSummary items={items} paymentId={form.paymentId} country={form.country} deliveryId={form.deliveryId} coupon={coupon} shipping={shipping} />
+                <OrderSummary items={items} paymentId={form.paymentId} country={form.country} deliveryId={form.deliveryId} coupon={coupon} shipping={shipping} courtesy={courtesyQuoteState} />
               </div>
             </>
           )}
