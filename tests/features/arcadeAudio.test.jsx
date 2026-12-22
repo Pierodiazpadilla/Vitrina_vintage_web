@@ -186,7 +186,7 @@ describe('Vin', () => {
     vi.spyOn(Math, 'random').mockReturnValue(0) // la comida, lejos de su camino
     vi.useFakeTimers()
     render(<Arcade />)
-    expect(screen.getByTestId('vin-bar')).toHaveTextContent('VIN')
+    expect(screen.queryByTestId('vin-name-label')).toBeNull() // en el menú Vin ya se presenta: sin la etiqueta VIN
     expect([mood(), line()]).toEqual(['hello', '¡Hola! Soy Vin'])
     expect(contexts).toHaveLength(0) // cargar no suena
     fireEvent.click(screen.getByTestId('arcade-game-snake'))

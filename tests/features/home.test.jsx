@@ -179,7 +179,7 @@ describe('Consola de minijuegos', () => {
     const hero = screen.getByTestId('hero')
     await within(hero).findByTestId('arcade')
     expect(within(hero).getAllByTestId(/^arcade-game-/)).toHaveLength(8)
-    expect(within(hero).getByRole('heading', { name: 'MINIJUEGOS' })).toBeInTheDocument()
+    expect(within(hero).getByRole('heading', { name: '¡DIVIRTÁMONOS!' })).toBeInTheDocument()
     expect(screen.queryByText('NUEVOS INGRESOS')).toBeNull()
     expect(within(hero).queryByRole('button', { name: 'JUGAR' })).toBeNull()
     expect(within(hero).queryByRole('button', { name: 'COLECCIONAR' })).toBeNull()

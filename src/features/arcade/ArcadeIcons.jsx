@@ -30,7 +30,22 @@ const ART = {
   coin: <><path fill={N} d="M5 1h6v1h2v2h1v8h-1v2h-2v1H5v-1H3v-2H2V4h1V2h2z" /><path fill={A} d="M5 2h6v2h2v8h-2v2H5v-2H3V4h2z" /><path fill={N} d="M7 4h2v8H7z" /></>,
   mine: <><path fill={N} d="M7 1h2v2h2v1h1v1h1v2h2v2h-2v2h-1v1h-1v1H9v2H7v-2H5v-1H4v-1H3V9H1V7h2V5h1V4h1V3h2z" /><path fill={W} d="M5 5h2v2H5z" /></>,
   flag: <><path fill={N} d="M4 1h2v12h3v2H2v-2h2z" /><path fill={A} d="M6 2h4v1h3v3h-3v1H6z" /></>,
-  snake: <path fill={M} stroke={N} d="M2 2h8v5H5v2h9v5H2v-3h8v-1H2V5h5V5H2z" />,
+  // gusanito de segmentos (cola afinada abajo) que sube hasta la cabeza y saca la lengua hacia la manzana
+  snake: (
+    <>
+      <path fill={N} d="M2 11h10V7h4v8H2v-1H1v-2h1z" />
+      <path fill={M} d="M2 12h2v2H2zM5 12h3v2H5zM9 12h3v2H9zM13 11h2v3h-2zM13 8h2v2h-2z" />
+      <path fill={N} d="M8 1h8v7H8z" />
+      <path fill={M} d="M9 2h6v5H9z" />
+      <path fill={W} d="M10 3h2v2h-2z" />
+      <path fill={N} d="M10 3h1v1h-1zM9 6h2v1H9z" />
+      <path fill={C} d="M6 6h2v1H6z" />
+      <path fill={N} d="M3 2h1v2H3z" />
+      <path fill={M} d="M4 2h1v1H4z" />
+      <path fill={C} d="M1 4h2v1h1V4h2v4H5v1H2V8H1z" />
+      <path fill={W} d="M2 5h1v1H2z" />
+    </>
+  ),
   blocks: <><path fill={T} stroke={N} d="M1.5 9.5h4v4h-4zM5.5 9.5h4v4h-4zM9.5 9.5h4v4h-4z" /><path fill={A} stroke={N} d="M5.5 5.5h4v4h-4z" /></>,
   pairs: <><path fill={C} stroke={N} d="M1.5 2.5h8v10h-8z" /><path fill={W} stroke={N} d="M6.5 4.5h8v10h-8z" /><path fill={N} d="M8 8h1v1H8zM12 8h1v1h-1z" /></>,
   bricks: <><path fill={C} stroke={N} d="M1.5 2.5h6v3h-6zM8.5 2.5h6v3h-6z" /><path fill={A} stroke={N} d="M4.5 6.5h6v3h-6z" /><path fill={N} d="M7 10h2v2H7zM4 13h8v2H4z" /></>,
@@ -48,7 +63,7 @@ const ART = {
 }
 
 export default function ArcadeIcon({ name, className = '' }) {
-  return <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false" shapeRendering="crispEdges" className={className}>{ART[name]}</svg>
+  return <svg viewBox="0 0 16 16" data-icon={name} aria-hidden="true" focusable="false" shapeRendering="crispEdges" className={className}>{ART[name]}</svg>
 }
 
 /** Comida del Gusanito, por `food.kind`. */

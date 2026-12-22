@@ -219,7 +219,7 @@ export default function ArcadeFrame({
   return (
     <>
       <div className="rounded-[8px] rounded-br-[20px] bg-navy p-2.5">
-        <VinBar />
+        <VinBar showName={status !== 'menu'} />
         <div className="vv-arc-hud mb-2 h-11 text-card lg:h-9">
           <div className="flex h-full items-center justify-between gap-1.5">{hud}</div>
         </div>

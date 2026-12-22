@@ -16,9 +16,19 @@ export const cleanAlias = (value) => Array.from(oneLine(value)).slice(0, ALIAS_M
  */
 export function getAccountLabel({ user, profile, t }) {
   if (!user) return t('nav.guest')
+  return getPlayerName({ user, profile }) || oneLine(user.email).split('@')[0] || t('nav.account')
+}
+
+/**
+ * Cómo llamar a quien tiene la sesión (saludo de la consola): alias → primer nombre del perfil → primer nombre de los
+ * datos de acceso, que cubre el rato en que el perfil aún no carga. Sin sesión, o sin ninguno de esos, '' (el correo no
+ * se usa: no es un nombre).
+ */
+export function getPlayerName({ user, profile }) {
+  if (!user) return ''
   const meta = user.user_metadata ?? {}
   const firstName = [profile?.full_name, meta.full_name, meta.name].map((n) => oneLine(n).split(' ')[0]).find(Boolean)
-  return cleanAlias(profile?.alias) || firstName || oneLine(user.email).split('@')[0] || t('nav.account')
+  return cleanAlias(profile?.alias) || firstName || ''
 }
 
 /** Busca por nombre, correo o teléfono (sin tildes ni mayúsculas). */

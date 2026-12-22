@@ -1019,6 +1019,8 @@ export default {
 
   // Minijuegos de la consola
   'arcade.title': 'MINIJUEGOS',
+  'arcade.fun': '¡DIVIRTÁMONOS!',
+  'arcade.funName': ({ name }) => `¡DIVIRTÁMONOS ${name}!`,
   'arcade.loading': 'Vin está preparando los minijuegos',
   'arcade.sound': 'Sonido',
   'arcade.mute': 'Silenciar',
@@ -1028,6 +1030,7 @@ export default {
   'arcade.vin.hello': '¡Hola! Soy Vin',
   'arcade.vin.cheer': '¡Tú puedes!',
   'arcade.vin.go': '¡Vamos!',
+  'arcade.vin.goName': ({ name }) => `¡Vamos, ${name}!`,
   'arcade.vin.wait': 'Aquí te espero',
   'arcade.vin.yum': '¡Qué rico!',
   'arcade.vin.wow': '¡Increíble!',
@@ -1038,7 +1041,7 @@ export default {
   'arcade.vin.win': '¡Lo lograste!',
   'arcade.vin.record': '¡Qué récord!',
   'arcade.unavailable': 'No pudimos cargar los minijuegos. Revisa tu conexión y vuelve a intentar.',
-  'arcade.pick': 'Elige un juego con Vin',
+  'arcade.pick': '¡Elige un juego y empecemos!',
   'arcade.choose': 'Jugar',
   'arcade.snake': 'Gusanito',
   'arcade.mines': 'Buscaminas',

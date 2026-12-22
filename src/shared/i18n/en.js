@@ -1090,6 +1090,8 @@ export default {
 
   // Console minigames
   'arcade.title': 'MINIGAMES',
+  'arcade.fun': "LET'S HAVE FUN!",
+  'arcade.funName': ({ name }) => `LET'S HAVE FUN ${name}!`,
   'arcade.loading': 'Vin is getting the minigames ready',
   'arcade.sound': 'Sound',
   'arcade.mute': 'Mute',
@@ -1099,6 +1101,7 @@ export default {
   'arcade.vin.hello': "Hi! I'm Vin",
   'arcade.vin.cheer': 'You got this!',
   'arcade.vin.go': "Let's go!",
+  'arcade.vin.goName': ({ name }) => `Let's go, ${name}!`,
   'arcade.vin.wait': "I'll wait here",
   'arcade.vin.yum': 'Yummy!',
   'arcade.vin.wow': 'Amazing!',
@@ -1109,7 +1112,7 @@ export default {
   'arcade.vin.win': 'You did it!',
   'arcade.vin.record': 'Top score!',
   'arcade.unavailable': 'We could not load the minigames. Check your connection and try again.',
-  'arcade.pick': 'Pick a game with Vin',
+  'arcade.pick': "Pick a game and let's start!",
   'arcade.choose': 'Play',
   'arcade.snake': 'Snake',
   'arcade.mines': 'Minesweeper',

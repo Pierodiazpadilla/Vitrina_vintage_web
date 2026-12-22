@@ -8,7 +8,12 @@ export const CARS_PER_LEVEL = 12
 export const CAR_POINTS = 10
 export const TURBO = 1.7
 
-export const roadSpeed = (level) => Math.min(1.15, 0.5 + (level - 1) * 0.07)
+/** Desde el nivel 1 ya va ágil (antes partía en 0,5); sube parejo hasta el mismo tope de siempre. */
+export const START_SPEED = 0.72
+export const MAX_SPEED = 1.15
+export const roadSpeed = (level) => Math.min(MAX_SPEED, START_SPEED + (level - 1) * 0.055)
+/** Probabilidad de que una fila traiga dos autos en vez de uno: ya en el nivel 1 hay filas dobles. */
+export const doubleChance = (level) => Math.min(0.75, 0.38 + (level - 1) * 0.06)
 
 export const newRoad = () => ({ lane: 1, cars: [], travel: ROW_GAP, safe: 1, offset: 0, passed: 0, level: 1, score: 0, lives: LIVES, status: 'playing' })
 
@@ -20,7 +25,7 @@ export const toLane = (state, lane) => (
 export function trafficRow(safe, level, rng = Math.random) {
   const free = Math.min(LANES - 1, Math.max(0, safe + Math.floor(rng() * 3) - 1))
   const others = [0, 1, 2, 3].filter((l) => l !== free)
-  const count = rng() < Math.min(0.75, 0.25 + level * 0.08) ? 2 : 1
+  const count = rng() < doubleChance(level) ? 2 : 1
   while (others.length > count) others.splice(Math.floor(rng() * others.length), 1)
   return { safe: free, cars: others.map((lane) => ({ lane, y: -CAR.h, kind: Math.floor(rng() * 3) })) }
 }

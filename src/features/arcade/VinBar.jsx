@@ -1,8 +1,11 @@
 // Barra superior de la consola: Vin (la mascota activa de la tienda) reaccionando, y el volumen a la mano.
 import { memo, useContext } from 'react'
+import { useCustomer } from '../../lib/customer.jsx'
 import { useLocale } from '../../lib/locale.jsx'
+import { getPlayerName } from '../../shared/customers.js'
 import { ArcadeShell } from './ArcadeFrame.jsx'
 import Mascot from './Mascot.jsx'
+import NamedLine from './NamedLine.jsx'
 import { isSilent, setVolume, toggleMuted, useAudioSettings } from './retroAudio.js'
 import { cue, useVin } from './vin.js'
 
@@ -59,15 +62,21 @@ function VolumeControl() {
 /** memo: los juegos en movimiento repintan el marco en cada cuadro y la barra no cambia. */
 export default memo(VinBar)
 
-function VinBar() {
+/** showName: en el menú Vin ya se presenta ("¡Hola! Soy Vin"), así que la etiqueta VIN sobra; en las partidas, sí va. */
+function VinBar({ showName = true }) {
   const { t } = useLocale()
   const { mood, line, n } = useVin()
+  // mismo nombre que el botón de cuenta (alias → primer nombre); cambia solo al entrar, salir o editar el alias
+  const { user, profile } = useCustomer()
+  const name = getPlayerName({ user, profile })
   return (
     <div className="mb-1.5 flex h-9 items-center gap-2 text-card" data-testid="vin-bar">
       <Mascot key={n} mood={mood} className="vv-arc-vin h-10 w-10 shrink-0 lg:h-9 lg:w-9 2xl:h-10 2xl:w-10" />
       <p className="min-w-0 flex-1 leading-none">
-        <span className="block font-display text-[11px] lg:hidden 2xl:block">{t('arcade.vin.name')}</span>
-        <span className="mt-1 line-clamp-1 text-xs font-bold leading-tight lg:mt-0 lg:line-clamp-2 lg:text-[11px] 2xl:mt-1 2xl:line-clamp-1 2xl:text-xs" data-testid="vin-line">{t(`arcade.vin.${line}`)}</span>
+        {showName && <span className="block font-display text-[11px] lg:hidden 2xl:block" data-testid="vin-name-label">{t('arcade.vin.name')}</span>}
+        {line === 'go' && name
+          ? <NamedLine textKey="arcade.vin.goName" name={name} testId="vin-line" nameTestId="vin-name" className={`${showName ? 'mt-1 lg:mt-0 2xl:mt-1' : ''} text-xs font-bold leading-tight lg:text-[11px] 2xl:text-xs`} />
+          : <span className={`${showName ? 'mt-1 lg:mt-0 2xl:mt-1' : ''} line-clamp-1 text-xs font-bold leading-tight lg:line-clamp-2 lg:text-[11px] 2xl:line-clamp-1 2xl:text-xs`} data-testid="vin-line">{t(`arcade.vin.${line}`)}</span>}
       </p>
       <VolumeControl />
     </div>

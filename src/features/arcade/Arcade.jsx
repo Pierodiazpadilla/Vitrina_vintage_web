@@ -1,8 +1,11 @@
 // Minijuegos de la consola. Este módulo (y todo lo que importa) va en su propio archivo, aparte del de la tienda.
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCustomer } from '../../lib/customer.jsx'
 import { useLocale } from '../../lib/locale.jsx'
+import { getPlayerName } from '../../shared/customers.js'
 import ArcadeFrame, { ArcadeShell } from './ArcadeFrame.jsx'
 import ArcadeIcon, { GAME_ICONS } from './ArcadeIcons.jsx'
+import NamedLine from './NamedLine.jsx'
 import { PadButton, SAME_TAP_MS } from './PadButton.jsx'
 import BlocksGame from './BlocksGame.jsx'
 import BricksGame from './BricksGame.jsx'
@@ -34,6 +37,10 @@ function Menu({ selected, onSelect, onPlay }) {
   const { t } = useLocale()
   const { id: current, unit } = GAMES[selected]
   const record = readRecord(current)
+  // mismo nombre que el saludo de Vin y el botón de cuenta (sin caer al correo)
+  const { user, profile } = useCustomer()
+  const name = getPlayerName({ user, profile })
+  const titleClass = 'justify-center font-display text-lg leading-none lg:text-base'
   return (
     <ArcadeFrame
       status="menu"
@@ -42,7 +49,9 @@ function Menu({ selected, onSelect, onPlay }) {
       actionLabel={t('arcade.choose')}
       hud={(
         <div className="min-w-0 flex-1 text-center">
-          <h2 className="font-display text-lg leading-none lg:text-base">{t('arcade.title')}</h2>
+          {name
+            ? <NamedLine as="h2" textKey="arcade.funName" name={name} upper className={titleClass} testId="arcade-menu-title" nameTestId="arcade-menu-name" />
+            : <h2 className={titleClass.replace('justify-center ', '')} data-testid="arcade-menu-title">{t('arcade.fun')}</h2>}
           <p className="mt-1 truncate font-body text-xs leading-none" data-testid="arcade-menu-line">{record ? `${t(`arcade.${current}`)} · ${t('arcade.record', { value: t(unit, { n: record }) })}` : t('arcade.pick')}</p>
         </div>
       )}
