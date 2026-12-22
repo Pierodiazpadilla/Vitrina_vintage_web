@@ -5,6 +5,7 @@ import { safeStorage } from '../../lib/storage.js'
 /** high: gana el puntaje más alto; low: menos segundos o menos movimientos. */
 export const RECORD_KIND = {
   snake: 'high', blocks: 'high', mines: 'low', memory: 'low', bricks: 'high', road: 'high', defense: 'high', duel: 'high',
+  tanks: 'high', cross: 'high', jump: 'high',
 }
 export const recordKey = (game) => `vv:arcade:${game}`
 

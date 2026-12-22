@@ -16,6 +16,30 @@ const car = (color, mine = false) => (
   </>
 )
 
+/** Tanque visto desde arriba, con el cañón hacia arriba (se gira con CSS según hacia dónde mira). */
+const tank = (color) => (
+  <>
+    <path fill={N} d="M1 3h4v12H1zM11 3h4v12h-4z" />
+    <path fill={W} opacity="0.6" d="M2 5h2v1H2zM2 8h2v1H2zM2 11h2v1H2zM12 5h2v1h-2zM12 8h2v1h-2zM12 11h2v1h-2z" />
+    <path fill={color} d="M5 4h6v10H5z" />
+    <path fill={N} d="M6 7h4v4H6zM7 0h2v7H7z" />
+    <path fill={W} d="M7 8h1v1H7z" />
+  </>
+)
+
+/** Sobre de figuritas volador (Salto con Vin): dos cuadros de aleteo. */
+const flyer = (wingsUp) => (
+  <>
+    <path fill={N} d="M4 3h8v11H4z" />
+    <path fill={C} d="M5 4h6v9H5z" />
+    <path fill={A} d="M5 4h6v2H5zM5 11h6v2H5z" />
+    <path fill={W} d="M6 7h1v1H6zM9 7h1v1H9z" />
+    {wingsUp
+      ? <><path fill={N} d="M0 2h4v1H3v1H2v1H0zM12 2h4v3h-2V4h-1V3h-1z" /><path fill={W} d="M1 3h2v1H1zM13 3h2v1h-2z" /></>
+      : <><path fill={N} d="M0 8h2v1h1v1h1v1H0zM14 8h2v3h-4v-1h1V9h1z" /><path fill={W} d="M1 9h1v1H1zM14 9h1v1h-1z" /></>}
+  </>
+)
+
 const ART = {
   // sobre de figuritas
   pack: <><path fill={N} d="M3 1h10v14H3z" /><path fill={A} d="M4 2h8v2H4zM4 12h8v2H4z" /><path fill={C} d="M4 5h8v6H4z" /><path fill={W} d="M6 7h1v1H6zM9 7h1v1H9z" /></>,
@@ -56,6 +80,29 @@ const ART = {
   foeA: <path fill={C} fillRule="evenodd" d="M4 2h8v2h2v3h2v5h-3v2h-3v-2H6v2H3v-2H0V7h2V4h2zM4 6v3h2V6zM10 6v3h2V6z" />,
   foeB: <path fill={A} fillRule="evenodd" d="M2 1h3v2h6V1h3v4h2v6h-2v4h-3v-3H5v3H2v-4H0V5h2zM4 6v3h3V6zM9 6v3h3V6z" />,
   foeC: <path fill={M} fillRule="evenodd" d="M6 1h4v2h3v3h3v5h-4v3H9v-2H7v2H4v-3H0V6h3V3h3zM5 6v3h2V6zM9 6v3h2V6z" />,
+  // Tanques: el tuyo turquesa, los enemigos coral, y la explosión
+  tankMe: tank(T),
+  tankFoe: tank(C),
+  boom: <><path fill={C} d="M6 1h4v3h2V2h2v2h-2v2h3v4h-3v2h2v2h-2v-2h-2v3H6v-3H4v2H2v-2h2v-2H1V6h3V4H2V2h2v2h2z" /><path fill={A} d="M6 4h4v2h2v4h-2v2H6v-2H4V6h2z" /><path fill={W} d="M7 6h2v4H7zM6 7h4v2H6z" /></>,
+  // Barreras: dos muros con su abertura y el bloque esperando abajo
+  cross: <><path fill={C} stroke={N} d="M.5 1.5h6v3h-6zM10.5 1.5h5v3h-5zM.5 6.5h2v3h-2zM6.5 6.5h9v3h-9z" /><path fill={W} d="M8 2h1v1H8zM8 4h1v1H8zM4 7h1v1H4zM4 9h1v1H4z" /><path fill={M} stroke={N} d="M2.5 11.5h4v4h-4z" /><path fill={N} d="M5 13h1v1H5z" /></>,
+  // Salto con Vin: la consola del logo saltando un cactus
+  jump: (
+    <>
+      <path fill={N} d="M0 15h16v1H0z" />
+      <path fill={N} d="M10 6h4v9h-4zM8 9h3v4h-3zM8 11h3v3h-3zM13 7h3v4h-3zM13 9h3v3h-3z" />
+      <path fill={M} d="M11 7h2v8h-2zM9 10h1v3h-1zM9 12h2v1h-2zM14 8h1v3h-1zM13 10h2v1h-2z" />
+      <path fill={N} d="M1 1h7v9H1z" />
+      <path fill={T} d="M2 2h5v7H2z" />
+      <path fill={W} d="M3 3h3v3H3z" />
+      <path fill={N} d="M3 4h1v1H3zM5 4h1v1H5zM3 7h1v1H3zM5 7h1v1H5z" />
+      <path fill={A} d="M1 12h1v1H1zM3 13h1v1H3zM6 12h1v1H6z" />
+    </>
+  ),
+  cactus: <><path fill={N} d="M6 0h4v1h1v6h2V3h3v7h-1v1h-4v5H5v-6H1V5h3v3h1V1h1z" /><path fill={M} d="M7 1h2v1h1v14H6V2h1zM2 6h1v3h3v1H2zM14 4h1v5h-1v1h-4V8h4z" /><path fill={W} opacity="0.6" d="M7 3h1v2H7zM7 8h1v2H7z" /></>,
+  cactus2: <><path fill={N} d="M2 2h4v14h-4zM0 5h3v4h-3zM0 7h3v3h-3zM5 3h3v4h-3zM5 5h3v3h-3zM10 6h4v10h-4zM8 9h3v4h-3zM8 11h3v3h-3zM13 7h3v4h-3zM13 9h3v3h-3z" /><path fill={M} d="M3 3h2v13h-2zM1 6h1v3h-1zM1 8h2v1h-2zM6 4h1v3h-1zM5 6h2v1h-2zM11 7h2v9h-2zM9 10h1v3h-1zM9 12h2v1h-2zM14 8h1v3h-1zM13 10h2v1h-2z" /></>,
+  flyerUp: flyer(true),
+  flyerDown: flyer(false),
   carMe: car(T, true),
   carCoral: car(C),
   carAmber: car(A),
@@ -71,4 +118,7 @@ export const FOOD_ICONS = ['pack', 'sticker', 'card']
 /** Respaldo de cada cara de Memoria. */
 export const FACE_ICONS = ['console', 'star', 'pack', 'heart', 'bolt', 'coin', 'card', 'sticker']
 /** Ícono de cada juego en el menú. */
-export const GAME_ICONS = { snake: 'snake', mines: 'mine', blocks: 'blocks', memory: 'pairs', bricks: 'bricks', road: 'road', defense: 'defense', duel: 'duel' }
+export const GAME_ICONS = {
+  snake: 'snake', mines: 'mine', blocks: 'blocks', memory: 'pairs', bricks: 'bricks', road: 'road', defense: 'defense', duel: 'duel',
+  tanks: 'tankMe', cross: 'cross', jump: 'jump',
+}

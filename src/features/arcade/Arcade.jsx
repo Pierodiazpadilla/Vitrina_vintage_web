@@ -9,13 +9,16 @@ import NamedLine from './NamedLine.jsx'
 import { PadButton, SAME_TAP_MS } from './PadButton.jsx'
 import BlocksGame from './BlocksGame.jsx'
 import BricksGame from './BricksGame.jsx'
+import CrossGame from './CrossGame.jsx'
 import DefenseGame from './DefenseGame.jsx'
 import DuelGame from './DuelGame.jsx'
+import JumpGame from './JumpGame.jsx'
 import MemoryGame from './MemoryGame.jsx'
 import MinesGame from './MinesGame.jsx'
 import RoadGame from './RoadGame.jsx'
 import SnakeGame from './SnakeGame.jsx'
-import { moveCursor } from './hooks.js'
+import TanksGame from './TanksGame.jsx'
+import { moveMenu } from './hooks.js'
 import { readRecord } from './records.js'
 import { keepAudioAwake } from './retroAudio.js'
 import { cue, resetVin } from './vin.js'
@@ -30,8 +33,15 @@ export const GAMES = [
   { id: 'road', Game: RoadGame, unit: 'arcade.pts' },
   { id: 'defense', Game: DefenseGame, unit: 'arcade.pts' },
   { id: 'duel', Game: DuelGame, unit: 'arcade.levelN' },
+  { id: 'tanks', Game: TanksGame, unit: 'arcade.pts' },
+  { id: 'cross', Game: CrossGame, unit: 'arcade.pts' },
+  { id: 'jump', Game: JumpGame, unit: 'arcade.pts' },
 ]
-const MENU_COLS = 2
+/** 3 columnas: con 11 juegos quedan 4 filas y la última (2 teclas) va centrada. */
+export const MENU_COLS = 3
+/** La grilla real tiene 6 columnas finas (cada tecla ocupa 2): así una fila incompleta se puede centrar. */
+const lastRowStart = (GAMES.length % MENU_COLS) ? GAMES.length - (GAMES.length % MENU_COLS) : -1
+const centered = (i) => (i === lastRowStart ? { gridColumnStart: MENU_COLS - (GAMES.length % MENU_COLS) + 1 } : undefined)
 
 function Menu({ selected, onSelect, onPlay }) {
   const { t } = useLocale()
@@ -44,7 +54,7 @@ function Menu({ selected, onSelect, onPlay }) {
   return (
     <ArcadeFrame
       status="menu"
-      onDir={(dir) => onSelect(moveCursor(selected, dir, MENU_COLS, GAMES.length / MENU_COLS))}
+      onDir={(dir) => onSelect(moveMenu(selected, dir, GAMES.length, MENU_COLS))}
       onAction={() => onPlay(selected)}
       actionLabel={t('arcade.choose')}
       hud={(
@@ -56,9 +66,9 @@ function Menu({ selected, onSelect, onPlay }) {
         </div>
       )}
     >
-      <ul className="vv-arc-menu absolute inset-0 grid grid-cols-2 grid-rows-4 gap-1.5 p-1.5">
+      <ul className="vv-arc-menu absolute inset-0 grid gap-1.5 p-1.5" style={{ gridTemplateColumns: `repeat(${MENU_COLS * 2}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${Math.ceil(GAMES.length / MENU_COLS)}, minmax(0, 1fr))` }}>
         {GAMES.map(({ id }, i) => (
-          <li key={id} className="min-h-0 min-w-0">
+          <li key={id} className="col-span-2 min-h-0 min-w-0" style={centered(i)}>
             <button
               type="button"
               onClick={() => onPlay(i)}
@@ -66,10 +76,10 @@ function Menu({ selected, onSelect, onPlay }) {
               onPointerEnter={() => onSelect(i)}
               data-selected={selected === i || undefined}
               data-testid={`arcade-game-${id}`}
-              className="vv-arc-card flex h-full w-full items-center gap-1 rounded-brand px-1 font-title text-xs font-bold leading-[1.1] lg:flex-col lg:justify-center lg:gap-0.5 lg:px-0 lg:text-[10px] xl:text-[11px] 2xl:flex-row 2xl:justify-start 2xl:gap-2 2xl:px-2 2xl:text-sm"
+              className="vv-arc-card flex h-full w-full flex-col items-center justify-center gap-0.5 rounded-brand px-0.5 font-title text-[11px] font-bold leading-[1.05] lg:text-[9px] xl:text-[10px] 2xl:gap-1 2xl:text-xs"
             >
               <ArcadeIcon name={GAME_ICONS[id]} className="h-6 w-6 shrink-0 lg:h-4 lg:w-4 xl:h-5 xl:w-5 2xl:h-7 2xl:w-7" />
-              <span className="min-w-0 text-left leading-[1.1] lg:text-center 2xl:text-left">{t(`arcade.${id}`)}</span>
+              <span className="vv-arc-card-label min-w-0 max-w-full text-center">{t(`arcade.${id}`)}</span>
             </button>
           </li>
         ))}

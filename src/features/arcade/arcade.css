@@ -119,6 +119,8 @@
 .vv-arc-menu { background: var(--color-header); }
 .vv-arc-card { background: var(--color-card); color: var(--color-navy); border: 2px solid var(--color-navy); box-shadow: 2px 2px 0 var(--color-navy); }
 .vv-arc-card[data-selected] { outline: 3px solid var(--color-accent-warm); outline-offset: -5px; }
+/* una palabra larga (Rompebloques, Minesweeper) se parte antes que desbordar la tecla */
+.vv-arc-card-label { overflow-wrap: anywhere; hyphens: auto; }
 
 /* Gusanito: tablero azul marino con cuadrícula turquesa tenue. touch-action none: deslizar no mueve la página */
 .vv-arc-snake {
@@ -194,6 +196,56 @@
 @media (prefers-reduced-motion: reduce) {
   .vv-arc-me { transition: none; }
   .vv-arc-board [data-shield] { animation: none; opacity: 0.6; }
+}
+
+/* Tanques y Barreras: matriz de consola de bolsillo (pantalla clara, cuadrícula tenue) */
+.vv-arc-matrix {
+  background-color: var(--color-surface);
+  background-image:
+    linear-gradient(var(--color-navy-tint) 1px, transparent 1px),
+    linear-gradient(90deg, var(--color-navy-tint) 1px, transparent 1px);
+  background-size: calc(100% / var(--cells)) calc(100% / var(--cells));
+}
+.vv-arc-bullet { border-radius: 1px; background: var(--color-navy); }
+.vv-arc-bullet[data-from='foe'] { background: var(--color-arcade-coral); box-shadow: 0 0 0 1px var(--color-navy); }
+.vv-arc-boom { z-index: 6; animation: vv-arc-boom 400ms steps(4, end) forwards; }
+@keyframes vv-arc-boom {
+  0% { transform: scale(0.4); }
+  50% { transform: scale(1.15); }
+  100% { transform: scale(1); opacity: 0.85; }
+}
+.vv-arc-goal { background: repeating-linear-gradient(90deg, var(--color-accent-warm) 0 calc(100% / 22), var(--color-accent-tint) calc(100% / 22) calc(100% / 11)); opacity: 0.7; }
+.vv-arc-wall {
+  border: 1px solid var(--color-navy);
+  background: var(--color-arcade-coral);
+  box-shadow: inset 2px 2px 0 color-mix(in srgb, var(--color-arcade-coral) 55%, var(--color-card));
+}
+.vv-arc-runner {
+  z-index: 5;
+  border: 2px solid var(--color-navy);
+  border-radius: 2px;
+  background: var(--color-arcade-mint);
+  transition: left 60ms linear, top 60ms linear;
+}
+/* un ojo mirando hacia arriba */
+.vv-arc-runner::after { content: ''; position: absolute; left: 30%; top: 18%; width: 25%; height: 25%; background: var(--color-navy); }
+
+/* Salto con Vin: cielo claro, arena con piedritas que corren */
+.vv-arc-desert { background: linear-gradient(var(--color-primary-tint), var(--color-surface) var(--ground)); }
+.vv-arc-sand {
+  border-top: 2px solid var(--color-navy);
+  background-color: var(--color-accent-tint);
+  background-image: radial-gradient(var(--color-accent-warm) 22%, transparent 24%);
+  background-size: 10% 40%;
+  background-position: var(--scroll) 30%;
+}
+.vv-arc-runner-vin { z-index: 5; transform-origin: 50% 100%; animation: vv-arc-run 240ms steps(2, end) infinite; }
+.vv-arc-runner-vin[data-air] { animation: none; transform: rotate(-8deg); }
+.vv-arc-runner-vin[data-ducking] { animation: none; object-fit: fill; } /* agachado: Vin se aplasta */
+@keyframes vv-arc-run { 50% { transform: translateY(-6%); } }
+@media (prefers-reduced-motion: reduce) {
+  .vv-arc-boom, .vv-arc-runner-vin { animation: none; }
+  .vv-arc-runner { transition: none; }
 }
 
 /* Buscaminas */
