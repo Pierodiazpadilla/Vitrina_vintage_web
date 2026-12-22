@@ -13,6 +13,8 @@ export const AUTOPLAY_MS = 6000
 
 /** Alto del marco a ancho completo (equilibrado para flyers verticales y panorámicos). */
 export const WIDE_FRAME = 'h-[240px] sm:h-[340px] lg:h-[440px] xl:h-[480px]'
+/** wide + fill (portada): alto fijo en celular y tablet; en PC el alto de su fila (el de la consola de al lado). */
+const WIDE_FILL_FRAME = 'h-[240px] sm:h-[340px] lg:h-auto'
 
 const prefersReducedMotion = () => !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
 
@@ -55,7 +57,7 @@ function Slide({ banner, index, count, current }) {
 
 /**
  * @param {{ banners: object[], fill?: boolean, wide?: boolean, className?: string }} props
- *   fill: en escritorio el marco toma el alto de su fila.
+ *   fill: en escritorio el marco toma el alto de su fila (no aporta alto propio: lo pone el vecino).
  *   wide: ancho completo de la página con alto fijo y cómodo (240 → 480 px): un flyer vertical o 4:5 se ve
  *         grande y centrado; uno panorámico 1920×720 llena el ancho de punta a punta.
  *   Sin fill ni wide, el marco es 16:9. En todos los casos la imagen se muestra entera.
@@ -82,7 +84,7 @@ export default function BannerCarousel({ banners = [], fill = false, wide = fals
     <section aria-label={t('banners.region')} aria-roledescription={t('banners.carousel')} className={`flex min-w-0 flex-col ${className}`}>
       <div
         data-testid="banner-frame"
-        className={`relative w-full overflow-hidden rounded-brand bg-[var(--color-brand-navy)] ${wide ? WIDE_FRAME : 'aspect-video'} ${fill ? 'lg:aspect-auto lg:min-h-0 lg:flex-1' : ''}`}
+        className={`relative w-full overflow-hidden rounded-brand bg-[var(--color-brand-navy)] ${wide ? (fill ? WIDE_FILL_FRAME : WIDE_FRAME) : 'aspect-video'} ${fill ? 'lg:aspect-auto lg:min-h-0 lg:flex-1' : ''}`}
         style={{ border: 'var(--border-hard)', boxShadow: '6px 6px 0 var(--color-shadow)' }}
         onMouseEnter={() => setPaused(true)}
         onMouseLeave={() => setPaused(false)}

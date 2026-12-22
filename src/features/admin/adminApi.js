@@ -7,6 +7,8 @@ import { BANNER_EDGE_STYLES, DEFAULT_EDGE_STYLE, normalizeLink, storagePathFromU
 import { parseRate } from '../../shared/currency.js'
 import { parseDhlForm, parseDhlParams, parseUsd } from '../../shared/dhl.js'
 import { DHL_ZONES } from '../../shared/orderTotals.js'
+import { categoryImageError, categoryImagePath } from '../../shared/categoryImage.js'
+import { readHead } from './imageProbe.js'
 import { courtesyForm, courtesyPatch, isOwnCourtesyImage, parseCourtesyMin, toCourtesyPatch } from '../../shared/courtesies.js'
 import { BADGE_MODES, badgeVariant, cleanBadges } from '../../shared/priceBadge.js'
 import { parseCouponForm } from '../../shared/coupons.js'
@@ -191,6 +193,14 @@ export function createAdminApi(client = supabase, deps = {}) {
     } catch (e) {
       return { ...saved, courtesy: before?.courtesy ?? courtesyForm(null), courtesy_error: `El producto se guardó, pero su cortesía no: ${e.message}` }
     }
+  }
+
+  /** Borra una imagen de categoría subida por /admin (catalog/categories/); una URL externa nunca se toca. */
+  async function removeOwnCategoryImage(url) {
+    const path = url ? storagePathFromUrl(url, BUCKET) : null
+    if (!path?.startsWith('categories/')) return
+    const { error } = await client.storage.from(BUCKET).remove([path])
+    if (error) console.warn('No se pudo borrar la imagen anterior de la categoría:', error.message)
   }
 
   /** Sube la foto propia de una cortesía a catalog/courtesies/. */
@@ -652,6 +662,8 @@ export function createAdminApi(client = supabase, deps = {}) {
     async updateTaxon(kind, id, form) {
       const parsed = parseTaxonForm(kind, form)
       if (!parsed.ok) throw new ValidationError(parsed.errors)
+      // la imagen de una categoría se cambia solo con uploadCategoryImage / removeCategoryImage (nunca con un valor viejo)
+      if (kind === 'category') delete parsed.value.image_url
       return mustTaxon(await client.from(TAXON_TABLES[kind]).update(parsed.value).eq('id', id).select('*').single(), kind)
     },
 
@@ -665,6 +677,36 @@ export function createAdminApi(client = supabase, deps = {}) {
 
     async deleteTaxon(kind, id) {
       mustTaxon(await client.from(TAXON_TABLES[kind]).delete().eq('id', id), kind)
+    },
+
+    /**
+     * Imagen de portada de una categoría: solo WebP real (MIME, extensión y cabecera RIFF…WEBP) y ≤ 1 MB.
+     * Se sube tal cual a catalog/categories/<slug>-<timestamp>.webp (nombre único: sin cachés viejas), se guarda en
+     * categories.image_url y, ya guardada, se borra la anterior si también la había subido /admin (categories/).
+     */
+    async uploadCategoryImage(category, file) {
+      const error = categoryImageError(file, await readHead(file))
+      if (error) throw new Error(error)
+      const path = categoryImagePath(category.slug, deps.now?.() ?? Date.now())
+      const up = await client.storage.from(BUCKET).upload(path, file, { contentType: 'image/webp', upsert: false, cacheControl: '31536000' })
+      if (up.error) throw new Error(`No se pudo subir la imagen: ${up.error.message}`)
+      const image_url = client.storage.from(BUCKET).getPublicUrl(path).data.publicUrl
+      let saved
+      try {
+        saved = mustTaxon(await client.from('categories').update({ image_url }).eq('id', category.id).select('*').single(), 'category')
+      } catch (e) {
+        await client.storage.from(BUCKET).remove([path])
+        throw e
+      }
+      await removeOwnCategoryImage(category.image_url)
+      return saved
+    },
+
+    /** Quita la imagen personalizada (image_url = null) y borra su archivo si vivía en catalog/categories/. */
+    async removeCategoryImage(category) {
+      const saved = mustTaxon(await client.from('categories').update({ image_url: null }).eq('id', category.id).select('*').single(), 'category')
+      await removeOwnCategoryImage(category.image_url)
+      return saved
     },
 
     // ─────────────── Envíos DHL (public.dhl_shipping_rates) ───────────────

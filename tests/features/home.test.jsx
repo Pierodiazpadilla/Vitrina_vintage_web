@@ -280,29 +280,48 @@ describe('Explora la vitrina', () => {
     expect(screen.getByTestId('tile-tazos').querySelector('img').getAttribute('src')).toBe('https://x.test/tazos.webp')
   })
 
-  it('las 6 categorías usan su ilustración de public/images/ (nombre exacto, /images/… codificado y versionado)', async () => {
+  it('las 6 categorías usan su ilustración vertical de public/images/categorias/ (nombre exacto, codificado y versionado)', async () => {
     const { CATEGORY_IMAGES, CATEGORY_IMAGE_FILES, CATEGORY_IMAGES_VERSION } = await import('../../src/features/catalog/CategoryTiles.jsx')
-    const { existsSync, readFileSync } = await import('node:fs')
+    const { existsSync, readFileSync, readdirSync } = await import('node:fs')
     renderApp('/')
     const files = {
-      'dragon-ball': 'DRAGON BALL.webp',
-      pokemon: 'POKEMON.webp',
-      'caballeros-del-zodiaco': 'CAB DEL ZODIACO.webp',
-      digimon: 'DIGIMON.webp',
-      futbol: 'FUTBOL.webp',
-      variado: 'VARIADO.webp',
+      'dragon-ball': 'Dragon ball.webp',
+      pokemon: 'Pokemon.webp',
+      'caballeros-del-zodiaco': 'Caballeros del zodiaco.webp',
+      digimon: 'Digimon.webp',
+      futbol: 'Futbol.webp',
+      variado: 'Variado.webp',
     }
     expect(CATEGORY_IMAGE_FILES).toEqual(files)
+    expect(CATEGORY_IMAGES_VERSION).toBe('v2-600x1217')
+    // mayúsculas exactas: el nombre del disco es idéntico (Cloudflare Pages distingue mayúsculas)
+    expect(readdirSync('public/images/categorias').sort()).toEqual(Object.values(files).sort())
     for (const [slug, file] of Object.entries(files)) {
-      // el archivo existe con esas mayúsculas (Cloudflare Pages distingue mayúsculas) y es un WebP de verdad
-      expect(existsSync(`public/images/${file}`)).toBe(true)
-      const head = readFileSync(`public/images/${file}`).subarray(0, 12)
-      expect(head.toString('ascii', 0, 4) + head.toString('ascii', 8, 12)).toBe('RIFFWEBP')
-      const src = `/images/${file.replaceAll(' ', '%20')}?v=${CATEGORY_IMAGES_VERSION}`
+      const disk = `public/images/categorias/${file}`
+      expect(existsSync(disk)).toBe(true)
+      const bytes = readFileSync(disk)
+      expect(bytes.toString('ascii', 0, 4) + bytes.toString('ascii', 8, 12)).toBe('RIFFWEBP')
+      expect(bytes.length).toBeLessThan(200 * 1024) // optimizadas (antes 0.6–1.7 MB)
+      const src = `/images/categorias/${encodeURIComponent(file)}?v=${CATEGORY_IMAGES_VERSION}`
+      if (file.includes(' ')) expect(src).toContain('%20')
       expect(CATEGORY_IMAGES[slug]).toBe(src)
       expect(src).not.toContain('/public/')
-      expect(screen.getByTestId(`tile-${slug}`).querySelector('img').getAttribute('src')).toBe(src)
+      const img = screen.getByTestId(`tile-${slug}`).querySelector('img')
+      expect(img.getAttribute('src')).toBe(src)
+      expect(img).toHaveAttribute('width', '600')
+      expect(img).toHaveAttribute('height', '1217')
     }
+  })
+
+  it('una imagen propia de la categoría (categories.image_url) tiene prioridad sobre la ilustración local', () => {
+    renderApp('/', {
+      categories: [
+        { id: 'c1', slug: 'pokemon', name_es: 'Pokémon', sort_order: 1, image_url: 'https://x.supabase.co/storage/v1/object/public/catalog/categories/pokemon-1.webp' },
+        { id: 'c2', slug: 'digimon', name_es: 'Digimon', sort_order: 2 },
+      ],
+    })
+    expect(screen.getByTestId('tile-pokemon').querySelector('img').getAttribute('src')).toContain('/categories/pokemon-1.webp')
+    expect(screen.getByTestId('tile-digimon').querySelector('img').getAttribute('src')).toContain('/images/categorias/Digimon.webp')
   })
 
   it('si una ilustración no carga, la tarjeta pasa a una foto de sus productos (nunca una imagen rota)', () => {
@@ -345,21 +364,22 @@ describe('Explora la vitrina', () => {
     expect(within(links[4].closest('li')).getByRole('link')).toHaveAttribute('href', expect.stringContaining('futbol'))
   })
 
-  it('PC: título vertical entre consola y grilla (2 filas × 3) que toma el alto de la consola', () => {
+  it('título horizontal arriba y una fila de 6 tarjetas verticales iguales (2 · 3 · 6 columnas), debajo de banner + consola', async () => {
+    const { CATEGORY_ASPECT_CLASS } = await import('../../src/shared/categoryImage.js')
     renderApp('/')
-    const intro = screen.getByTestId('home-intro')
-    expect(intro).toHaveClass('lg:items-stretch')
-    expect(intro.className).toContain('lg:grid-cols-[minmax(252px,3fr)_9fr]')
-    const [hero, explore] = [screen.getByTestId('hero'), screen.getByTestId('explore')]
-    expect(hero.compareDocumentPosition(explore) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(explore).toHaveClass('lg:flex', 'lg:items-stretch')
+    const top = screen.getByTestId('home-top')
+    const explore = screen.getByTestId('explore')
+    expect(top.compareDocumentPosition(explore) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     const title = screen.getByRole('heading', { name: 'EXPLORA TU VITRINA' })
-    expect(title.className).toContain('lg:[writing-mode:vertical-rl]')
-    expect(title).toHaveClass('lg:rotate-180')
+    expect(title.className).not.toContain('writing-mode')
+    expect(title).not.toHaveClass('lg:rotate-180')
     expect(explore.firstElementChild).toBe(title) // título antes de la grilla
     const grid = screen.getByTestId('explore-grid')
-    expect(grid).toHaveClass('grid-cols-2', 'sm:grid-cols-3', 'gap-3', 'lg:gap-4', 'lg:flex-1')
-    expect(grid.style.getPropertyValue('--tile-rows')).toBe('2')
+    expect(grid).toHaveClass('grid-cols-2', 'sm:grid-cols-3', 'lg:grid-cols-6', 'gap-3', 'lg:gap-4')
+    expect(CATEGORY_ASPECT_CLASS).toBe('aspect-[600/1217]')
+    const links = within(grid).getAllByRole('link')
+    expect(links).toHaveLength(6)
+    for (const link of links) expect(link).toHaveClass(CATEGORY_ASPECT_CLASS, 'w-full', 'vv-box')
   })
 })
 

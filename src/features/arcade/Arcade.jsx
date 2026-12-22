@@ -76,7 +76,7 @@ function Menu({ selected, onSelect, onPlay }) {
               onPointerEnter={() => onSelect(i)}
               data-selected={selected === i || undefined}
               data-testid={`arcade-game-${id}`}
-              className="vv-arc-card flex h-full w-full flex-col items-center justify-center gap-0.5 rounded-brand px-0.5 font-title text-[11px] font-bold leading-[1.05] lg:text-[9px] xl:text-[10px] 2xl:gap-1 2xl:text-xs"
+              className="vv-arc-card flex h-full w-full flex-col items-center justify-center gap-0.5 rounded-brand px-0.5 font-title text-[11px] font-bold leading-[1.05] xl:text-xs 2xl:gap-1"
             >
               <ArcadeIcon name={GAME_ICONS[id]} className="h-6 w-6 shrink-0 lg:h-4 lg:w-4 xl:h-5 xl:w-5 2xl:h-7 2xl:w-7" />
               <span className="vv-arc-card-label min-w-0 max-w-full text-center">{t(`arcade.${id}`)}</span>

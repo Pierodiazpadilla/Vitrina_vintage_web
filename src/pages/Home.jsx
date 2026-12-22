@@ -1,6 +1,7 @@
-// Portada (Fase 2), de arriba abajo:
-//  1. Header (Layout)  2. Banners de preventas/campañas a todo el ancho  3. Consola "Nuevos ingresos" en paralelo
-//  con "Explora tu vitrina"  · Destacados (featured_rank)  4. Catálogo (16 por página, con filtros)  · la campaña
+// Portada, de arriba abajo:
+//  1. Header (Layout)  2. Banner principal de preventas/campañas y, a su derecha en PC, la consola JUGAR (mismo alto;
+//  en celular, apilados)  3. "Explora tu vitrina" (6 tarjetas verticales)  · Cortesías  · Destacados (featured_rank)
+//  4. Catálogo (16 por página, con filtros)  · la campaña
 //  ("Ofertas" o su nombre)  5. Los más solicitados  6. Álbumes  7. Tazos  8. Cartas  9. Otros productos
 //  10. Colecciones licenciadas. Los estantes vacíos no se muestran.
 // Todo a ancho completo con margen lateral chico (px-4 · md:px-6 · lg:px-8).
@@ -31,6 +32,30 @@ import { FilterAsideHeader, FilterFields, FilterSheet, FilterToolbar } from '../
 
 /** Margen lateral de todas las secciones de ancho completo. */
 export const PAGE_X = 'w-full px-4 md:px-6 lg:px-8'
+
+/**
+ * Banner + consola en PC: el banner toma el ancho mayor y la consola una columna fija; items-stretch deja a los dos
+ * con el alto de la consola (el banner, en modo fill, no aporta alto propio). En celular y tablet, apilados.
+ */
+export const TOP_GRID = 'lg:grid-cols-[minmax(0,1fr)_340px] lg:items-stretch xl:grid-cols-[minmax(0,1fr)_380px] 2xl:grid-cols-[minmax(0,1fr)_420px]'
+
+/** Sin banners activos, el lugar del banner en PC: marca, lema y acceso al catálogo (al alto de la consola). */
+function TopFallback() {
+  const { t } = useLocale()
+  return (
+    <div
+      data-testid="home-top-fallback"
+      className="vv-theme-light hidden min-h-0 flex-col items-center justify-center gap-3 rounded-brand bg-[var(--color-brand-navy)] p-8 text-center text-[var(--color-brand-white)] lg:flex"
+      style={{ border: 'var(--border-hard)', boxShadow: '6px 6px 0 var(--color-shadow)' }}
+    >
+      <p aria-hidden="true" className="font-display text-5xl">^ ^</p>
+      <p className="font-display text-3xl leading-tight text-[var(--color-header)] xl:text-4xl">VITRINA VINTAGE</p>
+      <span aria-hidden="true" className="block h-1 w-40 rounded-full bg-[var(--color-brand-white)]" />
+      <p className="font-title text-lg font-bold tracking-wide">{t('footer.tagline')}</p>
+      <a href="#catalogo" className="vv-btn vv-btn-primary mt-2">{t('cart.seeCatalog')}</a>
+    </div>
+  )
+}
 
 /** Panel de filtros de PC oculto (preferencia de la pestaña). */
 export const FILTERS_HIDDEN_KEY = 'vv:filters-hidden'
@@ -151,17 +176,20 @@ export default function Home() {
 
       {searching && <SearchHeader query={filters.q.trim()} onClear={leaveSearch} />}
 
-      {/* 2. Banners de preventas y campañas (desde /admin/banners), a todo el ancho */}
-      {!searching && banners.length > 0 && (
-        <div className={`${PAGE_X} pt-4 lg:pt-5`} data-testid="home-banners">
-          <BannerCarousel banners={banners} wide />
+      {/* 2. Banner principal (desde /admin/banners) + consola JUGAR: en PC lado a lado y al mismo alto */}
+      {!searching && (
+        <div className={`${PAGE_X} grid grid-cols-1 gap-6 pt-4 lg:pt-5 ${TOP_GRID}`} data-testid="home-top">
+          {banners.length > 0 ? (
+            <div className="flex min-w-0 flex-col" data-testid="home-banners">
+              <BannerCarousel banners={banners} wide fill className="min-h-0 flex-1" />
+            </div>
+          ) : <TopFallback />}
+          <Hero products={products} />
         </div>
       )}
 
-      {/* 3. Consola de minijuegos + "Explora tu vitrina": en PC una fila nivelada (items-stretch: la grilla de
-          categorías toma el alto de la consola); en celular, apiladas */}
-      {!searching && <div className={`${PAGE_X} grid grid-cols-1 items-start gap-6 py-6 lg:grid-cols-[minmax(252px,3fr)_9fr] lg:items-stretch lg:gap-6 xl:gap-8`} data-testid="home-intro">
-        <Hero products={products} />
+      {/* 3. "Explora tu vitrina": título horizontal y 6 tarjetas verticales iguales (2 · 3 · 6 columnas) */}
+      {!searching && <div className={`${PAGE_X} py-6`} data-testid="home-intro">
         <CategoryTiles products={products} />
       </div>}
 

@@ -52,7 +52,7 @@ describe('Selectores del header', () => {
     expect(screen.getAllByRole('searchbox', { name: 'Search the catalog' }).length).toBeGreaterThan(0)
     expect(screen.getByRole('region', { name: 'MINIGAMES' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'EXPLORE YOUR SHOWCASE' })).toBeInTheDocument()
-    expect(screen.getByText(/COLLECTORS LIKE YOU/)).toBeInTheDocument()
+    expect(within(screen.getByRole('contentinfo')).getByText(/COLLECTORS LIKE YOU/)).toBeInTheDocument()
     expect(JSON.parse(localStorage.getItem(LANG_KEY))).toBe('en')
     await waitFor(() => expect(document.documentElement.lang).toBe('en'))
     // y vuelve

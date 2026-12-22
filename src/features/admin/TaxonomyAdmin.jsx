@@ -1,11 +1,15 @@
 // Gestor de taxonomía: categorías, subcategorías (por categoría padre) y filtros de búsqueda.
 // Crear, editar (ES/EN, slug y orden), activar/desactivar y eliminar. Cada cambio recarga la taxonomía del panel.
+// Categorías: imagen de portada WebP (agregar, reemplazar, quitar) con la especificación de "Explora tu vitrina".
 import { useId, useState } from 'react'
 import { useLocale } from '../../lib/locale.jsx'
 import LoadingFace from '../catalog/LoadingFace.jsx'
 import { useAdminApi } from './adminApi.js'
 import { useTaxonomy } from './taxonomy.jsx'
 import { parseTaxonForm, taxonName } from '../../shared/taxonomy.js'
+import CategoryImageField from './CategoryImageField.jsx'
+
+const NO_IMAGE = { file: null, error: null, warnings: [] }
 
 const KINDS = ['category', 'subcategory', 'filter']
 const small = 'vv-btn vv-btn-ghost min-h-[44px] px-3 text-sm'
@@ -36,10 +40,11 @@ function Field({ label, hint, children, className = '' }) {
 }
 
 /** Formulario de alta o edición (mismo para los tres tipos; cambian los campos extra). */
-function TaxonForm({ kind, initial, categories, groups, onSubmit, onCancel, submitLabel, label }) {
+function TaxonForm({ kind, initial, categories, groups, onSubmit, onCancel, submitLabel, label, onRemoveImage }) {
   const { t } = useLocale()
   const listId = useId()
   const [form, setForm] = useState(initial)
+  const [image, setImage] = useState(NO_IMAGE)
   const [errors, setErrors] = useState([])
   const [busy, setBusy] = useState(false)
   const set = (k) => (e) => {
@@ -52,9 +57,11 @@ function TaxonForm({ kind, initial, categories, groups, onSubmit, onCancel, subm
     e.preventDefault()
     const parsed = parseTaxonForm(kind, form)
     if (!parsed.ok) return setErrors(parsed.errors)
+    if (image.error) return setErrors([image.error])
     setBusy(true)
     try {
-      await onSubmit(form)
+      await onSubmit(form, image.file)
+      setImage(NO_IMAGE)
     } catch (err) {
       setErrors(err.errors ?? [err.message])
     } finally {
@@ -91,16 +98,21 @@ function TaxonForm({ kind, initial, categories, groups, onSubmit, onCancel, subm
             <datalist id={listId}>{groups.map((g) => <option key={g} value={g} />)}</datalist>
           </Field>
         )}
-        {kind === 'category' && (
-          <Field label={t('admin.taxonomy.field.image')} className="sm:col-span-2">
-            <input className="vv-input" type="url" inputMode="url" value={form.image_url} onChange={set('image_url')} placeholder="https://…" />
-          </Field>
-        )}
         <label className="flex min-h-[44px] items-center gap-3 self-end font-bold">
           <input type="checkbox" checked={!!form.is_active} onChange={set('is_active')} className="h-5 w-5 accent-[var(--color-primary-dark)]" />
           {t('admin.taxonomy.field.active')}
         </label>
       </div>
+      {kind === 'category' && (
+        <CategoryImageField
+          slug={form.slug}
+          name={form.name_es || form.slug}
+          currentUrl={initial.image_url || null}
+          value={image}
+          onChange={setImage}
+          onRemove={onRemoveImage}
+        />
+      )}
       {errors.length > 0 && (
         <ul role="alert" className="rounded-brand bg-[var(--color-accent-tint)] p-3 text-sm font-bold" style={{ border: 'var(--border-hard)' }}>
           {errors.map((e) => <li key={e}>{t(e, null, e)}</li>)}
@@ -180,8 +192,14 @@ function TaxonRow({ kind, row, parentName, categories, groups, onSaved, onNotice
             label={`${t('admin.taxonomy.edit')} ${row.name_es}`}
             submitLabel={t('admin.taxonomy.save')}
             onCancel={() => setEditing(false)}
-            onSubmit={async (form) => {
+            onRemoveImage={kind === 'category' && row.image_url ? async () => {
+              await api.removeCategoryImage(row)
+              await onSaved()
+              onNotice(t('admin.categories.image.removed', { name: row.name_es }))
+            } : undefined}
+            onSubmit={async (form, file) => {
               const saved = await api.updateTaxon(kind, row.id, form)
+              if (file) await api.uploadCategoryImage({ ...row, ...saved }, file)
               await onSaved()
               setEditing(false)
               onNotice(t('admin.taxonomy.saved', { name: saved?.name_es ?? form.name_es }))
@@ -250,8 +268,18 @@ export default function TaxonomyAdmin() {
           groups={groups}
           label={t(`admin.taxonomy.new.${kind}`)}
           submitLabel={t('admin.taxonomy.create')}
-          onSubmit={async (form) => {
+          onSubmit={async (form, file) => {
             const created = await api.createTaxon(kind, form)
+            if (file) {
+              try {
+                await api.uploadCategoryImage(created, file)
+              } catch (err) {
+                // la categoría ya existe: se avisa y la imagen se puede subir al editarla
+                await taxonomy.reload()
+                setFormKey((n) => n + 1)
+                throw new Error(t('admin.categories.image.createdWithoutImage', { name: created?.name_es ?? form.name_es, message: t(err.message, null, err.message) }))
+              }
+            }
             await taxonomy.reload()
             setFormKey((n) => n + 1)
             setNotice(t('admin.taxonomy.created', { name: created?.name_es ?? form.name_es }))

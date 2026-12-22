@@ -119,6 +119,8 @@ export function fakeApi(overrides = {}) {
     updateTaxon: vi.fn(async (kind, id, form) => ({ id, ...form })),
     setTaxonFields: vi.fn(async (kind, id, patch) => ({ id, ...patch })),
     deleteTaxon: vi.fn(async () => undefined),
+    uploadCategoryImage: vi.fn(async (category) => ({ ...category, image_url: `https://cdn.test/storage/v1/object/public/catalog/categories/${category.slug}-1.webp` })),
+    removeCategoryImage: vi.fn(async (category) => ({ ...category, image_url: null })),
     ...overrides,
   }
 }

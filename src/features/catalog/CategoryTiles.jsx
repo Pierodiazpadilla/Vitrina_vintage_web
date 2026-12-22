@@ -1,8 +1,8 @@
-// "Explora tu vitrina": las categorías de la base (public.categories activas, en su orden) como tarjetas de
-// solo imagen con marco azul marino (el nombre va en la propia ilustración y en el aria-label).
-// Imagen: categories.image_url si el admin la puso; si no, la ilustración de public/images/ de esa categoría;
-// si tampoco hay, una foto de sus productos (sin repetir entre tarjetas).
-// En PC el título va en vertical entre la consola y la grilla, y la grilla (2 filas × 3) toma el alto de la consola.
+// "Explora tu vitrina": las categorías de la base (public.categories activas, en su orden) como tarjetas verticales
+// de solo imagen con marco azul marino (el nombre va en la propia ilustración y en el aria-label).
+// Imagen: categories.image_url si el admin la puso; si no, la ilustración de public/images/categorias/ de esa
+// categoría; si tampoco hay, una foto de sus productos (sin repetir entre tarjetas).
+// Título horizontal arriba; en PC una fila de 6 tarjetas iguales (CATEGORY_ASPECT_CLASS, la misma de /admin).
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { filterProducts, sortProducts } from '../../shared/search.js'
@@ -12,25 +12,29 @@ import ProductImage from './ProductImage.jsx'
 import { navHref } from '../layout/Navbar.jsx'
 import { useLocale } from '../../lib/locale.jsx'
 import { useCategoryList } from '../../lib/categories.js'
+import { CATEGORY_ASPECT_CLASS, CATEGORY_IMAGE_SPEC } from '../../shared/categoryImage.js'
 
 /**
  * Versión de las ilustraciones: cambia la URL para que ningún navegador ni CDN reutilice una copia guardada de
- * los originales (10370×6400 px), que los celulares no llegan a decodificar. Súbela si se reemplazan los archivos.
+ * otra versión. Súbela si se reemplazan los archivos (v2: verticales 600 × 1217 de public/images/categorias/).
  */
-export const CATEGORY_IMAGES_VERSION = '1200'
+export const CATEGORY_IMAGES_VERSION = 'v2-600x1217'
 
-/** Ilustraciones de categoría (nombres exactos de los archivos: Cloudflare distingue mayúsculas). 1200×741 px. */
+/** Carpeta de las ilustraciones verticales dentro de public/images/. */
+export const CATEGORY_IMAGE_DIR = 'categorias'
+
+/** Ilustraciones de categoría (nombres exactos de los archivos: Cloudflare distingue mayúsculas). 600 × 1217 px. */
 export const CATEGORY_IMAGE_FILES = {
-  'dragon-ball': 'DRAGON BALL.webp',
-  pokemon: 'POKEMON.webp',
-  'caballeros-del-zodiaco': 'CAB DEL ZODIACO.webp',
-  digimon: 'DIGIMON.webp',
-  futbol: 'FUTBOL.webp',
-  variado: 'VARIADO.webp',
+  'dragon-ball': 'Dragon ball.webp',
+  pokemon: 'Pokemon.webp',
+  'caballeros-del-zodiaco': 'Caballeros del zodiaco.webp',
+  digimon: 'Digimon.webp',
+  futbol: 'Futbol.webp',
+  variado: 'Variado.webp',
 }
 
-/** URL pública (/images/…, sin /public) con el nombre codificado y la versión. */
-export const categoryImageUrl = (file) => `/images/${encodeURIComponent(file)}?v=${CATEGORY_IMAGES_VERSION}`
+/** URL pública (/images/categorias/…, sin /public) con el nombre codificado y la versión. */
+export const categoryImageUrl = (file) => `/images/${CATEGORY_IMAGE_DIR}/${encodeURIComponent(file)}?v=${CATEGORY_IMAGES_VERSION}`
 
 export const CATEGORY_IMAGES = Object.fromEntries(Object.entries(CATEGORY_IMAGE_FILES).map(([slug, file]) => [slug, categoryImageUrl(file)]))
 
@@ -86,7 +90,7 @@ export function categoryTiles(products, categories) {
   }))
 }
 
-const FILL = 'h-full w-full object-cover lg:absolute lg:inset-0'
+const FILL = 'absolute inset-0 h-full w-full object-cover'
 
 /**
  * Imagen a sangre completa dentro del marco. Nunca muestra una imagen rota: si la ilustración falla, pasa a
@@ -101,8 +105,8 @@ function TileImage({ cover, fallback, name }) {
         alt=""
         loading="lazy"
         decoding="async"
-        width="1200"
-        height="741"
+        width={CATEGORY_IMAGE_SPEC.width}
+        height={CATEGORY_IMAGE_SPEC.height}
         onError={() => setFailed(true)}
         data-testid="tile-art"
         className={FILL}
@@ -123,32 +127,19 @@ export default function CategoryTiles({ products, className = '' }) {
   const { t, lang } = useLocale()
   const tiles = categoryTiles(products, useCategoryList())
   if (!tiles.length) return null
-  const rows = Math.ceil(tiles.length / 3)
   return (
-    <section aria-labelledby="explora" className={`min-w-0 lg:flex lg:items-stretch lg:gap-4 ${className}`} data-testid="explore">
-      {/* Móvil: título horizontal arriba. PC: vertical (de abajo hacia arriba), a todo el alto de la grilla */}
-      <h2
-        id="explora"
-        className="vv-section-title lg:shrink-0 lg:rotate-180 lg:whitespace-nowrap lg:text-center lg:text-[32px] lg:[writing-mode:vertical-rl] xl:text-[38px]"
-      >
-        {t('tiles.title')}
-      </h2>
-      <hr className="vv-divider mb-4 mt-3 lg:hidden" />
-      {/* PC: barra gruesa vertical, eco de la barra del logo */}
-      <span aria-hidden="true" className="hidden w-1 shrink-0 rounded-full bg-navy lg:block" />
-      <ul
-        className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:min-h-0 lg:flex-1 lg:gap-4 lg:[grid-template-rows:repeat(var(--tile-rows),minmax(0,1fr))]"
-        style={{ '--tile-rows': rows }}
-        data-testid="explore-grid"
-      >
+    <section aria-labelledby="explora" className={`min-w-0 ${className}`} data-testid="explore">
+      <h2 id="explora" className="vv-section-title">{t('tiles.title')}</h2>
+      <hr className="vv-divider mb-4 mt-3" />
+      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6 lg:gap-4" data-testid="explore-grid">
         {tiles.map(({ category, cover, fallback }) => (
-          <li key={category.slug} className="vv-lift-zone min-w-0 lg:min-h-0" data-testid={`tile-${category.slug}`}>
+          <li key={category.slug} className="vv-lift-zone min-w-0" data-testid={`tile-${category.slug}`}>
             <Link
               to={navHref(categoryNavItem(category.slug))}
               aria-label={taxonName(category, lang)}
               title={taxonName(category, lang)}
               // Marco azul marino de 2 px + sombra dura (vv-box) y el hover elevado de las tarjetas (vv-lift)
-              className="vv-box vv-lift relative block aspect-[1200/741] overflow-hidden lg:aspect-auto lg:h-full"
+              className={`vv-box vv-lift relative block w-full overflow-hidden ${CATEGORY_ASPECT_CLASS}`}
             >
               <TileImage key={cover?.full ?? 'none'} cover={cover} fallback={fallback} name={taxonName(category, lang)} />
             </Link>

@@ -120,18 +120,29 @@ describe('Portada con banners', () => {
     expect(screen.queryByRole('region', { name: 'Promociones' })).toBeNull()
   })
 
-  it('los banners van a todo el ancho, arriba de "Nuevos ingresos" y "Explora tu vitrina", una sola vez', () => {
+  it('banner principal a la izquierda y consola JUGAR a la derecha (mismo alto en PC), encima de "Explora tu vitrina"', () => {
     renderHome([banner('a'), banner('b')])
-    const wrap = screen.getByTestId('home-banners')
+    const top = screen.getByTestId('home-top')
+    expect(top.className).toMatch(/w-full px-4 md:px-6 lg:px-8/)
+    expect(top.className).toContain('lg:grid-cols-[minmax(0,1fr)_340px]')
+    expect(top.className).toContain('xl:grid-cols-[minmax(0,1fr)_380px]')
+    expect(top.className).toContain('2xl:grid-cols-[minmax(0,1fr)_420px]')
+    expect(top).toHaveClass('grid-cols-1', 'lg:items-stretch')
+    const wrap = within(top).getByTestId('home-banners')
     const promo = within(wrap).getByRole('region', { name: 'Promociones' })
-    expect(wrap.className).toMatch(/w-full px-4 md:px-6 lg:px-8/)
+    const hero = within(top).getByTestId('hero')
+    expect(wrap.compareDocumentPosition(hero) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy() // banner primero
     expect(screen.getAllByRole('region', { name: 'Promociones' })).toHaveLength(1)
     const intro = screen.getByTestId('home-intro')
-    expect(promo.compareDocumentPosition(intro) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    // alto cómodo y fijo por breakpoint; la imagen nunca se recorta
-    expect(within(promo).getByTestId('banner-frame').className).toMatch(/h-\[240px\] sm:h-\[340px\] lg:h-\[440px\] xl:h-\[480px\]/)
+    expect(top.compareDocumentPosition(intro) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // celular: alto fijo; PC: el de la fila (lo pone la consola). La imagen nunca se recorta
+    const frame = within(promo).getByTestId('banner-frame')
+    expect(frame.className).toMatch(/h-\[240px\] sm:h-\[340px\] lg:h-auto/)
+    expect(frame.className).toMatch(/lg:min-h-0 lg:flex-1/)
+    expect(frame.className).not.toMatch(/lg:h-\[440px\]/)
     expect(within(promo).getByRole('img', { name: 'Banner a' }).className).toMatch(/object-contain/)
     expect(within(promo).getByRole('img', { name: 'Banner a' }).className).not.toMatch(/object-cover/)
+    expect(screen.queryByTestId('home-top-fallback')).toBeNull()
     // la página conserva su título
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/Vitrina Vintage/)
   })
@@ -142,12 +153,16 @@ describe('Portada con banners', () => {
     expect(within(slide).getByText('Reserva ya').closest('.absolute')).not.toBeNull()
   })
 
-  it('sin banners activos la portada empieza con la consola y "Explora tu vitrina"', () => {
+  it('sin banners activos: en PC un respaldo de marca al alto de la consola; la consola sigue entera', () => {
     renderHome([])
     expect(screen.queryByTestId('home-banners')).toBeNull()
-    const intro = screen.getByTestId('home-intro')
-    expect(within(intro).getByRole('region', { name: 'MINIJUEGOS' })).toBeInTheDocument()
-    expect(within(intro).getByRole('heading', { name: 'EXPLORA TU VITRINA' })).toBeInTheDocument()
+    const top = screen.getByTestId('home-top')
+    const fallback = within(top).getByTestId('home-top-fallback')
+    expect(fallback).toHaveClass('hidden', 'lg:flex') // en celular no ocupa lugar
+    expect(fallback).toHaveTextContent('COLECCIONISTAS COMO TÚ')
+    expect(within(fallback).getByRole('link', { name: 'Ver el catálogo' })).toHaveAttribute('href', '#catalogo')
+    expect(within(top).getByRole('region', { name: 'MINIJUEGOS' })).toBeInTheDocument()
+    expect(within(screen.getByTestId('home-intro')).getByRole('heading', { name: 'EXPLORA TU VITRINA' })).toBeInTheDocument()
   })
 })
 
