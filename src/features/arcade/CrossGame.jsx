@@ -2,6 +2,7 @@ import { useLocale } from '../../lib/locale.jsx'
 import ArcadeFrame, { Stat } from './ArcadeFrame.jsx'
 import ArcadeIcon from './ArcadeIcons.jsx'
 import { Lives, box, useLivesAndLevel, useLoopGame } from './loopGame.jsx'
+import { useMascotUrl } from './Mascot.jsx'
 import { LIVES, SIZE, WALL_ROWS, levelLabel, move, newCross, step } from './logic/cross.js'
 
 const CELL = 100 / SIZE
@@ -11,6 +12,7 @@ const cell = (x, y) => box(x * CELL, y * CELL, CELL, CELL)
 
 export default function CrossGame() {
   const { t } = useLocale()
+  const mascot = useMascotUrl()
   const { game, setGame, record, frame } = useLoopGame({ id: 'cross', create, step, value })
   // subir de nivel celebra (sonido y Vin feliz); chocar suena a derrota y Vin se asusta
   useLivesAndLevel(game.lives, game.level)
@@ -41,7 +43,7 @@ export default function CrossGame() {
           ? <span key={`${x}-${y}`} className="vv-arc-wall absolute" data-testid="cross-wall" style={cell(x, y)} />
           : null)))}
         {game.status !== 'over' && (
-          <span className="vv-arc-runner absolute" data-testid="cross-me" data-x={game.x} data-y={game.y} style={cell(game.x, game.y)} />
+          <img src={mascot} alt="" draggable={false} className="vv-arc-runner absolute object-contain" data-testid="cross-me" data-x={game.x} data-y={game.y} style={cell(game.x, game.y)} />
         )}
         {game.flash && (
           <span key={`${game.flash.kind}-${game.level}-${game.lives}`} className="vv-arc-boom absolute" data-testid="cross-flash" data-kind={game.flash.kind} style={cell(game.flash.x, game.flash.y)}>

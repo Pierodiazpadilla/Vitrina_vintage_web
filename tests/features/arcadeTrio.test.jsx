@@ -1,5 +1,5 @@
 // Tanques, Barreras y Salto con Vin: reglas puras (colisiones, oleadas, aberturas, salto y separación justa) y su
-// integración con la consola (menú de 11, controles, vidas, récords).
+// integración con la consola (menú de 12, controles, vidas, récords).
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Arcade, { GAMES, MENU_COLS } from '../../src/features/arcade/Arcade.jsx'
@@ -9,6 +9,7 @@ import { RECORD_KIND, forgetRecords } from '../../src/features/arcade/records.js
 import * as tanks from '../../src/features/arcade/logic/tanks.js'
 import * as cross from '../../src/features/arcade/logic/cross.js'
 import * as jump from '../../src/features/arcade/logic/jump.js'
+import { BRAND } from '../../src/shared/brand.js'
 import { MESSAGES } from '../../src/shared/i18n/index.js'
 
 const seeded = (seed = 1) => () => {
@@ -345,11 +346,14 @@ describe('Salto con Vin', () => {
   })
 })
 
-describe('menú de 11 juegos', () => {
-  it('11 juegos, 3 columnas: la fila incompleta queda centrada y la cruceta la recorre', () => {
-    expect(GAMES.map((g) => g.id)).toEqual(['snake', 'mines', 'blocks', 'memory', 'bricks', 'road', 'defense', 'duel', 'tanks', 'cross', 'jump'])
+describe('menú de 12 juegos', () => {
+  it('12 juegos en 3 columnas, sin fila huérfana; la cruceta también recorre una fila incompleta', () => {
+    expect(GAMES.map((g) => g.id)).toEqual(['snake', 'mines', 'blocks', 'memory', 'bricks', 'road', 'defense', 'duel', 'tanks', 'cross', 'jump', 'fill'])
     expect(MENU_COLS).toBe(3)
-    // ↓ desde cada columna de la 3.ª fila: izquierda y centro → 9; derecha → 10
+    expect(GAMES.length % MENU_COLS).toBe(0)
+    expect([6, 7, 8].map((i) => moveMenu(i, 'down', 12, 3))).toEqual([9, 10, 11])
+    expect(moveMenu(11, 'up', 12, 3)).toBe(8)
+    // con 11: ↓ desde cada columna de la 3.ª fila: izquierda y centro → 9; derecha → 10
     expect([6, 7, 8].map((i) => moveMenu(i, 'down', 11, 3))).toEqual([9, 9, 10])
     expect(moveMenu(9, 'up', 11, 3)).toBe(6)
     expect(moveMenu(10, 'up', 11, 3)).toBe(7)
@@ -361,7 +365,7 @@ describe('menú de 11 juegos', () => {
   })
 
   it('cada juego nuevo tiene ícono, nombre, ayuda, botón y récord de "más alto"', () => {
-    for (const id of ['tanks', 'cross', 'jump']) {
+    for (const id of ['tanks', 'cross', 'jump', 'fill']) {
       expect(GAME_ICONS[id]).toBeTruthy()
       expect(RECORD_KIND[id]).toBe('high')
       for (const lang of ['es', 'en']) {
@@ -369,18 +373,17 @@ describe('menú de 11 juegos', () => {
         expect(MESSAGES[lang][`arcade.${id}.hint`]).toBeTruthy()
       }
     }
-    const keys = (lang) => Object.keys(MESSAGES[lang]).filter((k) => /^arcade\.(tanks|cross|jump)/.test(k)).sort()
+    const keys = (lang) => Object.keys(MESSAGES[lang]).filter((k) => /^arcade\.(tanks|cross|jump|fill)/.test(k)).sort()
     expect(keys('en')).toEqual(keys('es'))
-    expect(keys('es')).toHaveLength(9)
+    expect(keys('es')).toHaveLength(12)
   })
 
-  it('la fila de los 2 últimos empieza en la 2.ª de 6 columnas finas: queda al centro', () => {
+  it('la grilla de 3 × 4 queda completa: ninguna tecla se corre para centrarse', () => {
     render(<Arcade />)
     const items = screen.getAllByTestId(/^arcade-game-/).map((b) => b.closest('li'))
-    expect(items).toHaveLength(11)
-    expect(items[9].style.gridColumnStart).toBe('2')
-    expect(items[10].style.gridColumnStart).toBe('')
-    expect(items.slice(0, 9).every((li) => !li.style.gridColumnStart)).toBe(true)
+    expect(items).toHaveLength(12)
+    expect(items.every((li) => !li.style.gridColumnStart)).toBe(true)
+    expect(within(screen.getByTestId('arcade-game-fill')).getByText('Relleno')).toBeInTheDocument()
     expect(within(screen.getByTestId('arcade-game-jump')).getByText('Salto con Vin')).toBeInTheDocument()
   })
 })
@@ -437,6 +440,13 @@ describe('los tres en la consola', () => {
     expect(lives()).toHaveAttribute('data-lives', '4')
     expect(lives().querySelectorAll('svg')).toHaveLength(4)
     expect(screen.getByTestId('arcade-level')).toHaveTextContent('01')
+    // el jugador es Vin (la mascota activa), en su casilla de salida
+    const me = screen.getByTestId('cross-me')
+    expect(me.tagName).toBe('IMG')
+    expect(Object.values(BRAND.mascots)).toContain(me.getAttribute('src'))
+    expect(me).toHaveAttribute('data-x', '5')
+    expect(me).toHaveAttribute('data-y', String(cross.START))
+    expect(parseFloat(me.style.width)).toBeCloseTo(100 / cross.SIZE)
     tick(400) // termina el sonido de inicio (350 ms), antes de que el muro de abajo se corra
     key('ArrowUp')
     keyUp('ArrowUp')

@@ -84,8 +84,20 @@ const ART = {
   tankMe: tank(T),
   tankFoe: tank(C),
   boom: <><path fill={C} d="M6 1h4v3h2V2h2v2h-2v2h3v4h-3v2h2v2h-2v-2h-2v3H6v-3H4v2H2v-2h2v-2H1V6h3V4H2V2h2v2h2z" /><path fill={A} d="M6 4h4v2h2v4h-2v2H6v-2H4V6h2z" /><path fill={W} d="M7 6h2v4H7zM6 7h4v2H6z" /></>,
-  // Barreras: dos muros con su abertura y el bloque esperando abajo
-  cross: <><path fill={C} stroke={N} d="M.5 1.5h6v3h-6zM10.5 1.5h5v3h-5zM.5 6.5h2v3h-2zM6.5 6.5h9v3h-9z" /><path fill={W} d="M8 2h1v1H8zM8 4h1v1H8zM4 7h1v1H4zM4 9h1v1H4z" /><path fill={M} stroke={N} d="M2.5 11.5h4v4h-4z" /><path fill={N} d="M5 13h1v1H5z" /></>,
+  // Barreras: un muro con su abertura y Vin (la consola del logo, como en Salto) a punto de cruzarla
+  cross: (
+    <>
+      <path fill={C} stroke={N} d="M.5 1.5h3v3h-3zM12.5 1.5h3v3h-3z" />
+      <path fill={A} d="M7 2h2v1H7zM6 3h4v1H6z" />
+      <path fill={N} d="M4 6h8v10H4z" />
+      <path fill={T} d="M5 7h6v8H5z" />
+      <path fill={W} d="M6 8h4v3H6z" />
+      <path fill={N} d="M6 9h1v1H6zM9 9h1v1H9zM6 12h1v1H6zM9 12h1v2H9z" />
+    </>
+  ),
+  // Relleno: la masa con su hueco, el bloque en vuelo y el cañón
+  fill: <><path fill={T} stroke={N} d="M.5 1.5h5v3h-5zM5.5 1.5h5v3h-5zM10.5 1.5h5v3h-5zM.5 4.5h5v3h-5zM10.5 4.5h5v3h-5z" /><path fill={A} stroke={N} d="M6.5 8.5h3v3h-3z" /><path fill={N} d="M7 12h2v1h2v3H5v-3h2z" /></>,
+  cannon: <><path fill={N} d="M5 0h6v6h5v10H0V6h5z" /><path fill={C} d="M7 2h2v6h5v6H2V8h5z" /><path fill={W} d="M4 10h2v2H4zM10 10h2v2h-2z" /></>,
   // Salto con Vin: la consola del logo saltando un cactus
   jump: (
     <>
@@ -120,5 +132,5 @@ export const FACE_ICONS = ['console', 'star', 'pack', 'heart', 'bolt', 'coin', '
 /** Ícono de cada juego en el menú. */
 export const GAME_ICONS = {
   snake: 'snake', mines: 'mine', blocks: 'blocks', memory: 'pairs', bricks: 'bricks', road: 'road', defense: 'defense', duel: 'duel',
-  tanks: 'tankMe', cross: 'cross', jump: 'jump',
+  tanks: 'tankMe', cross: 'cross', jump: 'jump', fill: 'fill',
 }

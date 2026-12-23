@@ -99,20 +99,20 @@ describe('La consola en la portada', () => {
     expect(live.size).toBe(0)
   })
 
-  it('el menú se recorre con la cruceta en 3 columnas, con la última fila (2 juegos) centrada', () => {
+  it('el menú se recorre con la cruceta en 3 columnas, sin salirse de sus 4 filas completas', () => {
     render(<Arcade />)
     const selected = () => screen.getAllByTestId(/^arcade-game-/).findIndex((b) => b.dataset.selected)
     expect(selected()).toBe(0)
     tap(arm('right'))
     expect(selected()).toBe(1)
     for (let i = 0; i < 4; i++) tap(arm('down'))
-    expect(selected()).toBe(9) // del centro baja a la izquierda de la fila centrada
+    expect(selected()).toBe(10) // por la misma columna hasta la última fila
     tap(arm('right'))
-    expect(selected()).toBe(10)
+    expect(selected()).toBe(11)
     tap(arm('right'))
-    expect(selected()).toBe(10)
+    expect(selected()).toBe(11)
     tap(arm('up'))
-    expect(selected()).toBe(7)
+    expect(selected()).toBe(8)
   })
 })
 

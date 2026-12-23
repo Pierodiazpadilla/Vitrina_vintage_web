@@ -12,6 +12,7 @@ import BricksGame from './BricksGame.jsx'
 import CrossGame from './CrossGame.jsx'
 import DefenseGame from './DefenseGame.jsx'
 import DuelGame from './DuelGame.jsx'
+import FillGame from './FillGame.jsx'
 import JumpGame from './JumpGame.jsx'
 import MemoryGame from './MemoryGame.jsx'
 import MinesGame from './MinesGame.jsx'
@@ -36,8 +37,9 @@ export const GAMES = [
   { id: 'tanks', Game: TanksGame, unit: 'arcade.pts' },
   { id: 'cross', Game: CrossGame, unit: 'arcade.pts' },
   { id: 'jump', Game: JumpGame, unit: 'arcade.pts' },
+  { id: 'fill', Game: FillGame, unit: 'arcade.pts' },
 ]
-/** 3 columnas: con 11 juegos quedan 4 filas y la última (2 teclas) va centrada. */
+/** 3 columnas: con 12 juegos, 4 filas completas. Si algún día sobran teclas, la última fila va centrada. */
 export const MENU_COLS = 3
 /** La grilla real tiene 6 columnas finas (cada tecla ocupa 2): así una fila incompleta se puede centrar. */
 const lastRowStart = (GAMES.length % MENU_COLS) ? GAMES.length - (GAMES.length % MENU_COLS) : -1
