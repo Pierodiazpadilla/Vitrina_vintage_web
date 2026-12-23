@@ -123,7 +123,8 @@ function TileImage({ cover, fallback, name }) {
   )
 }
 
-export default function CategoryTiles({ products, className = '' }) {
+/** children: contenido entre el título y la grilla (la barra de cortesías de la portada). */
+export default function CategoryTiles({ products, className = '', children }) {
   const { t, lang } = useLocale()
   const tiles = categoryTiles(products, useCategoryList())
   if (!tiles.length) return null
@@ -131,6 +132,7 @@ export default function CategoryTiles({ products, className = '' }) {
     <section aria-labelledby="explora" className={`min-w-0 ${className}`} data-testid="explore">
       <h2 id="explora" className="vv-section-title">{t('tiles.title')}</h2>
       <hr className="vv-divider mb-4 mt-3" />
+      {children}
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6 lg:gap-4" data-testid="explore-grid">
         {tiles.map(({ category, cover, fallback }) => (
           <li key={category.slug} className="vv-lift-zone min-w-0" data-testid={`tile-${category.slug}`}>

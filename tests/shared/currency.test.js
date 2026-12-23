@@ -1,6 +1,6 @@
 import {
   DEFAULT_USD_RATE, formatMoney, formatPen, formatTotal, formatUsd, fromDisplayAmount, fromUsd, isValidRate,
-  parseRate, rateExample, safeRate, toDisplayAmount, toUsd,
+  parseRate, rateExample, toUsdCeil, safeRate, toDisplayAmount, toUsd,
 } from '../../src/shared/currency.js'
 
 describe('conversión PEN → USD', () => {
@@ -81,5 +81,15 @@ describe('validación del tipo de cambio', () => {
     expect(isValidRate(0)).toBe(false)
     expect(isValidRate(true)).toBe(false)
     expect(isValidRate(null)).toBe(false)
+  })
+})
+
+describe('toUsdCeil', () => {
+  it('sube al dólar entero, deja igual lo exacto y no se rompe sin tasa', () => {
+    expect(toUsdCeil(40, 3.75)).toBe(11)
+    expect(toUsdCeil(40, 3.5)).toBe(12)
+    expect(toUsdCeil(40, 4)).toBe(10)
+    expect(toUsdCeil(33, 1.1)).toBe(30) // exacto pese al punto flotante
+    for (const bad of [undefined, null, '', 0, -2, NaN, Infinity, 'x']) expect(toUsdCeil(40, bad)).toBe(11)
   })
 })

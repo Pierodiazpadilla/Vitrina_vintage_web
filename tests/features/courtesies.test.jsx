@@ -76,19 +76,37 @@ describe('/politicas#cortesias', () => {
 })
 
 describe('Accesos a Cortesías', () => {
-  it('franja de la portada, después de "Explora tu vitrina" y ausente al buscar', async () => {
+  it('barra de la portada, entre el título "Explora tu vitrina" y las tarjetas; ausente al buscar', async () => {
     const { unmount } = open('/')
     const strip = screen.getByTestId('courtesy-strip')
     expect(strip).toHaveAttribute('href', '/politicas#cortesias')
-    expect(strip).toHaveTextContent('Elige tu cortesía GRATIS')
-    expect(strip).toHaveTextContent('Ver condiciones')
-    expect(screen.getByTestId('explore').compareDocumentPosition(strip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(strip.compareDocumentPosition(document.getElementById('catalogo')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getByTestId('courtesy-strip-text').textContent).toBe('Elige tu cortesía GRATIS por compras desde 40 soles')
+    expect(strip.textContent.match(/GRATIS/g)).toHaveLength(1)
+    expect(strip).not.toHaveTextContent('Desde')
+    // un solo ícono de regalo a la izquierda: sin ojitos ni viñeta
+    expect(strip).not.toHaveTextContent('^')
+    expect(strip.querySelector('.vv-courtesy-ping')).toBeNull()
+    expect(screen.getByTestId('courtesy-gift').querySelectorAll('svg')).toHaveLength(1)
+    expect(screen.getByTestId('courtesy-gift')).toHaveAttribute('aria-hidden', 'true')
+    expect(screen.getByTestId('courtesy-strip-cta').textContent.trim()).toBe('VER CONDICIONES')
+    const explore = screen.getByTestId('explore')
+    expect(explore).toContainElement(strip)
+    const title = within(explore).getByRole('heading', { name: 'EXPLORA TU VITRINA' })
+    expect(title.compareDocumentPosition(strip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(strip.compareDocumentPosition(screen.getByTestId('explore-grid')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     await userEvent.click(strip)
     expect(await screen.findByRole('tab', { name: 'Cortesías' }, { timeout: 5000 })).toHaveAttribute('aria-selected', 'true')
     unmount()
     open('/?q=dragon')
     expect(screen.queryByTestId('courtesy-strip')).toBeNull()
+  })
+
+  it('barra en inglés: la misma frase, con FREE resaltado una sola vez', () => {
+    localStorage.setItem(LANG_KEY, JSON.stringify('en'))
+    open('/')
+    expect(screen.getByTestId('courtesy-strip-text').textContent).toBe('Choose your FREE gift on orders of $11 USD or more')
+    expect(screen.getByTestId('courtesy-strip-text').querySelector('mark')).toHaveTextContent('FREE')
+    expect(screen.getByTestId('courtesy-strip-cta').textContent.trim()).toBe('SEE CONDITIONS')
   })
 
   it('sin cortesías activas la franja se oculta; el footer y la pestaña siguen', async () => {

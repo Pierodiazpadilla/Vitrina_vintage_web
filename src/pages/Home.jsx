@@ -1,6 +1,6 @@
 // Portada, de arriba abajo:
 //  1. Header (Layout)  2. Banner principal de preventas/campañas y, a su derecha en PC, la consola JUGAR (mismo alto;
-//  en celular, apilados)  3. "Explora tu vitrina" (6 tarjetas verticales)  · Cortesías  · Destacados (featured_rank)
+//  en celular, apilados)  3. "Explora tu vitrina" (título, barra de cortesías y 6 tarjetas verticales)  · Destacados (featured_rank)
 //  4. Catálogo (16 por página, con filtros)  · la campaña
 //  ("Ofertas" o su nombre)  5. Los más solicitados  6. Álbumes  7. Tazos  8. Cartas  9. Otros productos
 //  10. Colecciones licenciadas. Los estantes vacíos no se muestran.
@@ -188,13 +188,13 @@ export default function Home() {
         </div>
       )}
 
-      {/* 3. "Explora tu vitrina": título horizontal y 6 tarjetas verticales iguales (2 · 3 · 6 columnas) */}
+      {/* 3. "Explora tu vitrina": título horizontal, barra de cortesías (solo si hay alguna activa)
+          y 6 tarjetas verticales iguales (2 · 3 · 6 columnas) */}
       {!searching && <div className={`${PAGE_X} py-6`} data-testid="home-intro">
-        <CategoryTiles products={products} />
+        <CategoryTiles products={products}>
+          <CourtesyStrip className="mb-4" />
+        </CategoryTiles>
       </div>}
-
-      {/* Franja de cortesías (solo si hay alguna activa), justo debajo de "Explora tu vitrina" */}
-      {!searching && <CourtesyStrip className={`${PAGE_X} pb-2`} />}
 
       {/* Destacados (products.featured_rank); sin ninguno, la sección no existe */}
       {!searching && featured && <ProductShelf shelf={featured} />}

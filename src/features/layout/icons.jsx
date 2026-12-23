@@ -20,6 +20,16 @@ export function IconBag(props) {
   )
 }
 
+/** Regalo con lazo, de línea recta. */
+export function IconGift(props) {
+  return (
+    <svg {...base} {...props} stroke="currentColor" strokeWidth="2" strokeLinejoin="miter">
+      <path d="M3 8h18v4H3zM5 12h14v9H5zM12 8v13" />
+      <path d="M12 8 7 3.5 6 8M12 8l5-4.5L18 8" />
+    </svg>
+  )
+}
+
 export function IconWhatsApp(props) {
   return (
     <svg {...base} {...props} viewBox="0 0 24 24" fill="currentColor">

@@ -677,6 +677,108 @@ body {
 }
 .vv-blink { animation: vv-blink 1.2s steps(1, end) infinite; }
 
+/* ───────── Barra de cortesías (CourtesyStrip) ─────────
+   Colores de marca fijos en claro y oscuro. Los efectos viven en pseudo-elementos y solo animan transform/opacity:
+   no mueven el layout. Sin animación (movimiento reducido) quedan invisibles. */
+.vv-courtesy {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: var(--color-brand-navy);
+  color: var(--color-brand-white);
+  border: 2px solid var(--color-header);
+}
+/* Destello: banda diagonal plana, por detrás del texto y del botón */
+.vv-courtesy::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  clip-path: polygon(26px 0, 58px 0, 32px 100%, 0 100%); /* ancho fijo: igual de fina en móvil y PC */
+  background: var(--color-header);
+  opacity: 0;
+  pointer-events: none;
+}
+.vv-courtesy-gift {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1.5px solid var(--color-header);
+  border-radius: 4px;
+  background: var(--color-brand-navy);
+  color: var(--color-header);
+}
+/* Un único aro que se expande desde el contorno de la insignia */
+.vv-courtesy-gift::after {
+  content: '';
+  position: absolute;
+  inset: -1.5px;
+  border: 2px solid var(--color-header);
+  border-radius: 4px;
+  opacity: 0;
+}
+.vv-courtesy-free {
+  padding: 0 0.25rem;
+  border-radius: 3px;
+  background: var(--color-header);
+  color: var(--color-brand-navy);
+}
+.vv-courtesy-cta {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  min-height: 40px;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  padding: 0 0.875rem;
+  border: 2px solid var(--color-brand-white);
+  border-radius: 4px;
+  background: var(--color-brand-white);
+  color: var(--color-brand-navy);
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: background-color 120ms ease-out, color 120ms ease-out;
+}
+/* Realce del botón: aro turquesa que aparece y se apaga */
+.vv-courtesy-cta::after {
+  content: '';
+  position: absolute;
+  inset: -5px;
+  border: 2px solid var(--color-header);
+  border-radius: 7px;
+  opacity: 0;
+  pointer-events: none;
+}
+@media (hover: hover) {
+  .vv-courtesy:hover .vv-courtesy-cta {
+    background: var(--color-brand-navy);
+    color: var(--color-brand-white);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .vv-courtesy::before { animation: vv-courtesy-shimmer 3.8s ease-in-out infinite; }
+  .vv-courtesy-gift::after { animation: vv-courtesy-ping 1.9s ease-out infinite; }
+  .vv-courtesy-cta::after { animation: vv-courtesy-glow 3.8s ease-in-out infinite; }
+}
+/* Cruza en el primer tercio del ciclo y descansa el resto; el botón se realza cuando la banda llega a él */
+@keyframes vv-courtesy-shimmer {
+  0% { transform: translateX(-60px); opacity: 0.55; }
+  35%, 100% { transform: translateX(100%); opacity: 0.55; }
+}
+@keyframes vv-courtesy-ping {
+  0% { transform: scale(1); opacity: 0.9; }
+  75%, 100% { transform: scale(1.4); opacity: 0; }
+}
+@keyframes vv-courtesy-glow {
+  0%, 22%, 62%, 100% { opacity: 0; }
+  36% { opacity: 1; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

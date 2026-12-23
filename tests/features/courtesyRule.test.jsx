@@ -8,6 +8,7 @@ import { CART_KEY } from '../../src/features/cart/cartStore.js'
 import { COURTESY_PICKS_KEY } from '../../src/features/cart/CourtesyPicker.jsx'
 import { POLICY_TABS, POLICY_TABS_EN } from '../../src/features/policies/content.js'
 import { fakeApi, renderAdmin } from './adminHelpers.jsx'
+import { LANG_KEY } from '../../src/lib/locale.jsx'
 import * as izipay from '../../src/features/cart/izipayClient.js'
 
 vi.mock('../../src/features/cart/izipayClient.js', async (importOriginal) => {
@@ -24,10 +25,10 @@ const OLD_PHRASE = 'Desde la segunda, cada unidad tiene costo adicional.'
 const CHEAP = { ...PRODUCTS.find((p) => p.code === 'VR1111'), code: 'CH0001', title: 'Álbum barato', price: 30, stock: 5, discount_percent: 0 }
 const CATALOG = [...PRODUCTS, CHEAP]
 
-function open(path = '/', { courtesies = COURTESIES, min = 40 } = {}) {
+function open(path = '/', { courtesies = COURTESIES, min = 40, rate = 3.75 } = {}) {
   return render(
     <MemoryRouter initialEntries={[path]}>
-      <App catalog={{ products: CATALOG, loading: false, error: null }} courtesies={courtesies} settings={{ usd_exchange_rate: 3.75, courtesy_min_purchase_pen: min }} />
+      <App catalog={{ products: CATALOG, loading: false, error: null }} courtesies={courtesies} settings={{ usd_exchange_rate: rate, courtesy_min_purchase_pen: min }} />
     </MemoryRouter>,
   )
 }
@@ -169,11 +170,25 @@ describe('Cortesía en el carrito', () => {
 describe('Cortesía en la vista pública', () => {
   it('franja de portada: GRATIS con el mínimo dinámico; sin cortesías activas se oculta', () => {
     const { unmount } = open('/', { min: 55 })
-    expect(screen.getByTestId('courtesy-strip')).toHaveTextContent('Elige tu cortesía GRATIS')
-    expect(screen.getByTestId('courtesy-strip-min')).toHaveTextContent('GRATISDesde S/ 55.00')
+    expect(screen.getByTestId('courtesy-strip-text').textContent).toBe('Elige tu cortesía GRATIS por compras desde 55 soles')
     unmount()
     open('/', { courtesies: [{ ...POSTER, is_active: false }] })
     expect(screen.queryByTestId('courtesy-strip')).toBeNull()
+  })
+
+  it.each([
+    [40, 3.75, 11], [40, 3.5, 12], [40, 4, 10], [55, 3.75, 15],
+    // tasa ausente o inválida: el tipo de cambio por defecto (3.75)
+    [40, null, 11], [40, 0, 11], [40, -1, 11], [40, 'abc', 11],
+  ])('franja en inglés: S/ %s con tasa %s → $%s USD', (min, rate, usd) => {
+    localStorage.setItem(LANG_KEY, JSON.stringify('en'))
+    open('/', { min, rate })
+    expect(screen.getByTestId('courtesy-strip-text').textContent).toBe(`Choose your FREE gift on orders of $${usd} USD or more`)
+  })
+
+  it('franja en español: siempre en soles, sea cual sea la tasa', () => {
+    open('/', { rate: 3.5 })
+    expect(screen.getByTestId('courtesy-strip-text').textContent).toBe('Elige tu cortesía GRATIS por compras desde 40 soles')
   })
 
   it('/politicas#cortesias: insignia GRATIS, umbral, speech oficial y adicional solo con precio; nunca un precio base', async () => {

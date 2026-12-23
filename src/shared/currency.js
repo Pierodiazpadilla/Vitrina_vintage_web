@@ -36,6 +36,12 @@ export const safeRate = (rate) => (isValidRate(rate) ? Number(rate) : DEFAULT_US
 /** Soles → dólares, 2 decimales. */
 export const toUsd = (pen, rate = DEFAULT_USD_RATE) => round2(Number(pen) / safeRate(rate))
 
+/**
+ * Soles → dólares enteros, siempre hacia arriba (mínimos de compra: nunca promete menos de lo exigido).
+ * toFixed(6) quita el ruido de punto flotante para que una división exacta no suba un dólar de más.
+ */
+export const toUsdCeil = (pen, rate = DEFAULT_USD_RATE) => Math.ceil(Number((Number(pen) / safeRate(rate)).toFixed(6)))
+
 /** Dólares → soles (para los filtros de precio, que se guardan en soles). */
 export const fromUsd = (usd, rate = DEFAULT_USD_RATE) => round2(Number(usd) * safeRate(rate))
 
