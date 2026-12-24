@@ -3,6 +3,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import AdminRoot from '../../src/features/admin/AdminRoot.jsx'
 import { AdminApiContext } from '../../src/features/admin/adminApi.js'
 import { LocationProbe } from './helpers.jsx'
+import { POLICY_IMAGES } from '../fixtures/policyImages.js'
 
 export const adminSession = (status = 'admin') => ({
   status,
@@ -115,6 +116,11 @@ export function fakeApi(overrides = {}) {
     createBackground: vi.fn(async (file, label) => ({ id: 'bg-new', label: label || 'Nuevo', image_url: 'https://cdn.test/backgrounds/new.webp', is_active: false, is_preset: false })),
     activateBackground: vi.fn(async (id) => structuredClone(BACKGROUNDS).map((b) => ({ ...b, is_active: b.id === id }))),
     deleteBackground: vi.fn(async () => undefined),
+    listPolicyImages: vi.fn(async () => structuredClone(POLICY_IMAGES)),
+    createPolicyImage: vi.fn(async (form) => ({ id: 'p-new', image_url: 'https://cdn.test/politicas/new.webp', is_preset: false, ...form })),
+    updatePolicyImage: vi.fn(async (row, form, file) => ({ ...row, ...form, ...(file ? { image_url: 'https://cdn.test/politicas/new.webp', is_preset: false } : {}) })),
+    deletePolicyImage: vi.fn(async () => undefined),
+    reorderPolicyImages: vi.fn(async () => undefined),
     listTaxonomy: vi.fn(async () => structuredClone(TAXONOMY)),
     createTaxon: vi.fn(async (kind, form) => ({ id: `new-${kind}`, ...form })),
     updateTaxon: vi.fn(async (kind, id, form) => ({ id, ...form })),

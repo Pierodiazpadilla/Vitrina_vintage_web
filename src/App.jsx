@@ -9,6 +9,7 @@ import { LocaleProvider } from './lib/locale.jsx'
 import { ThemeProvider } from './lib/theme.jsx'
 import { DhlRatesProvider } from './lib/dhlRates.js'
 import { CourtesiesProvider } from './lib/courtesies.js'
+import { PolicyImagesProvider } from './lib/policyImages.js'
 import { CustomerProvider, staticCustomer } from './lib/customer.jsx'
 import { WishlistProvider } from './lib/wishlist.jsx'
 import Layout from './features/layout/Layout.jsx'
@@ -44,7 +45,7 @@ function WithCart({ children }) {
  * Con catálogo inyectado y sin el resto, no hay banners, el tipo de cambio es el default y no hay sesión de cliente
  * (las pruebas nunca tocan la red).
  */
-export default function App({ catalog, banners, settings, categories, customer, dhlRates, wishlist, courtesies }) {
+export default function App({ catalog, banners, settings, categories, customer, dhlRates, wishlist, courtesies, policyImages }) {
   const location = useLocation()
   // Con la vista rápida abierta, las rutas siguen mostrando la página de fondo (catálogo, filtros, scroll)
   const background = location.state?.background
@@ -60,6 +61,7 @@ export default function App({ catalog, banners, settings, categories, customer, 
       <WishlistProvider api={wishlist !== undefined ? wishlist : catalog ? null : undefined}>
       <DhlRatesProvider value={dhlRates ?? (catalog ? [] : undefined)}>
       <CourtesiesProvider value={courtesies ?? (catalog ? [] : undefined)}>
+      <PolicyImagesProvider value={policyImages ?? (catalog ? [] : undefined)}>
       <WithCart>
         <Routes location={background ?? location}>
             <Route path="/admin/*" element={<Suspense fallback={<LoadingFace />}><AdminRoot /></Suspense>} />
@@ -74,6 +76,7 @@ export default function App({ catalog, banners, settings, categories, customer, 
           </Routes>
         <QuickViewHost />
       </WithCart>
+      </PolicyImagesProvider>
       </CourtesiesProvider>
       </DhlRatesProvider>
       </WishlistProvider>

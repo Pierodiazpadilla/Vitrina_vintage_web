@@ -89,9 +89,10 @@ export async function decodeImage(file, env = {}) {
 /**
  * @param {Blob} file
  * @param {{ createImageBitmap?: Function, loadImage?: Function, createCanvas?: (w, h) => HTMLCanvasElement }} env  inyectable en pruebas
- * @param {{ fullMax?: number }} [options]  lado mayor de la versión grande (banners usan más que productos)
+ * @param {{ fullMax?: number, fullQuality?: number }} [options]  lado mayor de la versión grande (banners usan más que productos)
+ *   fullQuality: calidad de esa versión (las láminas con texto fino usan más)
  */
-export async function toWebpVariants(file, env = {}, { fullMax = FULL_MAX } = {}) {
+export async function toWebpVariants(file, env = {}, { fullMax = FULL_MAX, fullQuality = 0.8 } = {}) {
   const makeCanvas = env.createCanvas ?? ((w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h }))
   const image = await decodeImage(file, env)
   try {
@@ -103,7 +104,7 @@ export async function toWebpVariants(file, env = {}, { fullMax = FULL_MAX } = {}
       ctx.drawImage(image.source, 0, 0, size.w, size.h)
       return { blob: await toBlob(canvas, quality), ...size }
     }
-    const full = await render(fullMax, 0.8)
+    const full = await render(fullMax, fullQuality)
     const thumb = await render(THUMB_MAX, 0.75)
     return { full: full.blob, thumb: thumb.blob, w: full.w, h: full.h }
   } finally {

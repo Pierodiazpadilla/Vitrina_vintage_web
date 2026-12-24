@@ -45,9 +45,17 @@ export function zoomAt(view, px, py, nextScale, width, height) {
 /** deltaY de la rueda en píxeles (algunos mouse reportan líneas o páginas). */
 export const wheelPixels = (e) => e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1)
 
+/** ¿El punto (x, y) del marco cae fuera de la foto (object-contain)? Sin medidas todavía, cuenta como dentro. */
+export function outsideImage(x, y, width, height, naturalWidth, naturalHeight) {
+  if (!(naturalWidth > 0) || !(naturalHeight > 0)) return false
+  const k = Math.min(width / naturalWidth, height / naturalHeight)
+  return Math.abs(x - width / 2) > (naturalWidth * k) / 2 || Math.abs(y - height / 2) > (naturalHeight * k) / 2
+}
+
 const srcOf = (img) => img?.full || img?.thumb
 
-export default function ImageViewer({ images = [], title = '', start = 0, onClose }) {
+/** `closeOnBackdrop`: un clic fuera de la foto (sin zoom) también cierra. */
+export default function ImageViewer({ images = [], title = '', start = 0, onClose, closeOnBackdrop = false }) {
   const { t } = useLocale()
   const count = images.length
   const [index, setIndex] = useState(() => Math.min(Math.max(0, start), Math.max(0, count - 1)))
@@ -59,6 +67,7 @@ export default function ImageViewer({ images = [], title = '', start = 0, onClos
   const pointers = useRef(new Map())
   const gesture = useRef(null)
   const lastTap = useRef(null)
+  const moved = useRef(false)
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
 
@@ -147,6 +156,7 @@ export default function ImageViewer({ images = [], title = '', start = 0, onClos
   const onPointerDown = (e) => {
     if (e.button != null && e.button !== 0 && e.pointerType === 'mouse') return
     e.currentTarget.setPointerCapture?.(e.pointerId)
+    if (pointers.current.size === 0) moved.current = false
     const p = local(e)
     pointers.current.set(e.pointerId, p)
     if (pointers.current.size === 2) {
@@ -183,6 +193,7 @@ export default function ImageViewer({ images = [], title = '', start = 0, onClos
     const g = gesture.current
     const p = pointers.current.get(e.pointerId) ?? local(e)
     pointers.current.delete(e.pointerId)
+    if (g && (g.type === 'pinch' || g.moved)) moved.current = true
     if (pointers.current.size === 0) {
       gesture.current = null
       setDragging(false)
@@ -208,6 +219,18 @@ export default function ImageViewer({ images = [], title = '', start = 0, onClos
     setView((v) => (v.scale > 1 ? IDENTITY : zoomAt(v, x, y, TAP_SCALE, width, height)))
   }
 
+  const onBackdropClick = (e) => {
+    if (!closeOnBackdrop || e.target.closest('button')) return
+    if (stage.current.contains(e.target)) {
+      if (view.scale > 1 || moved.current) return
+      const { width, height } = size()
+      const p = local(e)
+      const img = stage.current.querySelector('img')
+      if (!outsideImage(p.x, p.y, width, height, img?.naturalWidth, img?.naturalHeight)) return
+    }
+    onCloseRef.current()
+  }
+
   if (!count) return null
   const current = images[index]
   const zoomed = view.scale > 1
@@ -221,6 +244,7 @@ export default function ImageViewer({ images = [], title = '', start = 0, onClos
       aria-modal="true"
       aria-label={t('viewer.label', { title })}
       data-testid="image-viewer"
+      onClick={onBackdropClick}
       className="vv-viewer fixed inset-0 z-[60] flex flex-col"
     >
       {/* Barra superior: posición, zoom y cerrar */}

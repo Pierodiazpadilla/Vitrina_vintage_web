@@ -31,6 +31,7 @@ export const SECTIONS = [
     tabs: [
       { to: '/admin/diseno/banners', labelKey: 'admin.nav.banners' },
       { to: '/admin/diseno/apariencia', labelKey: 'admin.nav.appearance' },
+      { to: '/admin/diseno/politicas', labelKey: 'admin.nav.policies' },
     ],
   },
   {
@@ -51,6 +52,7 @@ export const REDIRECTS = {
   productos: '/admin/catalogo/productos',
   taxonomia: '/admin/catalogo/categorias',
   banners: '/admin/diseno/banners',
+  politicas: '/admin/diseno/politicas',
   cortesias: '/admin/promos/cortesias',
   cupones: '/admin/promos/cupones',
   envios: '/admin/ajustes/envios',

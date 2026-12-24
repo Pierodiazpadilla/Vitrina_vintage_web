@@ -296,6 +296,27 @@ const courtesyMinUpdate = await supabase.from('store_settings').update({ courtes
 if (!courtesyMinUpdate.error && courtesyMinUpdate.data?.length) failures.push('anon pudo cambiar la compra mínima de la cortesía')
 await checkCourtesies(supabase, 'anon')
 
+// ─────────────── policy_images: lectura pública solo de activas, escritura solo is_admin() ───────────────
+async function checkPolicyImages(client, who) {
+  const read = await client.from('policy_images').select('id, is_active, sort_order')
+  if (read.error) return failures.push(`${who}: select de policy_images devolvió error: ${read.error.message}`)
+  if (read.data.some((p) => !p.is_active)) failures.push(`${who} ve láminas inactivas`)
+  // inactiva: si la RLS fallara, no llegaría a verse en la tienda
+  const insert = await client.from('policy_images').insert({ label: 'RLS-TEST', image_url: '/rls.webp', is_active: false })
+  if (insert.error?.code !== '42501') failures.push(`${who} pudo insertar en policy_images (o no lo frenó la RLS)`)
+  const sample = read.data[0]
+  if (sample) {
+    // mismo valor: si la RLS fallara, la lámina real no cambia
+    const update = await client.from('policy_images').update({ sort_order: sample.sort_order }).eq('id', sample.id).select('id')
+    if (!update.error && update.data?.length) failures.push(`${who} pudo editar policy_images`)
+  }
+  const del = await client.from('policy_images').delete().eq('label', 'RLS-TEST').select('id')
+  if (who === 'anon' ? !del.error : del.data?.length) failures.push(`${who} pudo borrar en policy_images`)
+}
+await checkPolicyImages(supabase, 'anon')
+const sheetUpload = await supabase.storage.from('catalog').upload('politicas/rls-test.webp', new Blob(['rls']), { upsert: true })
+if (!sheetUpload.error) failures.push('anon pudo subir una lámina')
+
 // ─────────────── Consola arcade: récords (arcade_scores) y ranking público ───────────────
 // Ningún intento es válido aunque la RLS fallara (usuario inexistente, puntaje 0): no ensucia el ranking real.
 const ARCADE_GAMES = ['snake', 'mines', 'blocks', 'memory', 'bricks', 'road', 'defense', 'duel', 'tanks', 'cross', 'jump', 'fill']
@@ -405,6 +426,7 @@ if (customerEmail && customerPassword) {
     await checkDhlWrites(client, 'un cliente')
     await checkTaxonomy(client, 'un cliente')
     await checkCourtesies(client, 'un cliente')
+    await checkPolicyImages(client, 'un cliente')
     await checkCatalogListing(client, 'un cliente')
 
     // Favoritos: solo los propios; no puede escribir a nombre de otro ni editar filas (sin UPDATE)

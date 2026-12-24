@@ -11,6 +11,7 @@ import { categoryImageError, categoryImagePath } from '../../shared/categoryImag
 import { readHead } from './imageProbe.js'
 import { courtesyForm, courtesyPatch, isOwnCourtesyImage, parseCourtesyMin, toCourtesyPatch } from '../../shared/courtesies.js'
 import { BADGE_MODES, badgeVariant, cleanBadges } from '../../shared/priceBadge.js'
+import { toPolicyImagePatch } from '../../shared/policyImages.js'
 import { parseCouponForm } from '../../shared/coupons.js'
 import { licenseFromBool } from '../../shared/license.js'
 import { parsePromoForm } from '../../shared/promo.js'
@@ -26,6 +27,10 @@ export const BANNER_MAX = 1920
 export const BACKGROUND_MAX = 1920
 /** Lado mayor de la foto propia de una cortesía (se muestra en una tarjeta). */
 export const COURTESY_MAX = 1000
+
+/** Lado mayor y calidad de las láminas de /politicas: tienen texto fino y se leen con zoom. */
+export const POLICY_IMAGE_MAX = 2000
+export const POLICY_IMAGE_QUALITY = 0.92
 
 /** Estados válidos (mismo check que supabase/schema.sql). */
 export const STATUSES = ['published', 'draft', 'sold', 'hidden']
@@ -152,6 +157,26 @@ export function createAdminApi(client = supabase, deps = {}) {
       rows.push(...data)
       if (data.length < 1000) return rows
     }
+  }
+
+  const policyImages = () => client.from('policy_images')
+
+  /** Sube una lámina a catalog/politicas/ (webp). */
+  async function uploadPolicyImage(file) {
+    const convert = deps.toWebpVariants ?? (await import('./browserImages.js')).toWebpVariants
+    const { full } = await convert(file, {}, { fullMax: POLICY_IMAGE_MAX, fullQuality: POLICY_IMAGE_QUALITY })
+    const path = `politicas/${deps.randomId?.() ?? globalThis.crypto.randomUUID()}.webp`
+    const up = await client.storage.from(BUCKET).upload(path, full, { contentType: full?.type || 'image/webp', upsert: false })
+    if (up.error) throw new Error(`No se pudo subir la imagen: ${up.error.message}`)
+    return { path, image_url: client.storage.from(BUCKET).getPublicUrl(path).data.publicUrl }
+  }
+
+  /** Borra una lámina subida (catalog/politicas/); las locales de public/images/politicas/ nunca se tocan. */
+  async function removePolicyFile(url) {
+    const path = storagePathFromUrl(url, BUCKET)
+    if (!path?.startsWith('politicas/')) return
+    const { error } = await client.storage.from(BUCKET).remove([path])
+    if (error) console.warn('No se pudo borrar la imagen de la lámina:', error.message)
   }
 
   const courtesies = () => client.from('courtesies')
@@ -647,6 +672,52 @@ export function createAdminApi(client = supabase, deps = {}) {
         const { error } = await client.storage.from(BUCKET).remove([path])
         if (error) console.warn('No se pudo borrar la imagen del fondo:', error.message)
       }
+    },
+
+    // ─────────────── Láminas de /politicas (public.policy_images + catalog/politicas/) ───────────────
+
+    /** Todas, activas e inactivas, en su orden. */
+    listPolicyImages() {
+      return policyImages().select('*').order('sort_order', { ascending: true }).order('created_at', { ascending: true }).then(must)
+    },
+
+    /** Sube la imagen y crea la fila. Si la fila falla, borra la imagen subida. */
+    async createPolicyImage(form, file) {
+      if (!file) throw new Error('Elige la imagen de la lámina.')
+      const patch = toPolicyImagePatch({ label: '', ...form })
+      const image = await uploadPolicyImage(file)
+      try {
+        return must(await policyImages().insert({ ...patch, image_url: image.image_url, is_preset: false }).select('*').single())
+      } catch (e) {
+        await client.storage.from(BUCKET).remove([image.path])
+        throw e
+      }
+    },
+
+    /** Edita datos y, con `file`, reemplaza la imagen. La anterior se borra solo después de guardar bien. */
+    async updatePolicyImage(row, form, file) {
+      const patch = toPolicyImagePatch(form)
+      const image = file ? await uploadPolicyImage(file) : null
+      let saved
+      try {
+        saved = must(await policyImages().update({ ...patch, ...(image ? { image_url: image.image_url, is_preset: false } : {}) }).eq('id', row.id).select('*').single())
+      } catch (e) {
+        if (image) await client.storage.from(BUCKET).remove([image.path])
+        throw e
+      }
+      if (image) await removePolicyFile(row.image_url)
+      return saved
+    },
+
+    /** Borra la fila y su imagen si fue subida desde el panel. */
+    async deletePolicyImage(row) {
+      must(await policyImages().delete().eq('id', row.id))
+      await removePolicyFile(row.image_url)
+    },
+
+    /** changes = [{ id, sort_order }] (solo las filas que cambiaron). */
+    async reorderPolicyImages(changes) {
+      for (const { id, sort_order } of changes) must(await policyImages().update({ sort_order }).eq('id', id))
     },
 
     // ─────────────── Taxonomía (categories, subcategories, catalog_filters) ───────────────

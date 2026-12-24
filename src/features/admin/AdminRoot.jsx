@@ -20,6 +20,7 @@ const PromoAdmin = lazy(() => import('./PromoAdmin.jsx'))
 const TaxonomyAdmin = lazy(() => import('./TaxonomyAdmin.jsx'))
 const CustomersAdmin = lazy(() => import('./CustomersAdmin.jsx'))
 const AppearanceAdmin = lazy(() => import('./AppearanceAdmin.jsx'))
+const PoliciesAdmin = lazy(() => import('./PoliciesAdmin.jsx'))
 const OrdersAdmin = lazy(() => import('./OrdersAdmin.jsx'))
 
 function useNoIndex() {
@@ -63,6 +64,7 @@ export default function AdminRoot({ session }) {
           <Route path="promos/clientes" element={<Suspense fallback={<LoadingFace />}><CustomersAdmin /></Suspense>} />
           <Route path="diseno/banners" element={<Suspense fallback={<LoadingFace />}><BannersAdmin /></Suspense>} />
           <Route path="diseno/apariencia" element={<Suspense fallback={<LoadingFace />}><AppearanceAdmin /></Suspense>} />
+          <Route path="diseno/politicas" element={<Suspense fallback={<LoadingFace />}><PoliciesAdmin /></Suspense>} />
           <Route path="ajustes/envios" element={<Suspense fallback={<LoadingFace />}><DhlAdmin /></Suspense>} />
           <Route path="ajustes/tipo-de-cambio" element={<Suspense fallback={<LoadingFace />}><SettingsAdmin /></Suspense>} />
           {Object.entries(REDIRECTS).map(([from, to]) => <Route key={from} path={from} element={<Redirect to={to} />} />)}
