@@ -11,6 +11,8 @@ export const BRAND = {
     normal: '/images/MASCOTA%20normal.webp',
   },
   claimDays: 5,
+  since: 2018,
+  yearsActive: 7, // "Más de N años de trayectoria" (footer)
 }
 
 // Redes oficiales.
@@ -22,5 +24,14 @@ export const SOCIAL_LINKS = [
   { id: 'threads', label: 'Threads', url: 'https://www.threads.com/@vitrinavintageperu' },
   { id: 'x', label: 'X', url: 'https://x.com/vitrinavintagep?s=11' },
 ]
+
+/** Dónde leer reseñas (footer). Sin `url` no se muestra: falta la ficha real de Google Maps. */
+export const REVIEW_LINKS = [
+  { id: 'google-maps', label: 'Google Maps', url: null },
+  { id: 'facebook', label: 'Facebook', url: SOCIAL_LINKS.find((s) => s.id === 'facebook').url },
+]
+
+/** Libro de Reclamaciones virtual. null = aún no existe; el footer no lo muestra hasta cargar la URL real. */
+export const COMPLAINTS_BOOK_URL = null
 
 export { GENERAL_MESSAGE as GENERAL_WA_MESSAGE } from './whatsapp.js'

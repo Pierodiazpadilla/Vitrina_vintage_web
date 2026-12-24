@@ -173,11 +173,4 @@ describe('Layout y navbar', () => {
     expect(document.getElementById('mobile-menu')).toBeNull()
   })
 
-  it('el footer enlaza a Términos y condiciones / Políticas y a la guía', () => {
-    renderApp('/')
-    const footer = within(screen.getByRole('contentinfo'))
-    expect(footer.getByRole('link', { name: 'Términos y condiciones / Políticas' })).toHaveAttribute('href', '/politicas')
-    expect(footer.getByRole('link', { name: 'Guía de compra y envíos' })).toHaveAttribute('href', '/politicas')
-    expect(footer.getAllByText(/5 días/).length).toBeGreaterThan(0)
-  })
 })

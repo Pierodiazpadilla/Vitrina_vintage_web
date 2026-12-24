@@ -41,6 +41,20 @@
   --color-arcade-mint: #5FCFA8;
   --color-eta-red: #D7263D; /* números altos del Buscaminas */
 
+  /* Rótulos de los medios de pago (footer), siempre sobre blanco: tonos de cada marca con contraste AA */
+  --pay-card: var(--color-brand-navy);
+  --pay-cash: #0B7A4B;
+  --pay-yape: #742284;
+  --pay-plin: #00798C;
+  --pay-bcp: #002A8D;
+  --pay-bbva: #004481;
+  --pay-interbank: #007A33;
+  --pay-scotiabank: #C8102E;
+  --pay-paypal: #003087;
+  --pay-western-union: #1A1A1A;
+  --pay-moneygram: #C8102E;
+  --color-flag-red: #D91023;
+
   /* Paleta de etiquetas bajo el precio (.vv-tag-*; se eligen en /admin) */
   --tag-teal: #127A93; /* más oscuro que el cian del logo: AA con texto blanco pequeño */
   --tag-coral: #DC2626; /* también el filete de "PREVENTA · Llega …" */
@@ -637,6 +651,19 @@ body {
 
 /* Imagen de fondo global (/admin/configuracion): velo del color de superficie para mantener la legibilidad */
 .vv-site-bg { --vv-bg-veil: color-mix(in srgb, var(--color-surface) 72%, transparent); }
+
+/* Insignias de pago del footer: blancas en claro y oscuro */
+.vv-pay {
+  display: flex;
+  width: 76px;
+  height: 32px;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-brand-white);
+  border: 2px solid var(--color-brand-navy);
+  border-radius: 4px;
+  box-shadow: 2px 2px 0 var(--color-shadow);
+}
 
 /* Redes del footer: solo el ícono, turquesa del header con trazo azul marino; al pasar, se invierte */
 .vv-social {

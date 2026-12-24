@@ -9,6 +9,17 @@ import CourtesyList from './CourtesyList.jsx'
 import { useLocale } from '../../lib/locale.jsx'
 import { IconWhatsApp } from '../layout/icons.jsx'
 
+/**
+ * Enlaces directos a un punto de la guía (footer): #ancla → pestaña y posición de su bloque en content.js.
+ * Sin `block`, el inicio de la página.
+ */
+export const POLICY_ANCHORS = {
+  guia: { tab: 'lima' },
+  pagos: { tab: 'lima', block: 3 },
+  cambios: { tab: 'garantia', block: 3 },
+  privacidad: { tab: 'legal', block: 3 },
+}
+
 export default function PoliciesPage() {
   const { hash, state, key } = useLocation()
   const navigate = useNavigate()
@@ -16,7 +27,9 @@ export default function PoliciesPage() {
   const tabList = useRef(null)
   const { t, lang } = useLocale()
   const POLICY_TABS = policyTabs(lang)
-  const fromHash = POLICY_TABS.findIndex((t) => `#${t.id}` === hash)
+  const anchorId = hash.slice(1)
+  const anchor = Object.hasOwn(POLICY_ANCHORS, anchorId) ? POLICY_ANCHORS[anchorId] : null
+  const fromHash = POLICY_TABS.findIndex((t) => t.id === (anchor?.tab ?? anchorId))
   const active = fromHash >= 0 ? fromHash : 0
   const tab = POLICY_TABS[active]
 
@@ -31,9 +44,14 @@ export default function PoliciesPage() {
   const picked = !!state?.policyTab
   useEffect(() => {
     if (fromHash < 0 || picked) return undefined
-    const frame = requestAnimationFrame(() => tabList.current?.scrollIntoView?.({ block: 'start' }))
+    const frame = requestAnimationFrame(() => {
+      const target = anchor ? document.getElementById(anchorId) : tabList.current
+      target?.scrollIntoView?.({ block: 'start' })
+    })
     return () => cancelAnimationFrame(frame)
-  }, [key, fromHash, picked])
+  }, [key, fromHash, picked, anchor, anchorId])
+
+  const blockId = (tabId, i) => Object.keys(POLICY_ANCHORS).find((id) => POLICY_ANCHORS[id].tab === tabId && POLICY_ANCHORS[id].block === i)
 
   const select = (i, focus = false) => {
     navigate({ hash: POLICY_TABS[i].id }, { replace: true, state: { policyTab: true } })
@@ -51,7 +69,7 @@ export default function PoliciesPage() {
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-8">
-      <h1 className="font-display text-[26px] leading-tight sm:text-[36px]">{t('policies.title')}</h1>
+      <h1 id="guia" className="vv-anchor font-display text-[26px] leading-tight sm:text-[36px]">{t('policies.title')}</h1>
       <hr className="vv-divider my-4 w-24" />
       <p className="max-w-prose text-[17px] text-muted">
         {t('policies.intro')}
@@ -99,8 +117,8 @@ export default function PoliciesPage() {
         <p className="mt-2 max-w-prose text-[16px] leading-relaxed">{tab.intro}</p>
         {tab.id === 'cortesias' && <CourtesyList />}
         <div className="mt-6 space-y-6">
-          {tab.blocks.map((b) => (
-            <div key={b.title} className="max-w-prose">
+          {tab.blocks.map((b, i) => (
+            <div key={b.title} id={blockId(tab.id, i)} className="vv-anchor max-w-prose">
               <h3 className="font-title text-lg font-bold">{b.title}</h3>
               {b.text && <p className="mt-1 leading-relaxed text-muted">{b.text}</p>}
               {b.items && (

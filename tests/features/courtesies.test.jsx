@@ -113,16 +113,14 @@ describe('Accesos a Cortesías', () => {
     open('/', [LIST[2]])
     expect(screen.getByTestId('explore')).toBeInTheDocument()
     expect(screen.queryByTestId('courtesy-strip')).toBeNull()
-    await userEvent.click(within(screen.getByRole('contentinfo')).getByRole('link', { name: 'Cortesías' }))
+    await userEvent.click(within(screen.getByRole('contentinfo')).getByRole('link', { name: 'Política de cortesías' }))
     expect(await screen.findByRole('tab', { name: 'Cortesías' }, { timeout: 5000 })).toHaveAttribute('aria-selected', 'true')
   })
 
-  it('footer: "Cortesías" justo debajo de "Reclamos dentro de 5 días"', () => {
+  it('footer: "Política de cortesías" en Información de la empresa', () => {
     renderApp('/')
-    const footer = within(screen.getByRole('contentinfo'))
-    const link = footer.getByRole('link', { name: 'Cortesías' })
+    const link = within(screen.getByTestId('footer-company')).getByRole('link', { name: 'Política de cortesías' })
     expect(link).toHaveAttribute('href', '/politicas#cortesias')
-    expect(link.closest('li').previousElementSibling).toHaveTextContent('Reclamos dentro de 5 días')
   })
 })
 

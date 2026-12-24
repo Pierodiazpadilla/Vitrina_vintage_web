@@ -237,3 +237,58 @@ export function IconStar({ filled = false, ...props }) {
     </svg>
   )
 }
+
+// ───────────── Footer ─────────────
+export function IconTruck(props) {
+  return (
+    <svg {...base} {...props} stroke="currentColor" strokeWidth="2" strokeLinejoin="miter">
+      <path d="M8.5 17H14V5H2v12h2.5M14 9h4l4 4v4h-1.5M16.5 17H14" />
+      <circle cx="6.5" cy="17.5" r="2" />
+      <circle cx="18.5" cy="17.5" r="2" />
+    </svg>
+  )
+}
+
+export function IconMedal(props) {
+  return (
+    <svg {...base} {...props} stroke="currentColor" strokeWidth="2" strokeLinejoin="miter">
+      <circle cx="12" cy="9" r="6" />
+      <circle cx="12" cy="9" r="2" />
+      <path d="M8.5 14 7 22l5-3 5 3-1.5-8" />
+    </svg>
+  )
+}
+
+export function IconPhone(props) {
+  return (
+    <svg {...base} {...props} stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
+      <path d="M4 3h4.5l2 5-2.7 1.8a13 13 0 0 0 6.4 6.4L16 13.5l5 2V20a1.5 1.5 0 0 1-1.6 1.5A17 17 0 0 1 2.5 4.6 1.5 1.5 0 0 1 4 3Z" />
+    </svg>
+  )
+}
+
+export function IconMail(props) {
+  return (
+    <svg {...base} {...props} stroke="currentColor" strokeWidth="2" strokeLinejoin="miter">
+      <path d="M2.5 5h19v14h-19zM3 5.5l9 7.5 9-7.5" />
+    </svg>
+  )
+}
+
+export function IconMapPin(props) {
+  return (
+    <svg {...base} {...props} stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
+      <path d="M12 22s7-7.2 7-12.5a7 7 0 1 0-14 0C5 14.8 12 22 12 22Z" />
+      <circle cx="12" cy="9.5" r="2.5" />
+    </svg>
+  )
+}
+
+/** Libro de Reclamaciones. */
+export function IconBook(props) {
+  return (
+    <svg {...base} {...props} stroke="currentColor" strokeWidth="2" strokeLinejoin="miter">
+      <path d="M12 6C9.5 4.3 6.5 4 3 4v15c3.500 0 6.500.3 9 2 2.500-1.700 5.500-2 9-2V4c-3.500 0-6.500.3-9 2ZM12 6v15" />
+    </svg>
+  )
+}
