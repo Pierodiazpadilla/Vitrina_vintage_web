@@ -296,6 +296,47 @@ const courtesyMinUpdate = await supabase.from('store_settings').update({ courtes
 if (!courtesyMinUpdate.error && courtesyMinUpdate.data?.length) failures.push('anon pudo cambiar la compra mínima de la cortesía')
 await checkCourtesies(supabase, 'anon')
 
+// ─────────────── Consola arcade: récords (arcade_scores) y ranking público ───────────────
+// Ningún intento es válido aunque la RLS fallara (usuario inexistente, puntaje 0): no ensucia el ranking real.
+const ARCADE_GAMES = ['snake', 'mines', 'blocks', 'memory', 'bricks', 'road', 'defense', 'duel', 'tanks', 'cross', 'jump', 'fill']
+const NO_USER = '00000000-0000-0000-0000-000000000000'
+async function checkArcade(client, who) {
+  const insert = await client.from('arcade_scores').insert({ user_id: NO_USER, game_id: 'snake', best_score: 1 })
+  if (insert.error?.code !== '42501') failures.push(`${who} tiene permiso de INSERT en arcade_scores`)
+  const update = await client.from('arcade_scores').update({ best_score: 1 }).eq('user_id', NO_USER).select('game_id')
+  if (update.error?.code !== '42501') failures.push(`${who} tiene permiso de UPDATE en arcade_scores`)
+  for (const [fn, args] of [
+    ['arcade_ranking', { p_game_id: 'snake' }], // trae user_id
+    ['arcade_display_name', { p_full_name: 'rls', p_meta: {} }],
+    ['arcade_score_limit', { p_game_id: 'snake' }],
+    ['arcade_rank_key', { p_game_id: 'snake', p_score: 1 }],
+  ]) {
+    const r = await client.rpc(fn, args)
+    if (r.error?.code !== '42501') failures.push(`${who} pudo ejecutar ${fn} (función interna)`)
+  }
+  const boards = await Promise.all(ARCADE_GAMES.map((g) => client.rpc('get_arcade_leaderboard', { p_game_id: g })))
+  boards.forEach(({ data, error }, i) => {
+    const game = ARCADE_GAMES[i]
+    if (error) return failures.push(`${who}: get_arcade_leaderboard(${game}) devolvió error: ${error.message}`)
+    if (Object.keys(data).sort().join() !== 'me,top,total_players' || data.top.length > 5) failures.push(`el ranking de ${game} no tiene la forma esperada`)
+    if (data.top.some((r) => Object.keys(r).sort().join() !== 'display_name,is_me,rank,score')) failures.push(`el ranking de ${game} expone campos de más`)
+    if (data.me && Object.keys(data.me).sort().join() !== 'display_name,rank,score') failures.push(`el puesto propio en ${game} expone campos de más`)
+    if ([...data.top, data.me].some((r) => r && (/[@\s]/.test(r.display_name) || r.display_name.length > 18))) failures.push(`el ranking de ${game} muestra algo más que un primer nombre`)
+    if (who === 'anon' && (data.me || data.top.some((r) => r.is_me))) failures.push(`anon aparece como jugador en ${game}`)
+  })
+  const unknown = await client.rpc('get_arcade_leaderboard', { p_game_id: 'rls' })
+  if (unknown.error?.code !== '22023') failures.push(`${who}: el ranking aceptó un juego que no existe`)
+}
+await checkArcade(supabase, 'anon')
+const arcadeRead = await supabase.from('arcade_scores').select('user_id').limit(1)
+if (arcadeRead.error?.code !== '42501') failures.push('anon tiene permiso de SELECT en arcade_scores (user_id expuestos)')
+const arcadeDelete = await supabase.from('arcade_scores').delete().eq('user_id', NO_USER)
+if (arcadeDelete.error?.code !== '42501') failures.push('anon tiene permiso de DELETE en arcade_scores')
+const arcadeSubmit = await supabase.rpc('submit_arcade_score', { p_game_id: 'snake', p_score: 0 })
+if (arcadeSubmit.error?.code !== '42501') failures.push('anon pudo ejecutar submit_arcade_score')
+const arcadeMine = await supabase.rpc('get_my_arcade_scores')
+if (arcadeMine.error?.code !== '42501') failures.push('anon pudo ejecutar get_my_arcade_scores')
+
 // Opcional: con una cuenta de cliente de prueba (NO admin) se revisan las políticas de authenticated.
 //   VERIFY_CUSTOMER_EMAIL=... VERIFY_CUSTOMER_PASSWORD=... node scripts/verify-rls.mjs
 const customerEmail = process.env.VERIFY_CUSTOMER_EMAIL
@@ -411,6 +452,20 @@ if (customerEmail && customerPassword) {
       const erased = await client.from('customer_addresses').delete().eq('id', myAddress.data.id).select('id')
       if (erased.error || !erased.data?.length) failures.push('el cliente no pudo borrar su dirección de prueba (RLS-TEST)')
     }
+    // Récords: solo los suyos, y nunca escribiendo la tabla
+    await checkArcade(client, 'un cliente')
+    const ownScores = await client.from('arcade_scores').select('user_id, game_id')
+    if (ownScores.error) failures.push(`el cliente no puede leer sus récords: ${ownScores.error.message}`)
+    else if (ownScores.data.some((r) => r.user_id !== uid)) failures.push('un cliente ve récords de otros clientes')
+    const myScores = await client.rpc('get_my_arcade_scores')
+    if (myScores.error || myScores.data.length !== ownScores.data?.length) failures.push('get_my_arcade_scores no devuelve los récords del cliente')
+    const scoreErase = await client.from('arcade_scores').delete().eq('user_id', uid).select('game_id')
+    if (scoreErase.error || scoreErase.data.length) failures.push('un cliente pudo borrar récords (solo el administrador)')
+    for (const args of [{ p_game_id: 'snake', p_score: 0 }, { p_game_id: 'snake', p_score: 5001 }, { p_game_id: 'rls', p_score: 1 }]) {
+      const bad = await client.rpc('submit_arcade_score', args)
+      if (bad.error?.code !== '22023') failures.push(`submit_arcade_score aceptó ${args.p_game_id} con ${args.p_score}`)
+    }
+
     const customerDelete = await client.from('orders').delete().neq('id', '00000000-0000-0000-0000-000000000000').select('id')
     if (!customerDelete.error && customerDelete.data?.length) failures.push('un cliente (no admin) pudo borrar pedidos')
     await client.auth.signOut()
