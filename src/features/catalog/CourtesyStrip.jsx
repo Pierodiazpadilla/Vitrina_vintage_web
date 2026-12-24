@@ -37,7 +37,7 @@ export default function CourtesyStrip({ className = '' }) {
             {after !== undefined && <><mark className="vv-courtesy-free">{free}</mark>{after}</>}
           </span>
         </span>
-        <span className="vv-courtesy-cta" data-testid="courtesy-strip-cta">
+        <span className="vv-courtesy-cta" data-mascot-avoid data-testid="courtesy-strip-cta">
           {t('courtesies.stripCta')} <IconArrow dir="right" width="14" height="14" />
         </span>
       </Link>

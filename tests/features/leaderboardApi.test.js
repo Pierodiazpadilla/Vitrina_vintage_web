@@ -59,6 +59,16 @@ describe('leaderboardApi', () => {
     expect(client.rpc).not.toHaveBeenCalled()
   })
 
+  it('si entró otra cuenta, no envía ni lee a nombre de la anterior', async () => {
+    const client = fake(ok({}))
+    const api = createLeaderboardApi({ client })
+    expect(await api.submitScore('snake', 10, { userId: 'otra' })).toBeNull()
+    expect(await api.fetchMyScores({ userId: 'otra' })).toBeNull()
+    expect(client.rpc).not.toHaveBeenCalled()
+    await api.submitScore('snake', 10, { userId: 'u1' })
+    expect(client.rpc).toHaveBeenCalledTimes(1)
+  })
+
   const everything = (api) => Promise.all([api.fetchMyScores(), api.fetchLeaderboard('snake'), api.submitScore('snake', 10)])
 
   it.each([

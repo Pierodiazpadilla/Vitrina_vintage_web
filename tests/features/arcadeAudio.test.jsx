@@ -228,7 +228,7 @@ describe('Vin', () => {
 
   it('al empezar otra partida se olvida el récord nuevo (no repite la fanfarria)', async () => {
     await load()
-    const { useRecord } = await import('../../src/features/arcade/records.js')
+    const { useRecord } = await import('../../src/features/arcade/account.js')
     const { renderHook } = await import('@testing-library/react')
     const { result } = renderHook(() => useRecord('snake'))
     act(() => result.current.submit(50))

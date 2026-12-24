@@ -2,6 +2,8 @@
 // Las etiquetas que ya viven en los datos (categorías, entregas, pagos, países) no se repiten aquí:
 // en español se usan tal cual desde catalogRules / checkoutRules / countries.
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
+/** Miles con coma, como los precios. */
+const thousands = (n) => Number(n).toLocaleString('en-US')
 
 export default {
   // Preferencias
@@ -1139,9 +1141,10 @@ export default {
   'arcade.fill': 'Relleno',
   'arcade.fill.hint': 'Dispara bloques para completar filas antes de que bajen. ← → apuntan; mantén el botón o ↑ para disparar seguido.',
   'arcade.fill.fire': 'Disparar',
-  'arcade.pts': ({ n }) => `${n} pts`,
+  'arcade.pts': ({ n }) => `${thousands(n)} pts`,
   'arcade.movesShort': ({ n }) => `${n} mov.`,
   'arcade.levelN': ({ n }) => `Nivel ${n}`,
+  'arcade.levelShort': ({ n }) => `Nivel ${n}`,
   'arcade.nextLevel': 'Siguiente nivel',
   'arcade.lives': 'Vidas',
   'arcade.wave': 'Oleada',
@@ -1178,8 +1181,19 @@ export default {
   'arcade.nextPiece': ({ piece }) => `Siguiente pieza: ${piece}`,
   'arcade.time': 'Tiempo',
   'arcade.record': ({ value }) => `Récord: ${value}`,
-  'arcade.newRecord': '¡Récord nuevo!',
-  'arcade.points': ({ n }) => plural(n, 'punto', 'puntos'),
+  'arcade.newRecord': '¡Nuevo récord!',
+  'arcade.back': 'Volver',
+  'arcade.rank.title': 'Ranking',
+  'arcade.rank.open': 'Ver ranking',
+  'arcade.rank.close': 'Cerrar ranking',
+  'arcade.rank.loading': 'Cargando ranking…',
+  'arcade.rank.empty': '¡Estrena el ranking!',
+  'arcade.rank.error': 'No pudimos cargar el ranking. Tu récord está a salvo.',
+  'arcade.rank.winToEnter': 'Gana una partida para entrar al ranking',
+  'arcade.rank.playToEnter': 'Juega y suma puntos para entrar al ranking',
+  'arcade.rank.signIn': 'Inicia sesión y guarda tu puesto',
+  'arcade.rank.anonymous': 'Coleccionista',
+  'arcade.points': ({ n }) => `${thousands(n)} ${n === 1 ? 'punto' : 'puntos'}`,
   'arcade.seconds': ({ n }) => `${n} s`,
   'arcade.moves': ({ n }) => plural(n, 'movimiento', 'movimientos'),
   'arcade.cell': ({ row, col, state }) => `Fila ${row}, columna ${col}: ${state}`,

@@ -5,7 +5,7 @@ import ArcadeIcon, { FACE_ICONS } from './ArcadeIcons.jsx'
 import { useMascotUrl } from './Mascot.jsx'
 import { ALL_DIRS, moveCursor, useRise, useSeconds } from './hooks.js'
 import { PAIRS, SIZE, flip, hidePair, memoryFaces, newMemory, pendingPair } from './logic/memory.js'
-import { useRecord } from './records.js'
+import { useRecord } from './account.js'
 import { cue } from './vin.js'
 
 /** Cuánto se ven dos cartas distintas antes de taparse. */
@@ -78,6 +78,7 @@ export default function MemoryGame({ products = [] }) {
           <Stat label={t('arcade.memory.moves')} value={game.moves} testId="memory-moves" />
           <Stat label={t('arcade.memory.pairs')} value={`${found}/${PAIRS}`} />
           <Stat label={t('arcade.time')} value={String(seconds).padStart(3, '0')} testId="arcade-time" />
+          <Stat label={t('arcade.best')} value={record ?? '–'} testId="arcade-best" />
         </>
       )}
     >

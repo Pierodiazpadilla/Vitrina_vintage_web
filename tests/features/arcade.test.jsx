@@ -322,6 +322,6 @@ describe('Bloques, Buscaminas y Memoria', () => {
     }
     expect(status()).toBe('won')
     expect(localStorage.getItem('vv:arcade:memory')).toBe('9')
-    expect(screen.getByTestId('arcade-notice')).toHaveTextContent('¡Récord nuevo!')
+    expect(screen.getByTestId('arcade-notice')).toHaveTextContent('¡Nuevo récord!')
   })
 })

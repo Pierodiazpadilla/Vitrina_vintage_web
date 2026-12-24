@@ -1,5 +1,5 @@
 // Minijuegos de la consola. Este módulo (y todo lo que importa) va en su propio archivo, aparte del de la tienda.
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useCustomer } from '../../lib/customer.jsx'
 import { useLocale } from '../../lib/locale.jsx'
 import { getPlayerName } from '../../shared/customers.js'
@@ -20,24 +20,26 @@ import RoadGame from './RoadGame.jsx'
 import SnakeGame from './SnakeGame.jsx'
 import TanksGame from './TanksGame.jsx'
 import { moveMenu } from './hooks.js'
-import { readRecord } from './records.js'
+import { enterAccount } from './account.js'
+import { readRecord, subscribeRecords } from './records.js'
+import { useScoreText } from './Ranking.jsx'
 import { keepAudioAwake } from './retroAudio.js'
 import { cue, resetVin } from './vin.js'
 import './arcade.css'
 
 export const GAMES = [
-  { id: 'snake', Game: SnakeGame, unit: 'arcade.pts' },
-  { id: 'mines', Game: MinesGame, unit: 'arcade.seconds' },
-  { id: 'blocks', Game: BlocksGame, unit: 'arcade.pts' },
-  { id: 'memory', Game: MemoryGame, unit: 'arcade.movesShort' },
-  { id: 'bricks', Game: BricksGame, unit: 'arcade.pts' },
-  { id: 'road', Game: RoadGame, unit: 'arcade.pts' },
-  { id: 'defense', Game: DefenseGame, unit: 'arcade.pts' },
-  { id: 'duel', Game: DuelGame, unit: 'arcade.levelN' },
-  { id: 'tanks', Game: TanksGame, unit: 'arcade.pts' },
-  { id: 'cross', Game: CrossGame, unit: 'arcade.pts' },
-  { id: 'jump', Game: JumpGame, unit: 'arcade.pts' },
-  { id: 'fill', Game: FillGame, unit: 'arcade.pts' },
+  { id: 'snake', Game: SnakeGame },
+  { id: 'mines', Game: MinesGame },
+  { id: 'blocks', Game: BlocksGame },
+  { id: 'memory', Game: MemoryGame },
+  { id: 'bricks', Game: BricksGame },
+  { id: 'road', Game: RoadGame },
+  { id: 'defense', Game: DefenseGame },
+  { id: 'duel', Game: DuelGame },
+  { id: 'tanks', Game: TanksGame },
+  { id: 'cross', Game: CrossGame },
+  { id: 'jump', Game: JumpGame },
+  { id: 'fill', Game: FillGame },
 ]
 /** 3 columnas: con 12 juegos, 4 filas completas. Si algún día sobran teclas, la última fila va centrada. */
 export const MENU_COLS = 3
@@ -47,8 +49,9 @@ const centered = (i) => (i === lastRowStart ? { gridColumnStart: MENU_COLS - (GA
 
 function Menu({ selected, onSelect, onPlay }) {
   const { t } = useLocale()
-  const { id: current, unit } = GAMES[selected]
-  const record = readRecord(current)
+  const { id: current } = GAMES[selected]
+  const scoreText = useScoreText()
+  const record = useSyncExternalStore(subscribeRecords, () => readRecord(current))
   // mismo nombre que el saludo de Vin y el botón de cuenta (sin caer al correo)
   const { user, profile } = useCustomer()
   const name = getPlayerName({ user, profile })
@@ -64,7 +67,7 @@ function Menu({ selected, onSelect, onPlay }) {
           {name
             ? <NamedLine as="h2" textKey="arcade.funName" name={name} upper className={titleClass} testId="arcade-menu-title" nameTestId="arcade-menu-name" />
             : <h2 className={titleClass.replace('justify-center ', '')} data-testid="arcade-menu-title">{t('arcade.fun')}</h2>}
-          <p className="mt-1 truncate font-body text-xs leading-none" data-testid="arcade-menu-line">{record ? `${t(`arcade.${current}`)} · ${t('arcade.record', { value: t(unit, { n: record }) })}` : t('arcade.pick')}</p>
+          <p className="mt-1 truncate font-body text-xs leading-none" data-testid="arcade-menu-line">{record ? `${t(`arcade.${current}`)} · ${t('arcade.record', { value: scoreText(current, record) })}` : t('arcade.pick')}</p>
         </div>
       )}
     >
@@ -103,6 +106,11 @@ export default function Arcade({ products = [] }) {
   const [selected, setSelected] = useState(0)
   const [expanded, setExpanded] = useState(false)
 
+  // antes de pintar: al cambiar de cuenta no asoma ni un instante el récord de la anterior
+  const userId = useCustomer().user?.id ?? null
+  useLayoutEffect(() => enterAccount(userId), [userId])
+
+  const gameId = (game ?? GAMES[selected]).id
   const shell = useMemo(() => {
     /** Tablero y cruceta juntos a la vista, bajo el header. Solo cuando alguien usa la consola, nunca al cargar. */
     const frame = () => {
@@ -128,6 +136,7 @@ export default function Arcade({ products = [] }) {
       setExpanded(true)
     }
     return {
+      gameId,
       root,
       entered,
       frame,
@@ -146,7 +155,7 @@ export default function Arcade({ products = [] }) {
         else expand()
       },
     }
-  }, [expanded])
+  }, [expanded, gameId])
 
   useEffect(() => {
     const sleep = keepAudioAwake(root.current)
@@ -195,6 +204,7 @@ export default function Arcade({ products = [] }) {
         aria-label={t('arcade.title')}
         data-testid="arcade"
         data-expanded={expanded || undefined}
+        data-mascot-avoid={game ? '' : undefined}
         className="vv-arcade text-navy"
         onPointerDownCapture={onPointerDownCapture}
         onClickCapture={onClickCapture}

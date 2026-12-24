@@ -5,7 +5,7 @@ import ArcadeIcon, { FOOD_ICONS } from './ArcadeIcons.jsx'
 import Mascot from './Mascot.jsx'
 import { useInterval, useRise } from './hooks.js'
 import { BONUS_POINTS, SIZE, newSnake, snakeDelay, step, turn } from './logic/snake.js'
-import { useRecord } from './records.js'
+import { useRecord } from './account.js'
 import { cue } from './vin.js'
 
 const CELL = 100 / SIZE

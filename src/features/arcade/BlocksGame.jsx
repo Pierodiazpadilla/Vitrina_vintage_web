@@ -4,7 +4,7 @@ import ArcadeFrame, { Stat } from './ArcadeFrame.jsx'
 import Mascot from './Mascot.jsx'
 import { useInterval, useRise } from './hooks.js'
 import { SHAPES, blocksDelay, drop, hardDrop, move, newBlocks, paint, rotate } from './logic/blocks.js'
-import { useRecord } from './records.js'
+import { useRecord } from './account.js'
 import { cue } from './vin.js'
 
 const REPEAT = ['left', 'right', 'down']

@@ -8,6 +8,8 @@
 //   queda el botón circular de WhatsApp en la esquina (y "↑ Subir" sobre él tras bajar), para no perder el contacto.
 //   El contenedor no recibe clics (pointer-events-none): nunca bloquea filtros ni tarjetas, solo la mascota,
 //   la × y la pastilla son clicables.
+//   Si algo marcado con data-mascot-avoid (Ver condiciones, la consola con un juego abierto) pasa por su sitio, se
+//   hace a un lado.
 // · Celular y tablet (<1024 px): WhatsApp circular abajo a la derecha y, tras bajar 280 px, encima un botón con la
 //   mascota y una pastilla ↑ que vuelve arriba.
 // La imagen sigue store_settings.mascot_variant (navideña o normal).
@@ -97,13 +99,75 @@ function useScrollSpring(ref, enabled) {
   }, [ref, enabled])
 }
 
+/** Aire entre la mascota (con su gorro y la insignia, que sobresalen) y lo que esquiva. */
+const DODGE_GAP = 16
+
+/**
+ * Cuánto se corre a la izquierda para no tapar nada marcado con data-mascot-avoid. 0 si no se cruzan.
+ * @param {{ left: number, right: number, top: number, bottom: number }} mascot  su sitio normal
+ * @param {typeof mascot[]} targets
+ */
+export function dodgeOffset(mascot, targets) {
+  let shift = 0
+  // de derecha a izquierda: al esquivar uno puede quedar sobre el siguiente
+  for (const t of [...targets].sort((a, b) => b.left - a.left)) {
+    const crosses = t.right > t.left
+      && mascot.left - shift - DODGE_GAP < t.right && mascot.right - shift + DODGE_GAP > t.left
+      && mascot.top - DODGE_GAP < t.bottom && mascot.bottom + DODGE_GAP > t.top
+    if (crosses) shift = Math.ceil(mascot.right + DODGE_GAP - t.left)
+  }
+  return shift
+}
+
+/** La mascota se hace a un lado mientras algo marcado pasa por su sitio, y vuelve sola. */
+function useDodge(ref, enabled) {
+  const { pathname } = useLocation()
+  useEffect(() => {
+    const el = ref.current
+    if (!enabled || !el) return undefined
+    let frame = 0
+    let shift = 0
+    const place = () => {
+      frame = 0
+      const targets = [...document.querySelectorAll('[data-mascot-avoid]')].map((n) => n.getBoundingClientRect())
+      // su sitio normal: el derecho y el alto no dependen del corrimiento en curso
+      const right = document.documentElement.clientWidth - (parseFloat(getComputedStyle(el).right) || 0)
+      const { top, bottom } = el.getBoundingClientRect()
+      const next = dodgeOffset({ left: right - el.offsetWidth, right, top, bottom }, targets)
+      if (next === shift) return
+      shift = next
+      el.style.transform = shift ? `translateX(${-shift}px)` : ''
+    }
+    const later = () => { frame ||= requestAnimationFrame(place) }
+    later()
+    window.addEventListener('scroll', later, { passive: true })
+    window.addEventListener('resize', later)
+    // la barra aparece cuando llegan las cortesías: cambia el alto de la página
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(later)
+    observer?.observe(document.body)
+    // la consola se marca al abrir un juego
+    const marks = new MutationObserver(later)
+    marks.observe(document.body, { subtree: true, attributeFilter: ['data-mascot-avoid'] })
+    return () => {
+      cancelAnimationFrame(frame)
+      window.removeEventListener('scroll', later)
+      window.removeEventListener('resize', later)
+      observer?.disconnect()
+      marks.disconnect()
+      el.style.transform = ''
+    }
+  }, [ref, enabled, pathname])
+}
+
 function DesktopMascot({ hidden, onHide }) {
   const { t, lang } = useLocale()
   const mascotSrc = useMascotSrc()
   const springRef = useRef(null)
+  const boxRef = useRef(null)
   const down = useScrolledPast(DESKTOP_SCROLL_THRESHOLD - 1)
   const flash = useFlash(down)
   useScrollSpring(springRef, !hidden)
+  useDodge(boxRef, !hidden)
   if (hidden) return null
 
   const hide = (e) => {
@@ -121,6 +185,7 @@ function DesktopMascot({ hidden, onHide }) {
     // Abajo a la derecha, con margen al borde para que el globito no se corte y sitio debajo para "↑ Subir".
     // El envoltorio deja pasar los clics.
     <div
+      ref={boxRef}
       data-testid="mascot-desktop"
       className="vv-mascot pointer-events-none fixed bottom-14 right-6 z-20 hidden w-28 lg:flex xl:w-32 2xl:w-36"
     >

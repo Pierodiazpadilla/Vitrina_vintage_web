@@ -47,6 +47,7 @@ const ART = {
   sticker: <><path fill={N} d="M2 2h12v8l-4 4H2z" /><path fill={W} d="M3 3h10v6H9v4H3z" /><path fill={T} d="M5 5h1v2H5zM9 5h1v2H9zM6 8h3v1H6z" /></>,
   // carta con cruz
   card: <><path fill={N} d="M3 1h10v14H3z" /><path fill={M} d="M4 2h8v12H4z" /><path fill={N} d="M7 5h2v2h2v2H9v2H7V9H5V7h2z" /></>,
+  trophy: <><path fill={W} d="M3 1h10v2h2v4h-1v1h-2v1h-1v1H9v2h2v1h1v2H4v-2h1v-1h2v-2H5V9H4V8H2V7H1V3h2z" /><path fill={A} d="M4 2h8v5h-1v1h-1v1H6V8H5V7H4zM2 4h1v2H2zM13 4h1v2h-1zM7 9h2v4H7zM5 13h6v1H5z" /></>,
   star: <path fill={A} stroke={N} d="M7 1h2v4h5v2h-3v2h2v5h-2v-2H9v-1H7v1H5v2H3V9h2V7H2V5h5z" />,
   heart: <path fill={C} stroke={N} d="M3 2h4v2h2V2h4v2h2v4h-2v2h-2v2H9v2H7v-2H5v-2H3V8H1V4h2z" />,
   console: <><path fill={N} d="M3 1h10v14H3z" /><path fill={T} d="M4 2h8v12H4z" /><path fill={W} d="M5 3h6v5H5z" /><path fill={N} d="M6 5h1v1H6zM9 5h1v1H9zM6 9h1v1h1v1H7v1H6v-1H5v-1h1zM10 10h1v2h-1z" /></>,

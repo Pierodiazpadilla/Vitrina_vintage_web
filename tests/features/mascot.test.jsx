@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderApp } from './helpers.jsx'
+import { dodgeOffset } from '../../src/features/layout/FloatingMascot.jsx'
 
 beforeEach(() => {
   localStorage.clear()
@@ -138,5 +139,20 @@ describe('Mascota flotante', () => {
   it('muestra la imagen de fondo global si está configurada', () => {
     renderApp('/', { settings: { usd_exchange_rate: 3.75, background_image_url: 'https://x.test/bg.webp' } })
     expect(screen.getByTestId('site-background-image').style.backgroundImage).toContain('https://x.test/bg.webp')
+  })
+})
+
+describe('dodgeOffset: la mascota no tapa «Ver condiciones»', () => {
+  const mascot = { left: 1256, right: 1400, top: 560, bottom: 704 }
+  it('se corre justo lo necesario cuando el botón pasa por su sitio', () => {
+    const cta = { left: 1250, right: 1400, top: 640, bottom: 684 }
+    const shift = dodgeOffset(mascot, [cta])
+    expect(mascot.right - shift).toBeLessThanOrEqual(cta.left - 16)
+  })
+  it('se queda quieta si no se cruzan, si no hay botón o si está oculto', () => {
+    expect(dodgeOffset(mascot, [{ left: 1250, right: 1400, top: 200, bottom: 244 }])).toBe(0)
+    expect(dodgeOffset(mascot, [{ left: 100, right: 300, top: 640, bottom: 684 }])).toBe(0)
+    expect(dodgeOffset(mascot, [])).toBe(0)
+    expect(dodgeOffset(mascot, [{ left: 0, right: 0, top: 0, bottom: 0 }])).toBe(0)
   })
 })

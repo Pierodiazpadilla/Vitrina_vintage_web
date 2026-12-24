@@ -16,13 +16,17 @@ export function createLeaderboardApi({ client: injected, timeoutMs = TIMEOUT_MS 
   const getClient = async () => (injected !== undefined ? injected : (await import('../../lib/supabase.js')).supabase)
 
   /** Ejecuta la RPC y da forma a la respuesta; cualquier problema termina en null. */
-  async function call(fn, args, { needsSession = false } = {}, shape) {
+  async function call(fn, args, { needsSession = false, userId } = {}, shape) {
     let timer
     const request = async () => {
       const client = await getClient()
       if (!client) return null
       // sin sesión la base lo rechazaría: el invitado no gasta datos
-      if (needsSession && !(await client.auth.getSession()).data?.session) return null
+      if (needsSession) {
+        const user = (await client.auth.getSession()).data?.session?.user
+        // userId: si entretanto entró otra cuenta, lo de una no se guarda ni se lee a nombre de la otra
+        if (!user || (userId && user.id !== userId)) return null
+      }
       const { data, error } = await client.rpc(fn, args)
       return error || data == null ? null : shape(data)
     }
@@ -40,8 +44,8 @@ export function createLeaderboardApi({ client: injected, timeoutMs = TIMEOUT_MS 
 
   return {
     /** Récords de la cuenta: { snake: 120, … }. null = sin sesión o sin conexión ({} = aún no tiene). */
-    async fetchMyScores() {
-      return call('get_my_arcade_scores', undefined, { needsSession: true }, (rows) => Object.fromEntries(
+    async fetchMyScores({ userId } = {}) {
+      return call('get_my_arcade_scores', undefined, { needsSession: true, userId }, (rows) => Object.fromEntries(
         rows.filter((r) => isGame(r.game_id) && isScore(r.best_score)).map((r) => [r.game_id, r.best_score]),
       ))
     },
@@ -57,9 +61,9 @@ export function createLeaderboardApi({ client: injected, timeoutMs = TIMEOUT_MS 
     },
 
     /** Envía una partida; la base decide si es récord. null = no se guardó (sin sesión, sin conexión o puntaje inválido). */
-    async submitScore(gameId, score) {
+    async submitScore(gameId, score, { userId } = {}) {
       if (!isGame(gameId) || !isScore(score)) return null
-      return call('submit_arcade_score', { p_game_id: gameId, p_score: score }, { needsSession: true }, (d) => ({
+      return call('submit_arcade_score', { p_game_id: gameId, p_score: score }, { needsSession: true, userId }, (d) => ({
         bestScore: d.best_score, isNewRecord: d.is_new_record === true, rank: d.rank, totalPlayers: count(d.total_players),
       }))
     },

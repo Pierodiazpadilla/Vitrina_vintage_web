@@ -317,7 +317,7 @@ describe('Los cuatro en la consola', () => {
     }
     expect(status()).toBe('won')
     expect(localStorage.getItem('vv:arcade:duel')).toBe('1')
-    expect(screen.getByTestId('arcade-notice')).toHaveTextContent('¡Récord nuevo!')
+    expect(screen.getByTestId('arcade-notice')).toHaveTextContent('¡Nuevo récord!')
     expect(action()).toHaveTextContent('Siguiente nivel')
     tick(600)
     key('Enter')

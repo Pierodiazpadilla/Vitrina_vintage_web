@@ -1,5 +1,7 @@
 // Store texts in English. Any key missing here falls back to Spanish (es.js).
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
+/** Miles con coma, como los precios. */
+const thousands = (n) => Number(n).toLocaleString('en-US')
 
 export default {
   'prefs.language': 'Language',
@@ -1210,9 +1212,10 @@ export default {
   'arcade.fill': 'Fill Up',
   'arcade.fill.hint': 'Shoot blocks to complete rows before they come down. ← → to aim; hold the button or ↑ to keep firing.',
   'arcade.fill.fire': 'Fire',
-  'arcade.pts': ({ n }) => `${n} pts`,
+  'arcade.pts': ({ n }) => `${thousands(n)} pts`,
   'arcade.movesShort': ({ n }) => `${n} moves`,
   'arcade.levelN': ({ n }) => `Level ${n}`,
+  'arcade.levelShort': ({ n }) => `Lv. ${n}`,
   'arcade.nextLevel': 'Next level',
   'arcade.lives': 'Lives',
   'arcade.wave': 'Wave',
@@ -1250,7 +1253,18 @@ export default {
   'arcade.time': 'Time',
   'arcade.record': ({ value }) => `Best: ${value}`,
   'arcade.newRecord': 'New record!',
-  'arcade.points': ({ n }) => plural(n, 'point', 'points'),
+  'arcade.back': 'Back',
+  'arcade.rank.title': 'Ranking',
+  'arcade.rank.open': 'View ranking',
+  'arcade.rank.close': 'Close ranking',
+  'arcade.rank.loading': 'Loading ranking…',
+  'arcade.rank.empty': 'Be the first on the board!',
+  'arcade.rank.error': 'We could not load the ranking. Your best is safe.',
+  'arcade.rank.winToEnter': 'Win a game to enter the ranking',
+  'arcade.rank.playToEnter': 'Play and score points to enter the ranking',
+  'arcade.rank.signIn': 'Sign in and save your spot',
+  'arcade.rank.anonymous': 'Collector',
+  'arcade.points': ({ n }) => `${thousands(n)} ${n === 1 ? 'point' : 'points'}`,
   'arcade.seconds': ({ n }) => `${n} s`,
   'arcade.moves': ({ n }) => plural(n, 'move', 'moves'),
   'arcade.cell': ({ row, col, state }) => `Row ${row}, column ${col}: ${state}`,

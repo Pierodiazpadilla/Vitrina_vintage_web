@@ -39,7 +39,7 @@
 /* Marcador */
 .vv-arc-hud { container-type: inline-size; }
 .vv-arc-seg-icon { display: none; }
-@container (max-width: 250px) {
+@container (max-width: 290px) {
   .vv-arc-seg-label { display: none; }
   .vv-arc-seg-icon { display: block; }
 }
@@ -93,6 +93,31 @@
 @media (prefers-reduced-motion: reduce) {
   .vv-arc-hop, .vv-arc-mascot[data-mood] { animation: none; }
 }
+
+/* Ranking: las filas crecen hasta llenar la pantalla; si no caben, se desplaza solo la lista del Top 5 */
+.vv-arc-trophy[aria-pressed='true'] { background: var(--color-navy-deep); }
+.vv-arc-trophy:active:enabled { transform: translateY(2px); }
+.vv-arc-rank-over { z-index: 30; }
+.vv-arc-rank-over, .vv-arc-end { background: var(--color-surface); }
+.vv-arc-rank-list { display: flex; flex: 1 1 0; flex-direction: column; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
+.vv-arc-rank-list > li { flex: 1 0 auto; min-height: 22px; max-height: 40px; display: grid; }
+.vv-arc-rank-row {
+  display: grid;
+  grid-template-columns: minmax(2rem, auto) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  min-height: 22px;
+  padding: 0 6px;
+  font-size: 12px;
+  line-height: 1.2;
+  border-bottom: 1px solid var(--color-navy-tint);
+}
+.vv-arc-rank-row[data-me] { border: 2px solid var(--color-navy); border-radius: 3px; background: var(--color-primary-tint); padding: 0 4px; }
+.vv-arc-rank-you { flex-shrink: 0; padding: 1px 4px; border-radius: 2px; background: var(--color-navy); color: var(--color-card); font: 700 9px/1.2 'JetBrains Mono', monospace; text-transform: uppercase; }
+.vv-arc-rank-foot { flex-shrink: 0; margin-top: 4px; padding-top: 4px; border-top: 2px dotted var(--color-navy); }
+.vv-arc-rank-foot .vv-arc-rank-row { min-height: 26px; }
+.vv-arc-rank-note { padding: 4px 2px; font-size: 12px; font-weight: 700; line-height: 1.2; text-align: center; }
+.vv-arc-rank-link { display: flex; min-height: 32px; align-items: center; justify-content: center; border-radius: 3px; background: var(--color-navy); color: var(--color-card); font-size: 12px; font-weight: 700; line-height: 1.1; text-align: center; }
 
 /* Volumen: riel fino y perilla cuadrada; el alto del input (44 px) es el área táctil */
 .vv-arc-volume { appearance: none; background: none; touch-action: pan-y; }

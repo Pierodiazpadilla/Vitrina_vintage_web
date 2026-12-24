@@ -5,7 +5,7 @@ import ArcadeIcon from './ArcadeIcons.jsx'
 import Mascot from './Mascot.jsx'
 import { ALL_DIRS, moveCursor, useRise, useSeconds } from './hooks.js'
 import { SIZE, flagsLeft, newMines, open, toggleFlag } from './logic/mines.js'
-import { useRecord } from './records.js'
+import { useRecord } from './account.js'
 import { cue } from './vin.js'
 
 export default function MinesGame() {
@@ -68,6 +68,7 @@ export default function MinesGame() {
             <Mascot key={status} mood={{ won: 'happy', over: 'sad' }[status] ?? 'idle'} className="h-8 w-8 lg:h-7 lg:w-7" />
           </button>
           <Stat label={t('arcade.time')} value={String(seconds).padStart(3, '0')} testId="arcade-time" />
+          <Stat label={t('arcade.best')} value={record ? t('arcade.seconds', { n: record }) : '–'} testId="arcade-best" />
           <div role="group" aria-label={t('arcade.mines.mode')} className="flex shrink-0">
             {[false, true].map((flag) => (
               <button

@@ -5,10 +5,11 @@ import DPad, { usePress } from '../catalog/DPad.jsx'
 import { useLocale } from '../../lib/locale.jsx'
 import Mascot from './Mascot.jsx'
 import { PadButton } from './PadButton.jsx'
+import { RankingList, RankingOverlay } from './Ranking.jsx'
 import VinBar from './VinBar.jsx'
 import { cue } from './vin.js'
 
-/** { root: ref, entered: ref, frame, goMenu, expanded, canExpand, toggleExpanded } */
+/** { gameId, root: ref, entered: ref, frame, goMenu, expanded, canExpand, toggleExpanded } */
 export const ArcadeShell = createContext({ root: { current: null }, entered: { current: false }, frame() {}, goMenu() {} })
 
 export const KEY_DIRS = {
@@ -19,6 +20,8 @@ export const REPEAT_DELAY = 190
 export const REPEAT_EVERY = 60
 /** Al terminar, un instante sin reiniciar: quien venía pulsando el botón alcanza a ver su resultado. */
 export const RESTART_GUARD = 500
+/** compactEnd: cuánto se ve el tablero terminado antes de que lo cubra el resumen con el ranking. */
+export const END_PEEK_MS = 1600
 
 const NONE = []
 const isField = (el) => Boolean(el?.closest?.('input, textarea, select, [contenteditable="true"]'))
@@ -37,6 +40,7 @@ function statusCue(before, now) {
  * repeat: direcciones que se repiten al mantenerlas (suena solo el primer toque, para no saturar).
  * dirCues: sonido propio de alguna dirección (null = ninguno); las demás usan el toque común de la cruceta.
  * held: ref { dir, action } con lo que está presionado, para los juegos en movimiento continuo.
+ * compactEnd: al terminar deja ver el tablero un momento (dónde estaban las minas) antes del ranking.
  * retryLabel: texto del botón al terminar (por defecto, Reintentar).
  */
 export default function ArcadeFrame({
@@ -52,6 +56,9 @@ export default function ArcadeFrame({
   const endedAt = useRef(0)
   const live = useRef({})
   const playing = status === 'playing'
+  const [ranking, setRanking] = useState(false)
+  const resumeAfter = useRef(false) // el trofeo pausó la partida: al cerrar, sigue
+  const [revealed, setRevealed] = useState(false)
 
   const stopRepeat = useCallback(() => {
     clearTimeout(hold.current.timeout)
@@ -66,7 +73,7 @@ export default function ArcadeFrame({
   const releaseDir = (dir) => hold.current.dir === dir && stopRepeat()
   const pressDir = (dir) => {
     stopRepeat()
-    if (!['playing', 'ready', 'menu'].includes(status)) return
+    if (ranking || !['playing', 'ready', 'menu'].includes(status)) return
     if (!playing) shell.frame()
     const sound = dirCues?.[dir] === undefined ? 'move' : dirCues[dir]
     if (sound) cue(sound)
@@ -79,14 +86,29 @@ export default function ArcadeFrame({
       hold.current.interval = setInterval(() => live.current.onDir?.(dir), REPEAT_EVERY)
     }, REPEAT_DELAY)
   }
+  const openRanking = () => {
+    cue('tap')
+    resumeAfter.current = playing
+    if (playing) onPause?.()
+    setRanking(true)
+  }
+  const closeRanking = () => {
+    setRanking(false)
+    if (resumeAfter.current && status === 'paused') onPause?.()
+    else cue('tap')
+    resumeAfter.current = false
+    shell.root.current?.focus?.({ preventScroll: true })
+  }
   const act = () => {
+    if (ranking) return closeRanking()
     if (playing) holdAction(true)
     else shell.frame()
     if (status === 'playing' || status === 'menu') onAction?.()
     else if (status === 'paused') onPause?.()
     else if (!ended(status) || Date.now() - endedAt.current > RESTART_GUARD) onStart?.()
   }
-  live.current = { status, onDir, onPause, pressDir, releaseDir, act, shell }
+  live.current = { status, onDir, onPause, pressDir, releaseDir, act, shell, ranking, openRanking, closeRanking }
+  const toggleRanking = useCallback(() => (live.current.ranking ? live.current.closeRanking() : live.current.openRanking()), [])
 
   useEffect(() => {
     if (ended(status)) endedAt.current = Date.now()
@@ -96,6 +118,20 @@ export default function ArcadeFrame({
     }
   }, [status, stopRepeat, holdAction])
   useEffect(() => stopRepeat, [stopRepeat])
+
+  // la partida siguió (tecla P, reiniciar): el ranking no puede quedarse encima
+  useEffect(() => {
+    if (playing) setRanking(false)
+  }, [playing])
+  const finished = ended(status)
+  useEffect(() => {
+    if (!finished || !compactEnd) return undefined
+    const id = setTimeout(() => setRevealed(true), END_PEEK_MS)
+    return () => {
+      clearTimeout(id)
+      setRevealed(false)
+    }
+  }, [finished, compactEnd])
 
   const before = useRef(status)
   useEffect(() => {
@@ -146,7 +182,8 @@ export default function ArcadeFrame({
       } else if (key === 'p' && (active || now === 'paused')) {
         if (!e.repeat) live.current.onPause?.()
       } else if (key === 'escape') {
-        if (now !== 'menu') s.goMenu()
+        if (live.current.ranking) live.current.closeRanking()
+        else if (now !== 'menu') s.goMenu()
         else if (s.expanded) s.toggleExpanded()
       }
     }
@@ -170,8 +207,8 @@ export default function ArcadeFrame({
     }
   }, [stopRepeat, holdAction])
 
-  // En celular los botones flotantes taparían los controles: se esconden solo con una partida (o su pausa) a la vista
-  const inGame = playing || status === 'paused'
+  // En celular los botones flotantes taparían los controles: se esconden solo con una partida (o su pausa o final) a la vista
+  const inGame = playing || status === 'paused' || finished
   useEffect(() => {
     const el = shell.root.current
     if (!inGame || !el || typeof IntersectionObserver !== 'function') return undefined
@@ -214,12 +251,13 @@ export default function ArcadeFrame({
     holdAction(false)
   }
   const label = { ready: t('arcade.start'), paused: t('arcade.resume'), over: retryLabel ?? t('arcade.retry'), won: retryLabel ?? t('arcade.retry') }[status] ?? actionLabel
+  const actionText = ranking ? t(resumeAfter.current ? 'arcade.resume' : 'arcade.back') : label
   const endTitle = t(status === 'won' ? 'arcade.won' : 'arcade.over')
 
   return (
     <>
       <div className="rounded-[8px] rounded-br-[20px] bg-navy p-2.5">
-        <VinBar showName={status !== 'menu'} />
+        <VinBar showName={status !== 'menu'} onRanking={toggleRanking} rankingOpen={ranking} rankingShown={finished} />
         <div className="vv-arc-hud mb-2 h-11 text-card lg:h-9">
           <div className="flex h-full items-center justify-between gap-1.5">{hud}</div>
         </div>
@@ -231,17 +269,12 @@ export default function ArcadeFrame({
           {status === 'paused' && (
             <Notice onClick={act} mascot={<Mascot className="h-[34%]" />} title={t('arcade.paused')} lines={[result]} cta={t('arcade.pressResume')} />
           )}
-          {ended(status) && (
-            <Notice
-              compact={compactEnd}
-              onClick={act}
-              mascot={<Mascot mood={status === 'won' || isRecord ? 'happy' : 'sad'} className={compactEnd ? 'h-11' : 'h-[34%]'} />}
-              title={endTitle}
-              lines={[result, isRecord ? t('arcade.newRecord') : record && t('arcade.record', { value: record })]}
-            />
+          {finished && (
+            <EndScreen peeking={compactEnd && !revealed} gameId={shell.gameId} onClick={act} happy={status === 'won' || isRecord} title={endTitle} result={result} record={record} isRecord={isRecord} />
           )}
+          {ranking && !finished && <RankingOverlay gameId={shell.gameId} onClose={closeRanking} />}
         </div>
-        <p className="sr-only" aria-live="polite">{playing ? announce : ended(status) ? `${endTitle} ${result ?? ''}` : ''}</p>
+        <p className="sr-only" aria-live="polite">{playing ? announce : ended(status) ? `${endTitle} ${result ?? ''} ${isRecord ? t('arcade.newRecord') : ''}` : ''}</p>
       </div>
 
       <div className="mt-3 flex items-center gap-3.5" data-pad>
@@ -276,7 +309,7 @@ export default function ArcadeFrame({
             onContextMenu={(e) => e.preventDefault()}
             className="vv-btn vv-btn-navy vv-key3d min-h-[48px] w-full select-none whitespace-nowrap px-1.5 py-2.5 text-sm uppercase leading-none tracking-wide lg:min-h-[40px] lg:py-2 lg:text-xs xl:text-sm"
           >
-            {label}
+            {actionText}
           </button>
         </div>
       </div>
@@ -285,19 +318,8 @@ export default function ArcadeFrame({
 }
 
 /** Aviso sobre la pantalla. Tocarlo equivale al botón inferior (que es el que se anuncia). */
-function Notice({ mascot, title, lines, cta, compact = false, onClick }) {
+function Notice({ mascot, title, lines, cta, onClick }) {
   const text = lines.filter(Boolean)
-  if (compact) {
-    return (
-      <div onClick={onClick} data-testid="arcade-notice" className="vv-arc-notice vv-pop absolute inset-x-0 bottom-0 flex cursor-pointer items-center gap-2 px-2 py-1">
-        {mascot}
-        <div className="min-w-0">
-          <p className="font-title text-base font-bold leading-tight">{title}</p>
-          <p className="font-mono text-[11px] leading-tight">{text.join(' · ')}</p>
-        </div>
-      </div>
-    )
-  }
   return (
     <div onClick={onClick} data-testid="arcade-notice" className="vv-arc-notice absolute inset-0 flex cursor-pointer flex-col items-center justify-center gap-1.5 p-3 text-center">
       {mascot}
@@ -308,12 +330,33 @@ function Notice({ mascot, title, lines, cta, compact = false, onClick }) {
   )
 }
 
+/** Final de la partida: puntaje y récord arriba; debajo, el ranking del juego. Tocar el resumen equivale a Reintentar. */
+function EndScreen({ peeking, gameId, onClick, happy, title, result, record, isRecord }) {
+  const { t } = useLocale()
+  return (
+    <div className={`vv-arc-notice absolute inset-x-0 bottom-0 flex flex-col gap-1 px-2 py-1.5 ${peeking ? 'vv-pop' : 'vv-arc-end top-0'}`} data-testid="arcade-end" data-peeking={peeking || undefined}>
+      <div onClick={onClick} data-testid="arcade-notice" className="flex shrink-0 cursor-pointer items-center gap-2">
+        <Mascot mood={happy ? 'happy' : 'sad'} className="h-11 w-11 shrink-0" />
+        <div className="min-w-0 flex-1">
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-title text-base font-bold leading-tight">
+            {title}
+            {isRecord && <span className="vv-sticker vv-sticker-warm uppercase" data-testid="arcade-new-record">{t('arcade.newRecord')}</span>}
+          </p>
+          <p className="font-mono text-[11px] leading-snug">{result}</p>
+          {record && <p className="font-mono text-[11px] font-bold leading-snug">{t('arcade.record', { value: record })}</p>}
+        </div>
+      </div>
+      {!peeking && <RankingList gameId={gameId} className="min-h-0 flex-1" />}
+    </div>
+  )
+}
+
 /** Dato del marcador. */
 export function Stat({ label, value, testId }) {
   return (
     <p className="font-mono leading-none">
       <span className="block text-[10px] uppercase opacity-80">{label}</span>
-      <span className="text-base font-bold" data-testid={testId}>{value}</span>
+      <span className="whitespace-nowrap text-base font-bold" data-testid={testId}>{value}</span>
     </p>
   )
 }

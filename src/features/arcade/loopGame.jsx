@@ -4,7 +4,7 @@ import { useLocale } from '../../lib/locale.jsx'
 import { Stat } from './ArcadeFrame.jsx'
 import ArcadeIcon from './ArcadeIcons.jsx'
 import { useRise } from './hooks.js'
-import { useRecord } from './records.js'
+import { useRecord } from './account.js'
 import { cue } from './vin.js'
 
 const STEP_MS = 1000 / 60
