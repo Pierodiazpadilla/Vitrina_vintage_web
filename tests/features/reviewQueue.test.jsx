@@ -67,11 +67,11 @@ describe('Revisión rápida', () => {
     await waitFor(() => expect(counter()).toBe('2 / 2'))
   })
 
-  it('muestra avisos del OCR y resalta el código temporal', async () => {
+  it('muestra avisos del OCR; el código temporal antiguo queda en solo lectura', async () => {
     await setup()
     await userEvent.keyboard('s')
     expect(within(screen.getByTestId('warnings')).getByText('No se leyó el código')).toBeInTheDocument()
-    expect(screen.getByRole('textbox', { name: /Código/ })).toHaveAttribute('data-temp')
+    expect(screen.getByRole('textbox', { name: /Código/ })).toHaveAttribute('readonly')
   })
 
   it('un producto inválido muestra lo que falta y no avanza', async () => {

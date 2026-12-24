@@ -269,7 +269,7 @@ describe('Productos (admin)', () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     const splitImage = vi.fn(async (row, image, form) => ({
       original: { ...row, images: row.images.filter((i) => i.path !== image.path) },
-      created: { ...row, id: 'id-new', code: form.code, title: form.title, status: 'draft', images: [image] },
+      created: { ...row, id: 'id-new', code: '10000008', title: form.title, status: 'draft', images: [image] },
     }))
     const api = await setup({ splitImage })
     const row = screen.getByTestId('row-DB1082')
@@ -279,10 +279,10 @@ describe('Productos (admin)', () => {
     await waitFor(() => expect(splitImage).toHaveBeenCalled())
     const [, image, form] = splitImage.mock.calls[0]
     expect(image.path).toBe('products/DB1082/b')
-    expect(form).toMatchObject({ code: 'DB0106', price: 30 })
-    expect(await within(row).findByRole('status')).toHaveTextContent('Foto separada como borrador DB0106.')
+    expect(form).toMatchObject({ banner_code: 'DB0106', price: 30 })
+    expect(await within(row).findByRole('status')).toHaveTextContent('Foto separada como borrador 10000008.')
     expect(within(row).getAllByRole('img', { name: /^Foto \d/ })).toHaveLength(1)
-    expect(screen.getByTestId('row-DB0106')).toBeInTheDocument()
+    expect(screen.getByTestId('row-10000008')).toBeInTheDocument()
     expect(api.removeImageFiles).not.toHaveBeenCalled()
   })
 

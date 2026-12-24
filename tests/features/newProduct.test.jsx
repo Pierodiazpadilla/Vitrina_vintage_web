@@ -26,11 +26,11 @@ beforeEach(() => {
 })
 
 describe('Nuevo producto', () => {
-  it('lee la foto y prellena el formulario con parseBanner', async () => {
+  it('lee la foto y prellena el formulario; el código es el generado, no el del banner', async () => {
     const title = await pick(fakeApi())
     expect(browserOcr.read).toHaveBeenCalled()
     expect(title).toHaveValue('Dragon Ball Z 3 álbum')
-    expect(screen.getByRole('textbox', { name: /Código/ })).toHaveValue('DB1082')
+    expect(screen.getByRole('textbox', { name: /Código/ })).toHaveValue('10000007')
     expect(screen.getByRole('spinbutton', { name: /Precio/ })).toHaveValue(250)
     expect(screen.getByRole('textbox', { name: 'Editorial' })).toHaveValue('Navarrete')
   })
@@ -49,7 +49,7 @@ describe('Nuevo producto', () => {
     const api = fakeApi()
     await pick(api)
     await userEvent.click(screen.getByRole('button', { name: 'Guardar borrador' }))
-    await waitFor(() => expect(api.createProduct).toHaveBeenCalledWith(expect.objectContaining({ code: 'DB1082', images: expect.any(Array) }), 'draft'))
+    await waitFor(() => expect(api.createProduct).toHaveBeenCalledWith(expect.objectContaining({ code: '10000007', images: expect.any(Array) }), 'draft'))
   })
 
   it('"Publicar" respeta validateForPublish (falta categoría) y no sube nada', async () => {
@@ -63,10 +63,13 @@ describe('Nuevo producto', () => {
     await waitFor(() => expect(api.createProduct).toHaveBeenCalledWith(expect.objectContaining({ category: 'dragon-ball' }), 'published'))
   })
 
-  it('sin código en el banner propone TMP-<8 hex del md5>', async () => {
+  it('sin código en el banner no avisa nada: el código ya está generado', async () => {
     browserOcr.read.mockResolvedValueOnce({ text: 'Album sin código ni precio', confidence: 90 })
-    await pick(fakeApi())
-    expect(screen.getByRole('textbox', { name: /Código/ })).toHaveValue('TMP-3f9a1c2b')
+    const api = fakeApi()
+    await pick(api)
+    expect(screen.getByRole('textbox', { name: /Código/ })).toHaveValue('10000007')
+    expect(screen.queryByText('No se leyó el código')).toBeNull()
+    expect(api.findDuplicates).toHaveBeenCalledWith({ code: null, md5s: ['3f9a1c2b00000000'] })
   })
 
   it('marcar "Preventa" permite publicar sin precio', async () => {

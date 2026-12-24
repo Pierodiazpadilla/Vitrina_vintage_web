@@ -16,6 +16,7 @@ import { LICENSE_LABEL_KEYS, licenseOf } from '../../shared/license.js'
 import { productHead } from '../../shared/seo.js'
 import { useHead } from '../../lib/useHead.js'
 import RelatedProducts from './RelatedProducts.jsx'
+import VideoLink from './VideoLink.jsx'
 
 /** "a · b + c, d" → ["a", "b", "c", "d"] */
 export function splitExtras(extras) {
@@ -155,6 +156,8 @@ export default function ProductDetail({ product, modal = false, titleId, onLeave
               </div>
             ))}
           </dl>
+
+          <VideoLink key={product.code} url={product.video_url} />
 
           <div className={`text-[15px] text-muted ${modal ? 'space-y-1.5 leading-normal' : 'space-y-2 leading-relaxed'}`}>
             {product.is_preorder && (

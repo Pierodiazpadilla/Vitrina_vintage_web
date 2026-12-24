@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { findExisting, planUpsert, resolveCode } from '../../scripts/lib/upsertPlan.mjs'
+import { findExisting, planUpsert } from '../../scripts/lib/upsertPlan.mjs'
 
 const cand = {
   code: 'DB1082',
@@ -40,34 +40,21 @@ describe('findExisting', () => {
   })
 })
 
-describe('resolveCode', () => {
-  const taken = new Set(['DB0126', 'DB0126-2'])
-  it('código libre → se usa', () => {
-    expect(resolveCode({ code: 'db1082', codeIsTemp: false }, null, taken)).toEqual({ code: 'DB1082', codeIsTemp: false, duplicate: false })
-  })
-  it('código tomado por otro producto → sufijo libre y aviso', () => {
-    expect(resolveCode({ code: 'DB0126', codeIsTemp: false }, null, taken)).toEqual({ code: 'DB0126-3', codeIsTemp: false, duplicate: true })
-  })
-  it('fila emparejada con código real → se conserva (re-ejecución estable)', () => {
-    expect(resolveCode({ code: 'DB0126', codeIsTemp: false }, { code: 'DB0126-2', code_is_temp: false }, taken).code).toBe('DB0126-2')
-  })
-  it('un código real reemplaza al temporal de la fila; uno temporal no cambia nada', () => {
-    expect(resolveCode({ code: 'DB2000', codeIsTemp: false }, { code: 'TMP-1', code_is_temp: true }, taken)).toEqual({ code: 'DB2000', codeIsTemp: false, duplicate: false })
-    expect(resolveCode({ code: 'TMP-9', codeIsTemp: true }, { code: 'TMP-1', code_is_temp: true }, taken).code).toBe('TMP-1')
-  })
-})
-
 describe('planUpsert', () => {
   it('fila nueva → insert como borrador', () => {
     const p = planUpsert(cand, null)
     expect(p.action).toBe('insert')
-    expect(p.patch).toMatchObject({ status: 'draft', code: 'DB1082', price: 250, stock: 1, admin_edited: false, is_original: true })
+    expect(p.patch).toMatchObject({ status: 'draft', price: 250, stock: 1, admin_edited: false, is_original: true })
+    expect(p.patch).not.toHaveProperty('code') // lo asigna la base (8 dígitos)
     expect(p.patch.image_url).toBe('f1')
     expect(p.patch.file_hashes).toEqual(['m1', 'm2'])
   })
 
   it('borrador sin editar → update-full', () => {
-    expect(planUpsert(cand, { status: 'draft', admin_edited: false }).action).toBe('update-full')
+    const p = planUpsert(cand, { status: 'draft', admin_edited: false, code: 'TMP-1', code_is_temp: true })
+    expect(p.action).toBe('update-full')
+    expect(p.patch).not.toHaveProperty('code') // inmutable
+    expect(p.patch).not.toHaveProperty('code_is_temp')
   })
 
   it('editado por el admin o publicado → solo agrega fotos, hashes y descuento', () => {

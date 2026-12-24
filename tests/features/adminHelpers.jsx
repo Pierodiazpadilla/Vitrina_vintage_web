@@ -82,6 +82,7 @@ export function fakeApi(overrides = {}) {
     listOrders: vi.fn(async () => []),
     listAll: vi.fn(async () => []),
     saveProduct: vi.fn(async (id, patch) => ({ id, ...patch })),
+    generateProductCode: vi.fn(async () => '10000007'),
     createProduct: vi.fn(async (form, status) => ({ id: 'new', ...form, status })),
     publish: vi.fn(async (id, p) => ({ ...p, id, status: 'published' })),
     hide: vi.fn(async (id) => ({ id, status: 'hidden' })),

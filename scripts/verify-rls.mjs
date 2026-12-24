@@ -18,8 +18,16 @@ const failures = []
 
 const insert = await supabase
   .from('products')
-  .insert({ code: 'RLS-TEST', title: 'rls', category: 'variado' })
-if (!insert.error) failures.push('anon pudo insertar en products')
+  .insert({ title: 'rls', category: 'variado' })
+if (insert.error?.code !== '42501') failures.push(`anon pudo insertar en products (o no lo frenó la RLS): ${insert.error?.message ?? 'sin error'}`)
+
+const productCode = await supabase.rpc('generate_product_code')
+if (productCode.error?.code !== '42501') failures.push('anon pudo generar códigos de producto (generate_product_code)')
+const nextCode = await supabase.rpc('next_product_code')
+if (!nextCode.error) failures.push('anon pudo ejecutar next_product_code')
+
+const videoRead = await supabase.from('products').select('code, video_url').limit(1)
+if (videoRead.error) failures.push(`la tienda no puede leer products.video_url: ${videoRead.error.message}`)
 
 const drafts = await supabase.from('products').select('code').eq('status', 'draft')
 if (drafts.error) failures.push(`select de drafts devolvió error inesperado: ${drafts.error.message}`)

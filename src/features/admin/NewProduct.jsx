@@ -1,5 +1,5 @@
 // Alta de producto desde el celular o la PC: fotos → OCR en el navegador → formulario prellenado.
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { parseBanner } from '../../shared/parseBanner.js'
 import { licenseFromText } from '../../shared/catalogRules.js'
@@ -8,11 +8,15 @@ import { validateForPublish } from '../../shared/validation.js'
 import { useAdminApi, ValidationError } from './adminApi.js'
 import { md5OfFile } from './browserImages.js'
 import * as browserOcr from './browserOcr.js'
-import ProductForm from './ProductForm.jsx'
+import ProductForm, { CodeField } from './ProductForm.jsx'
 import PhotoEditor from './PhotoEditor.jsx'
 import { licenseFromBool } from '../../shared/license.js'
 import { useLocale } from '../../lib/locale.jsx'
+import { isBadVideoUrl } from '../../shared/video.js'
 import { courtesyForm } from '../../shared/courtesies.js'
+
+// El código ya no sale del banner: estos avisos del OCR no aplican a un producto nuevo.
+const CODE_WARNINGS = new Set(['code_missing', 'code_suspicious'])
 
 const isImage = (f) => f.type.startsWith('image/') || /\.(jpe?g|png|webp|heic)$/i.test(f.name)
 
@@ -20,7 +24,7 @@ export function formFromOcr(reads, md5s) {
   const parsed = mergeParsed(reads.map((r) => parseBanner(r.text, { confidence: r.confidence })))
   const raw = reads.map((r) => r.text).join('\n\n')
   return {
-    code: parsed.code ?? `TMP-${md5s[0].slice(0, 8)}`,
+    banner_code: parsed.code ?? null, // solo para avisar si ya existe un producto con ese código; no se guarda
     title: parsed.title ?? '',
     price: parsed.price ?? '',
     variants: parsed.variants ?? [],
@@ -39,6 +43,7 @@ export function formFromOcr(reads, md5s) {
     editorial: parsed.editorial ?? '',
     year: parsed.year ?? '',
     weight: '',
+    video_url: '',
     extras: parsed.extras ?? '',
     stock: 1,
     is_preorder: false,
@@ -48,7 +53,7 @@ export function formFromOcr(reads, md5s) {
     auto_badge_variant: null,
     courtesy: courtesyForm(null),
     raw_ocr_text: raw,
-    ocr_warnings: parsed.warnings ?? [],
+    ocr_warnings: (parsed.warnings ?? []).filter((w) => !CODE_WARNINGS.has(w)),
     file_hashes: md5s,
     images: [],
   }
@@ -65,6 +70,19 @@ export default function NewProduct() {
   const [busy, setBusy] = useState(null)
   const [message, setMessage] = useState(null)
   const [done, setDone] = useState(null)
+  const [code, setCode] = useState(null) // de generate_product_code(); null mientras llega o si falló
+  const [codeError, setCodeError] = useState(null)
+
+  const loadCode = useCallback(async () => {
+    setCode(null)
+    setCodeError(null)
+    try {
+      setCode(await api.generateProductCode())
+    } catch (e) {
+      setCodeError(e.message)
+    }
+  }, [api])
+  useEffect(() => { loadCode() }, [loadCode])
 
   // Vistas previas locales: se liberan al quitar la foto o al salir (no al reordenar).
   const previews = useRef(new Set())
@@ -129,7 +147,7 @@ export default function NewProduct() {
     const next = formFromOcr(reads.length ? reads : [{ text: '', confidence: 0 }], loaded.map((i) => i.md5))
     setForm(next)
     try {
-      setDuplicates(await api.findDuplicates({ code: next.code, md5s: next.file_hashes }))
+      setDuplicates(await api.findDuplicates({ code: next.banner_code, md5s: next.file_hashes }))
     } catch {
       setDuplicates([])
     }
@@ -137,6 +155,11 @@ export default function NewProduct() {
 
   async function save(status) {
     if (!form) return
+    if (isBadVideoUrl(form.video_url)) {
+      setErrors([])
+      setMessage(t('admin.video.invalid'))
+      return
+    }
     if (status === 'published') {
       const errs = validateForPublish(form)
       setErrors(errs)
@@ -145,9 +168,12 @@ export default function NewProduct() {
     setBusy(status === 'published' ? 'Publicando…' : 'Guardando…')
     setMessage(null)
     try {
-      const images = await api.uploadImages(form.code, items, (i, n) => setBusy(`Subiendo foto ${i + 1} de ${n}…`))
-      const row = await api.createProduct({ ...form, images }, status)
+      // sin código (falló la red), las fotos van a una carpeta propia y la base asigna el código al insertar
+      const folder = code ?? `nuevo-${globalThis.crypto.randomUUID().slice(0, 8)}`
+      const images = await api.uploadImages(folder, items, (i, n) => setBusy(`Subiendo foto ${i + 1} de ${n}…`))
+      const row = await api.createProduct({ ...form, code, images }, status)
       setDone({ code: row.code, status, warning: row.courtesy_error })
+      loadCode() // el anterior ya se usó: deja listo el del siguiente producto
     } catch (e) {
       if (e instanceof ValidationError) setErrors(e.errors)
       else setMessage(e.message)
@@ -210,7 +236,9 @@ export default function NewProduct() {
           <input data-testid="file-input" type="file" accept="image/*" multiple className="sr-only" onChange={(e) => onFiles(e.target.files)} />
         </label>
       </div>
-      <p className="text-sm text-muted">La primera foto es la portada. Leemos el banner (precio, código, editorial) y prellenamos los datos.</p>
+      <p className="text-sm text-muted">La primera foto es la portada. Leemos el banner (precio, título, editorial) y prellenamos los datos.</p>
+      {codeError && <p role="alert" className="font-bold" data-testid="code-error">{t('admin.code.error', { message: codeError })}</p>}
+      {!form && <div className="max-w-xs"><CodeField value={code} isNew /></div>}
 
       {items.length > 0 && form && (
         <PhotoEditor
@@ -251,7 +279,7 @@ export default function NewProduct() {
 
       {form && (
         <>
-          <ProductForm value={form} onChange={setForm} errors={errors} />
+          <ProductForm value={{ ...form, code }} onChange={setForm} errors={errors} />
           <div className="fixed inset-x-0 bottom-0 z-20 flex gap-2 border-t-4 border-navy bg-surface p-3 lg:static lg:border-t-0 lg:bg-transparent lg:p-0">
             <button type="button" disabled={!!busy} onClick={() => save('draft')} className="vv-btn vv-btn-ghost flex-1">Guardar borrador</button>
             <button type="button" disabled={!!busy} onClick={() => save('published')} className="vv-btn vv-btn-primary flex-1">{busy ?? 'Publicar'}</button>

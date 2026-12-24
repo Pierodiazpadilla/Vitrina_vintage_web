@@ -24,7 +24,7 @@ export async function uploadExtra(api, code, fileList, onProgress) {
   return { images, md5s: items.map((i) => i.md5) }
 }
 
-/** OCR en el navegador de una foto ya subida; si falla, el borrador sale vacío (código TMP-). */
+/** OCR en el navegador de una foto ya subida; si falla, el borrador sale vacío (el código lo pone la base). */
 export async function ocrOfUploaded(image) {
   try {
     const browserOcr = await import('./browserOcr.js')

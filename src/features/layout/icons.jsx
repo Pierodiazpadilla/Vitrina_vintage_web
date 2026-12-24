@@ -20,6 +20,16 @@ export function IconBag(props) {
   )
 }
 
+/** Reproducir: triángulo dentro de una pantalla cuadrada. */
+export function IconPlay(props) {
+  return (
+    <svg {...base} {...props} stroke="currentColor" strokeWidth="2.5" strokeLinejoin="miter">
+      <path d="M3 4h18v16H3z" />
+      <path d="M10 8.5v7l5.5-3.5z" fill="currentColor" stroke="none" />
+    </svg>
+  )
+}
+
 /** Regalo con lazo, de línea recta. */
 export function IconGift(props) {
   return (

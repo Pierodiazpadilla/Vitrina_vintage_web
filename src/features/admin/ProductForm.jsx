@@ -10,6 +10,7 @@ import { useLocale } from '../../lib/locale.jsx'
 import ComplementarySelector from './ComplementarySelector.jsx'
 import { useTaxonomy } from './taxonomy.jsx'
 import BadgeBuilder from './BadgeBuilder.jsx'
+import { isBadVideoUrl } from '../../shared/video.js'
 import {
   DEFAULT_PRODUCT_TYPE, PRODUCT_TYPES, PRODUCT_TYPE_KEYS, categoryOptions, groupFilters, isBuiltinFilter,
   subcategoryOptions, syncBuiltinFilters, taxonName,
@@ -199,6 +200,23 @@ function CourtesyToggle({ value, onChange, inputClass }) {
   )
 }
 
+/** Código del producto: siempre de solo lectura (lo genera la base y no cambia nunca). */
+export function CodeField({ value, isNew = false }) {
+  const { t } = useLocale()
+  const compact = useContext(CompactContext)
+  return (
+    <Field label={t('admin.code.label')} span={4} hint={t(isNew ? 'admin.code.auto' : 'admin.code.locked')}>
+      <input
+        type="text"
+        readOnly
+        value={value ?? ''}
+        placeholder={isNew ? t('admin.code.pending') : undefined}
+        className={`vv-input ${compact ? 'vv-input-compact' : ''} cursor-default !bg-[var(--color-navy-tint)] font-mono`}
+      />
+    </Field>
+  )
+}
+
 export default function ProductForm({ value, onChange, errors = [], compact = false }) {
   const { t } = useLocale()
   const taxonomy = useTaxonomy()
@@ -233,7 +251,7 @@ export default function ProductForm({ value, onChange, errors = [], compact = fa
   )
   const tags = value.tags ?? []
   const variants = value.variants ?? []
-  const isTemp = String(value.code ?? '').toUpperCase().startsWith('TMP-')
+  const badVideo = isBadVideoUrl(value.video_url)
   const license = licenseOf(value) ?? ''
   const gap = compact ? 'gap-2' : 'gap-3'
 
@@ -257,9 +275,7 @@ export default function ProductForm({ value, onChange, errors = [], compact = fa
 
       <div className={`grid sm:grid-cols-12 ${gap}`}>
         {/* Fila 1: código, categoría, subcategoría */}
-        <Field label="Código" span={4} hint={isTemp ? 'Código temporal: cámbialo si el banner tiene uno' : undefined}>
-          {input('code', { type: 'text', autoComplete: 'off', className: `font-mono uppercase ${isTemp ? '!bg-[var(--color-accent-tint)]' : ''}`, 'data-temp': isTemp || undefined })}
-        </Field>
+        <CodeField value={value.code} isNew={!value.id} />
         <Field label={t('admin.category.label')} span={4}>
           {/* Cambiar de categoría limpia la subcategoría (pertenece a la anterior) */}
           <select value={value.category ?? ''} onChange={(e) => set({ category: e.target.value, subcategory_id: null })} className={inputClass}>
@@ -323,6 +339,14 @@ export default function ProductForm({ value, onChange, errors = [], compact = fa
           </select>
         </Field>
         <Field label="Editorial" span={4}>{input('editorial', { type: 'text' })}</Field>
+
+        <Field
+          label={t('admin.video.label')}
+          wide
+          hint={badVideo ? <span role="alert" className="font-bold text-navy">{t('admin.video.invalid')}</span> : t('admin.video.hint')}
+        >
+          {input('video_url', { type: 'text', inputMode: 'url', autoComplete: 'off', placeholder: t('admin.video.placeholder'), 'aria-invalid': badVideo || undefined })}
+        </Field>
 
         {/* Preventa: casilla en línea; la fecha de llegada va con la etiqueta, justo debajo */}
         <label className={`flex items-center gap-3 font-bold sm:col-span-4 ${compact ? 'min-h-[36px] text-sm' : 'min-h-[44px]'}`}>

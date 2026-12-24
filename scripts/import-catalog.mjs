@@ -12,7 +12,7 @@ import { webpVariants } from './lib/images.mjs'
 import { createOcr } from './lib/ocr.mjs'
 import { buildCandidate } from './lib/candidate.mjs'
 import { splitByBanner } from '../src/shared/fileGrouping.js'
-import { findExisting, planUpsert, resolveCode } from './lib/upsertPlan.mjs'
+import { findExisting, planUpsert } from './lib/upsertPlan.mjs'
 import { parseBanner } from '../src/shared/parseBanner.js'
 
 dotenv.config({ path: '.env.local', quiet: true })
@@ -102,11 +102,11 @@ async function ocrGroup(group, ocr) {
   }
 }
 
-async function uploadImages(client, code, candidate, knownHashes) {
+async function uploadImages(client, folder, candidate, knownHashes) {
   const images = []
   for (const file of candidate.files) {
     if (knownHashes.has(file.md5)) continue
-    const base = `products/${code}/${file.md5.slice(0, 12)}`
+    const base = `products/${folder}/${file.md5.slice(0, 12)}`
     try {
       const { full, thumb, w, h } = await webpVariants(await readFile(file.absPath))
       for (const [suffix, body] of [['full', full], ['thumb', thumb]]) {
@@ -169,26 +169,17 @@ async function main() {
     productos: ready.length,
     conVariasFotos: ready.filter((c) => c.files.length > 1).length,
     cruceDescuento: ready.filter((c) => c.crossFolder).length,
-    insertados: 0, actualizados: 0, codigosRepetidos: 0, conWarnings: 0, fallidos: 0 }
+    insertados: 0, actualizados: 0, conWarnings: 0, fallidos: 0 }
   const preview = []
 
   for (const raw of ready) {
     const row = findExisting(raw, existing)
-    // Códigos de OTRAS filas (los de esta misma fila no cuentan como choque).
-    const taken = new Set(existing.filter((r) => r !== row).map((r) => String(r.code).toUpperCase()))
-    const resolved = resolveCode(raw, row, taken)
-    const candidate = {
-      ...raw,
-      code: resolved.code,
-      codeIsTemp: resolved.codeIsTemp,
-      warnings: resolved.duplicate ? [...raw.warnings, 'duplicate_code'] : raw.warnings,
-    }
-    if (resolved.duplicate) summary.codigosRepetidos++
+    const candidate = raw
     if (candidate.warnings.length) summary.conWarnings++
     if (dryRun) {
       const { action, patch } = planUpsert(candidate, row)
       preview.push({ action, matched: row?.code ?? null, ...patch, files: candidate.sourceFiles })
-      // simula la fila para que los códigos siguientes vean este como tomado
+      // simula la fila para que las fotos repetidas más adelante la encuentren
       if (action === 'insert') {
         existing.push({ ...patch })
         summary.insertados++
@@ -196,7 +187,7 @@ async function main() {
       continue
     }
     try {
-      const images = await uploadImages(client, candidate.code, candidate, new Set(row?.file_hashes ?? []))
+      const images = await uploadImages(client, row?.code ?? `import-${candidate.md5s[0].slice(0, 12)}`, candidate, new Set(row?.file_hashes ?? []))
       const { action, patch } = planUpsert({ ...candidate, images }, row)
       if (action === 'insert') {
         const { data, error } = await client.from('products').insert(patch).select(SELECT).single()

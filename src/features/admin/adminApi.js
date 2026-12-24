@@ -14,6 +14,7 @@ import { BADGE_MODES, badgeVariant, cleanBadges } from '../../shared/priceBadge.
 import { parseCouponForm } from '../../shared/coupons.js'
 import { licenseFromBool } from '../../shared/license.js'
 import { parsePromoForm } from '../../shared/promo.js'
+import { VIDEO_URL_ERROR, cleanVideoUrl, isBadVideoUrl } from '../../shared/video.js'
 import { DEFAULT_PRODUCT_TYPE, MASCOT_VARIANTS, PRODUCT_TYPES, TAXON_TABLES, parseTaxonForm } from '../../shared/taxonomy.js'
 
 export const BUCKET = 'catalog'
@@ -46,13 +47,13 @@ export function folderOf(row) {
 
 const union = (a = [], b = []) => [...new Set([...(a ?? []), ...(b ?? [])])]
 
-/** Columnas editables (lo que el formulario puede mandar). */
+/** Columnas editables (lo que el formulario puede mandar). El código no está: es inmutable (trigger products_lock_code). */
 export const EDITABLE = [
-  'code', 'code_is_temp', 'title', 'price', 'discount_percent', 'category', 'is_original', 'license_type', 'era', 'condition',
+  'title', 'price', 'discount_percent', 'category', 'is_original', 'license_type', 'era', 'condition',
   'tags', 'variants', 'editorial', 'year', 'weight', 'extras', 'stock', 'is_preorder', 'preorder_eta', 'images', 'image_url',
   'featured_rank', 'file_hashes', 'title_en', 'extras_en', 'condition_en', 'complementary_product_ids',
   'subcategory_id', 'filter_ids', 'product_type', 'is_most_requested', 'badge_mode', 'badge_label', 'badge_label_en',
-  'custom_badges', 'show_auto_badge', 'auto_badge_variant', 'is_in_promo',
+  'custom_badges', 'show_auto_badge', 'auto_badge_variant', 'is_in_promo', 'video_url',
 ]
 
 /** Columnas editables de un banner. */
@@ -77,8 +78,6 @@ export function toPatch(form) {
   const patch = {}
   for (const k of EDITABLE) if (k in form) patch[k] = form[k]
   const num = (v) => (v === '' || v == null ? null : Number(v))
-  if ('code' in patch) patch.code = String(patch.code ?? '').trim().toUpperCase()
-  if ('code' in patch) patch.code_is_temp = patch.code.startsWith('TMP-')
   if ('price' in patch) patch.price = num(patch.price)
   if ('year' in patch) patch.year = num(patch.year)
   if ('discount_percent' in patch) patch.discount_percent = num(patch.discount_percent) ?? 0
@@ -92,6 +91,10 @@ export function toPatch(form) {
   }
   for (const k of ['title', 'condition', 'editorial', 'weight', 'extras', 'preorder_eta', 'era', 'title_en', 'extras_en', 'condition_en', 'badge_label', 'badge_label_en']) {
     if (k in patch && typeof patch[k] === 'string') patch[k] = patch[k].trim() || null
+  }
+  if ('video_url' in patch) {
+    if (isBadVideoUrl(patch.video_url)) throw new Error(VIDEO_URL_ERROR)
+    patch.video_url = cleanVideoUrl(patch.video_url)
   }
   if ('images' in patch) patch.image_url = patch.images?.[0]?.full ?? null
   if ('complementary_product_ids' in patch) {
@@ -283,14 +286,24 @@ export function createAdminApi(client = supabase, deps = {}) {
       if (error) throw new Error(error.message)
     },
 
+    /** Siguiente código libre de 8 dígitos (RPC solo para administradores). */
+    async generateProductCode() {
+      const code = must(await client.rpc('generate_product_code'))
+      if (!code) throw new Error('la base no devolvió un código')
+      return String(code)
+    },
+
+    /** Con `form.code` (de generateProductCode) lo usa; sin él, lo asigna la base al insertar. */
     async createProduct(form, status = 'draft') {
       const patch = toPatch(form)
       if (status === 'published') {
         const errors = validateForPublish({ ...form, ...patch })
         if (errors.length) throw new ValidationError(errors)
       }
+      const code = String(form.code ?? '').trim()
       const row = {
         ...patch,
+        ...(code ? { code } : {}),
         status,
         admin_edited: true,
         raw_ocr_text: form.raw_ocr_text ?? null,
@@ -426,7 +439,8 @@ export function createAdminApi(client = supabase, deps = {}) {
     },
 
     /**
-     * "Separar": saca una foto de `row.images` (sin borrarla de Storage) y crea con ella un borrador nuevo.
+     * "Separar": saca una foto de `row.images` (sin borrarla de Storage) y crea con ella un borrador nuevo
+     * (su código lo asigna la base).
      * El MD5 de esa foto (sus 12 primeros caracteres están en el path) pasa al borrador, para que el
      * importador no la vuelva a pegar al producto original. Si actualizar el original falla, se deshace
      * el borrador creado.
@@ -440,11 +454,8 @@ export function createAdminApi(client = supabase, deps = {}) {
       if (images.length < 2 || !images.some((i) => i.path === image.path)) throw new Error('Esa foto no se puede separar.')
       const prefix = String(image.path).split('/').pop()
       const moved = (row.file_hashes ?? []).filter((h) => prefix && String(h).startsWith(prefix))
-      let code = String(form.code ?? '').trim().toUpperCase()
-      if (!code || code === String(row.code).toUpperCase()) code = `TMP-${prefix.slice(0, 8).toUpperCase()}`
       const draft = {
         ...form,
-        code,
         title: String(form.title ?? '').trim() || `${row.title} (foto separada)`,
         category: form.category || row.category,
         is_original: form.is_original ?? row.is_original ?? null,

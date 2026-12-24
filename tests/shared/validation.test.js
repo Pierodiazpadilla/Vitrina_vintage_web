@@ -22,13 +22,13 @@ describe('validateForPublish', () => {
   it('requires stock of at least 1', () => {
     expect(validateForPublish({ ...ok, stock: 0 })).toContain('El stock debe ser al menos 1')
   })
-  it('requires title, category and code', () => {
+  it('requires title and category; the code is assigned by the database', () => {
     expect(validateForPublish({ ...ok, title: '  ' })).toContain('Falta el título')
     expect(validateForPublish({ ...ok, category: null })).toContain('Falta la categoría')
     expect(validateForPublish({ ...ok, category: 'No Es Slug' })).toContain('Falta la categoría')
     // categorías nuevas creadas en /admin (la FK de la base valida que existan)
     expect(validateForPublish({ ...ok, category: 'nueva-categoria' })).not.toContain('Falta la categoría')
-    expect(validateForPublish({ ...ok, code: '' })).toContain('Falta el código')
+    expect(validateForPublish({ ...ok, code: '' })).toEqual([])
   })
   it('requires each variant to have a label and a positive price', () => {
     expect(validateForPublish({ ...ok, variants: [{ label: 'Tapa dura', price: 250 }] })).toEqual([])

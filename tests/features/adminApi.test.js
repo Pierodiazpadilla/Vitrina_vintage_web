@@ -48,7 +48,8 @@ describe('adminApi', () => {
     const { client, calls, op } = fakeClient()
     await createAdminApi(client).publish('id1', valid)
     const patch = op(calls[0], 'update')[1]
-    expect(patch).toMatchObject({ status: 'published', admin_edited: true, code: 'PK0001' })
+    expect(patch).toMatchObject({ status: 'published', admin_edited: true })
+    expect(patch).not.toHaveProperty('code') // inmutable: nunca viaja en un UPDATE
     expect(patch.published_at).toBeTruthy()
     expect(op(calls[0], 'eq')).toEqual(['eq', 'id', 'id1'])
   })
@@ -161,14 +162,16 @@ describe('adminApi', () => {
 
   it('un código repetido se explica en español', async () => {
     const { client } = fakeClient({ data: null, error: { code: '23505', message: 'duplicate key' } })
-    await expect(createAdminApi(client).saveProduct('id', { code: 'X' })).rejects.toThrow('Ya existe otro producto con ese código.')
+    await expect(createAdminApi(client).createProduct({ code: '10000007', title: 'X' })).rejects.toThrow('Ya existe otro producto con ese código.')
   })
 })
 
 describe('toPatch y folderOf', () => {
   it('normaliza código, números, versiones y portada', () => {
     const p = toPatch({ code: ' tmp-ab ', price: '', year: '1999', variants: [{ label: 'Tapa dura', price: '90' }, { label: 'Tapa blanda', price: '60' }], images: [{ full: 'f1' }] })
-    expect(p).toMatchObject({ code: 'TMP-AB', code_is_temp: true, price: 60, year: 1999, image_url: 'f1' })
+    expect(p).not.toHaveProperty('code')
+    expect(p).not.toHaveProperty('code_is_temp')
+    expect(p).toMatchObject({ price: 60, year: 1999, image_url: 'f1' })
   })
   it('carpeta de origen', () => {
     expect(folderOf({ source_files: ['_1 DRAGON BALL/LICENCIADOS/x.jpg'] })).toBe('_1 DRAGON BALL/LICENCIADOS')
@@ -309,19 +312,21 @@ describe('adminApi — traducciones y tipo de cambio', () => {
       expect(created.id).toBe('new')
       const insert = op(calls[0], 'insert')[1]
       expect(insert).toMatchObject({
-        code: 'DB0106', code_is_temp: false, status: 'draft', price: 30, category: 'dragon-ball', is_original: true,
+        status: 'draft', price: 30, category: 'dragon-ball', is_original: true,
         images: [row.images[1]], image_url: '/b.webp', file_hashes: ['bbbbbbbbbbbb2222'],
       })
+      expect(insert).not.toHaveProperty('code') // lo asigna la base
       const update = op(calls[1], 'update')[1]
       expect(update).toEqual({ images: [row.images[0]], image_url: '/a.webp', file_hashes: ['aaaaaaaaaaaa1111'], admin_edited: true })
       expect(op(calls[1], 'eq')).toEqual(['eq', 'id', 'orig'])
       expect(storageCalls).toHaveLength(0)
     })
 
-    it('sin código propio (o el mismo del original) usa TMP- y un título de respaldo', async () => {
+    it('sin título propio usa uno de respaldo, y el código queda para la base', async () => {
       const { client, calls, op } = fakeClient({ data: { id: 'x' }, error: null })
       await createAdminApi(client).splitImage(row, row.images[1], { code: 'DB0039', title: '' })
-      expect(op(calls[0], 'insert')[1]).toMatchObject({ code: 'TMP-BBBBBBBB', code_is_temp: true, title: 'Album DBS (foto separada)' })
+      expect(op(calls[0], 'insert')[1]).toMatchObject({ title: 'Album DBS (foto separada)' })
+      expect(op(calls[0], 'insert')[1]).not.toHaveProperty('code')
     })
 
     it('si falla actualizar el original, borra el borrador creado', async () => {
