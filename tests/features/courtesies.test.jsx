@@ -80,7 +80,7 @@ describe('Accesos a Cortesías', () => {
     const { unmount } = open('/')
     const strip = screen.getByTestId('courtesy-strip')
     expect(strip).toHaveAttribute('href', '/politicas#cortesias')
-    expect(screen.getByTestId('courtesy-strip-text').textContent).toBe('Elige tu cortesía GRATIS por compras desde 40 soles')
+    expect(screen.getByTestId('courtesy-strip-text').textContent).toBe('¡Elige tu cortesía GRATIS, por compras mayores de 40 soles!')
     expect(strip.textContent.match(/GRATIS/g)).toHaveLength(1)
     expect(strip).not.toHaveTextContent('Desde')
     // un solo ícono de regalo a la izquierda: sin ojitos ni viñeta
@@ -104,7 +104,7 @@ describe('Accesos a Cortesías', () => {
   it('barra en inglés: la misma frase, con FREE resaltado una sola vez', () => {
     localStorage.setItem(LANG_KEY, JSON.stringify('en'))
     open('/')
-    expect(screen.getByTestId('courtesy-strip-text').textContent).toBe('Choose your FREE gift on orders of $11 USD or more')
+    expect(screen.getByTestId('courtesy-strip-text').textContent).toBe('Choose your FREE gift, on orders over $11 USD!')
     expect(screen.getByTestId('courtesy-strip-text').querySelector('mark')).toHaveTextContent('FREE')
     expect(screen.getByTestId('courtesy-strip-cta').textContent.trim()).toBe('SEE CONDITIONS')
   })

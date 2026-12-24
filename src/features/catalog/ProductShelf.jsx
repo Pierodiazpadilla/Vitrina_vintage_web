@@ -59,7 +59,7 @@ export default function ProductShelf({ shelf }) {
   return (
     <section aria-labelledby={titleId} data-testid={`shelf-${shelf.id}`} className="w-full px-4 py-6 md:px-6 lg:px-8">
       <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
-        <h2 id={titleId} className="vv-section-title min-w-0 break-words">{title}</h2>
+        <h2 id={titleId} className="vv-section-title vv-anchor min-w-0 break-words">{title}</h2>
         <div className="flex items-center gap-4">
           {shelf.filters && (
             <Link to={shelfHref(shelf.filters)} className="inline-flex min-h-[44px] items-center font-bold text-primary-dark underline underline-offset-4">

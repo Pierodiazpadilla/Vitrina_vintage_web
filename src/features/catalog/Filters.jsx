@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { CATEGORIES } from '../../shared/catalogRules.js'
 import { availableYears, filterProducts } from '../../shared/search.js'
 import { categoryLabel, tagLabel } from '../../shared/labels.js'
@@ -210,7 +211,7 @@ export function FilterFields({ filters, onChange, products }) {
   )
 }
 
-/** Panel inferior en móvil. */
+/** Panel inferior en móvil. En <body>: dentro de <main> (isolate) su z-index no supera al header ni a los botones flotantes. */
 export function FilterSheet({ open, onClose, resultCount, ...fieldProps }) {
   const closeRef = useRef(null)
   const { t } = useLocale()
@@ -227,7 +228,7 @@ export function FilterSheet({ open, onClose, resultCount, ...fieldProps }) {
     }
   }, [open, onClose])
   if (!open) return null
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label={t('filters.dialog')}>
       <button type="button" className="absolute inset-0 h-full w-full bg-[var(--color-scrim)]" aria-label={t('filters.close')} tabIndex={-1} onClick={onClose} />
       <div className="vv-sheet absolute inset-x-0 bottom-0 flex max-h-[88vh] flex-col rounded-t-[10px] bg-surface" style={{ borderTop: 'var(--divider)' }}>
@@ -246,7 +247,8 @@ export function FilterSheet({ open, onClose, resultCount, ...fieldProps }) {
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
 

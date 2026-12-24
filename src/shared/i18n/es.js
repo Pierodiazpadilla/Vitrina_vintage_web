@@ -63,6 +63,21 @@ export default {
 
   // Portada y catálogo
   'tiles.title': 'EXPLORA TU VITRINA',
+
+  // Accesos rápidos de la portada (la campaña usa su nombre editable)
+  'quicknav.label': 'Accesos rápidos',
+  'quicknav.hide': 'Ocultar accesos rápidos',
+  'quicknav.show': 'Mostrar accesos rápidos',
+  'quicknav.explore': 'Explora tu vitrina',
+  'quicknav.featured': 'Destacados',
+  'quicknav.catalog': 'Catálogo',
+  'quicknav.most-requested': 'Los más solicitados',
+  'quicknav.albums': 'Álbumes',
+  'quicknav.tazos': 'Tazos',
+  'quicknav.cards': 'Cartas',
+  'quicknav.others': 'Otros productos',
+  'quicknav.licensed': 'Licenciadas',
+  'quicknav.footer': 'Pie de página',
   'home.catalog': 'CATÁLOGO',
   'home.filters': 'Filtros',
   'home.loadingCatalog': 'Cargando el catálogo',
@@ -948,7 +963,7 @@ export default {
   'product.arrives': ({ eta }) => `Llega ${eta}`,
   'fact.eta': 'Llegada estimada',
   'footer.courtesies': 'Cortesías',
-  'courtesies.strip': ({ amount }) => `Elige tu cortesía GRATIS por compras desde ${amount} soles`,
+  'courtesies.strip': ({ amount }) => `¡Elige tu cortesía GRATIS, por compras mayores de ${amount} soles!`,
   'courtesies.stripCta': 'VER CONDICIONES',
   'courtesies.list': 'Cortesías disponibles',
   'courtesies.loading': 'Cargando las cortesías',

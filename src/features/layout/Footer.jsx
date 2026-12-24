@@ -19,7 +19,7 @@ export default function Footer() {
   const link = 'inline-flex min-h-[44px] items-center text-navy underline-offset-4 hover:underline'
 
   return (
-    <footer className="mt-16 bg-card pb-28 lg:pb-10" style={{ borderTop: 'var(--divider)' }}>
+    <footer id="pie-de-pagina" className="vv-anchor mt-16 bg-card pb-28 lg:pb-10" style={{ borderTop: 'var(--divider)' }}>
       <div className="grid w-full gap-8 px-4 pt-8 md:grid-cols-[1.6fr_1fr_1fr] md:px-6 lg:px-8">
         {/* Mascota grande a la izquierda y el texto de la tienda a su costado */}
         <div className="flex items-center gap-4 sm:gap-5" data-testid="footer-about">

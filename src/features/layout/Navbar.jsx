@@ -118,14 +118,15 @@ function FavoritesLink({ testId, className = '' }) {
   )
 }
 
-export const SHIPPING_BADGE = '/images/Recurso%20154.webp'
+/** ?v: súbela si se reemplaza el archivo, para que ningún navegador ni CDN reutilice la copia anterior. */
+export const SHIPPING_BADGE = '/images/Recurso%20154.webp?v=2'
 
 /** Insignia "envíos nacionales e internacionales" (imagen de la marca; el texto queda como alt). */
 function ShippingBadge({ className = '', imgClassName = '' }) {
   const { t } = useLocale()
   return (
     <div data-testid="shipping-note" className={`items-center ${className}`}>
-      <img src={SHIPPING_BADGE} alt={t('nav.shipping')} width="1529" height="595" decoding="async" className={`block w-auto object-contain ${imgClassName}`} />
+      <img src={SHIPPING_BADGE} alt={t('nav.shipping')} width="617" height="240" decoding="async" className={`block w-auto object-contain ${imgClassName}`} />
     </div>
   )
 }

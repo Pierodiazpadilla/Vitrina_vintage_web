@@ -75,6 +75,21 @@ export default {
 
 
   'tiles.title': 'EXPLORE YOUR SHOWCASE',
+
+  // Home quick links (the campaign uses its editable name)
+  'quicknav.label': 'Quick links',
+  'quicknav.hide': 'Hide quick links',
+  'quicknav.show': 'Show quick links',
+  'quicknav.explore': 'Explore your showcase',
+  'quicknav.featured': 'Featured',
+  'quicknav.catalog': 'Catalog',
+  'quicknav.most-requested': 'Most requested',
+  'quicknav.albums': 'Albums',
+  'quicknav.tazos': 'Tazos',
+  'quicknav.cards': 'Cards',
+  'quicknav.others': 'Other products',
+  'quicknav.licensed': 'Licensed',
+  'quicknav.footer': 'Footer',
   'home.catalog': 'CATALOG',
   'home.filters': 'Filters',
   'home.loadingCatalog': 'Loading the catalog',
@@ -1019,7 +1034,7 @@ export default {
   'product.arrives': ({ eta }) => `Arrives ${eta}`,
   'fact.eta': 'Estimated arrival',
   'footer.courtesies': 'Courtesy gifts',
-  'courtesies.strip': ({ amount }) => `Choose your FREE gift on orders of $${amount} USD or more`,
+  'courtesies.strip': ({ amount }) => `Choose your FREE gift, on orders over $${amount} USD!`,
   'courtesies.stripCta': 'SEE CONDITIONS',
   'courtesies.list': 'Available courtesy gifts',
   'courtesies.loading': 'Loading courtesy gifts',

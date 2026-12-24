@@ -373,7 +373,7 @@ describe('Explora la vitrina', () => {
     const title = screen.getByRole('heading', { name: 'EXPLORA TU VITRINA' })
     expect(title.className).not.toContain('writing-mode')
     expect(title).not.toHaveClass('lg:rotate-180')
-    expect(explore.firstElementChild).toBe(title) // título antes de la grilla
+    expect(explore.firstElementChild).toContainElement(title) // título antes de la grilla
     const grid = screen.getByTestId('explore-grid')
     expect(grid).toHaveClass('grid-cols-2', 'sm:grid-cols-3', 'lg:grid-cols-6', 'gap-3', 'lg:gap-4')
     expect(CATEGORY_ASPECT_CLASS).toBe('aspect-[600/1217]')

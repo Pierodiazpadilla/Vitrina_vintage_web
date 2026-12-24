@@ -91,10 +91,11 @@ describe('Campaña en la tienda', () => {
     localStorage.setItem('vv:lang:v1', JSON.stringify(lang))
     const home = renderApp('/', { settings: NAVIDAD })
     expect(within(screen.getByTestId('shelf-promo')).getByRole('heading', { name: title })).toBeInTheDocument()
+    expect(within(screen.getByTestId('quicknav')).getByRole('link', { name: title })).toHaveAttribute('href', '#estante-promo')
     expect(within(screen.getByTestId('shelf-promo')).getByRole('link', { name: /\(1\)/ })).toHaveAttribute('href', '/?discount=1#catalogo')
-    expect(screen.getAllByRole('link', { name: title })).toHaveLength(1)
+    expect(within(screen.getByRole('banner')).getAllByRole('link', { name: title })).toHaveLength(1)
     await userEvent.click(screen.getByRole('button', { name: lang === 'es' ? 'Abrir menú' : 'Open menu' }))
-    expect(screen.getAllByRole('link', { name: title })).toHaveLength(2)
+    expect(within(screen.getByRole('banner')).getAllByRole('link', { name: title })).toHaveLength(2)
     expect(within(screen.getByRole('complementary')).getByRole('checkbox', { name: title })).not.toBeChecked()
     home.unmount()
 

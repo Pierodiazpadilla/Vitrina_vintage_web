@@ -25,7 +25,7 @@ describe('Layout y navbar', () => {
     const note = within(header).getByTestId('shipping-note')
     expect(within(header).getAllByTestId('shipping-note')).toHaveLength(1)
     const img = note.querySelector('img')
-    expect(img).toHaveAttribute('src', '/images/Recurso%20154.webp')
+    expect(img).toHaveAttribute('src', '/images/Recurso%20154.webp?v=2')
     expect(img).toHaveAccessibleName('Envíos nacionales e internacionales')
     expect(img).toHaveClass('h-8', 'sm:h-9', 'xl:h-10', 'w-auto', 'object-contain')
     expect(note).toHaveClass('shrink-0')

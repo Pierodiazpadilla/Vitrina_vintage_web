@@ -790,6 +790,95 @@ body {
   }
 }
 
+/* Fija bajo el header, dentro de .vv-courtesy-zone. z-10: sobre tarjetas, bajo la mascota, los cajones y el header */
+.vv-courtesy-sticky {
+  position: sticky;
+  top: calc(var(--header-height) + 0.5rem);
+  z-index: 10;
+  pointer-events: none; /* el hueco que queda al compactarse no roba toques */
+}
+.vv-courtesy-sticky > a { pointer-events: auto; }
+.vv-courtesy-sticky[data-stuck='true'] > a { box-shadow: 0 4px 0 var(--color-shadow); }
+@media (max-width: 639.98px) {
+  .vv-courtesy-sticky[data-stuck='true'] > a {
+    flex-direction: row;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.375rem 0.5rem;
+  }
+  .vv-courtesy-sticky[data-stuck='true'] > a > :first-child { flex: 1; gap: 0.5rem; }
+  .vv-courtesy-sticky[data-stuck='true'] [data-testid='courtesy-strip-text'] { font-size: 0.875rem; line-height: 1.25; }
+  .vv-courtesy-sticky[data-stuck='true'] .vv-courtesy-cta { width: 40px; padding: 0; }
+  /* oculto a la vista, pero sigue en el nombre del enlace */
+  .vv-courtesy-sticky[data-stuck='true'] .vv-courtesy-cta-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+/* Destinos de los accesos rápidos: el título queda bajo el header y, en la zona de cortesías, también bajo la barra */
+.vv-anchor { scroll-margin-top: calc(var(--header-height) + 1rem); }
+.vv-courtesy-zone:has(.vv-courtesy) > section .vv-anchor { scroll-margin-top: calc(var(--header-height) + 5.75rem); }
+
+/* ───────── Accesos rápidos de la portada (QuickNav) ─────────
+   Abajo a la izquierda. El margen derecho reserva la columna de WhatsApp (móvil) o de la mascota (PC). */
+.vv-quicknav {
+  position: fixed;
+  left: 1rem;
+  bottom: 1.25rem;
+  z-index: 20;
+  display: flex;
+  background: var(--color-brand-navy);
+  color: var(--color-brand-white);
+  border: 2px solid var(--color-header);
+  border-radius: var(--radius);
+  box-shadow: 3px 3px 0 var(--color-shadow);
+}
+.vv-quicknav-bar { max-width: calc(100vw - 6.75rem); overflow: hidden; }
+.vv-quicknav-tab { width: 48px; height: 48px; align-items: center; justify-content: center; }
+.vv-quicknav-hide {
+  display: flex;
+  flex: none;
+  width: 44px;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-header);
+  color: var(--color-brand-navy);
+}
+.vv-quicknav-link {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  padding: 0 0.625rem;
+  font-family: 'Chakra Petch', system-ui, sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.vv-quicknav-link[aria-current] { background: var(--color-brand-white); color: var(--color-brand-navy); }
+.vv-quicknav a:focus-visible,
+.vv-quicknav button:focus-visible { outline-color: var(--color-brand-white); outline-offset: -5px; }
+.vv-quicknav .vv-quicknav-hide:focus-visible,
+.vv-quicknav .vv-quicknav-link[aria-current]:focus-visible { outline-color: var(--color-brand-navy); }
+@media (hover: hover) {
+  .vv-quicknav-hide:hover { background: var(--color-brand-white); }
+  .vv-quicknav-link:not([aria-current]):hover { background: var(--color-header); color: var(--color-brand-navy); }
+}
+@media (min-width: 1024px) {
+  .vv-quicknav { left: 2rem; bottom: 0.5rem; } /* por debajo de la mascota, que se corre a la izquierda al esquivar */
+  .vv-quicknav-bar { max-width: calc(100vw - 14rem); }
+}
+/* El © del pie queda por encima de la barra */
+@media (min-width: 1024px) {
+  body:has(.vv-quicknav) footer.vv-anchor { padding-bottom: 5rem; }
+}
+/* Con un juego abierto en la consola (se marca con data-mascot-avoid) no tapa la cruceta */
+body:has(.vv-arcade[data-mascot-avoid]) .vv-quicknav { visibility: hidden; }
+
 /* ───────── Traducción automática (Google Translate Element, solo si se eligió un idioma con "+") ─────────
    Sin barra superior, sin desplazar el body, sin globos ni resaltado al pasar el mouse. */
 #vv-google-translate,

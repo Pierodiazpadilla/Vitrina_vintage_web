@@ -23,6 +23,7 @@ import { safeSession } from '../lib/storage.js'
 import Hero from '../features/catalog/Hero.jsx'
 import BannerCarousel from '../features/catalog/BannerCarousel.jsx'
 import CategoryTiles from '../features/catalog/CategoryTiles.jsx'
+import QuickNav from '../features/catalog/QuickNav.jsx'
 import CourtesyStrip from '../features/catalog/CourtesyStrip.jsx'
 import ProductGrid from '../features/catalog/ProductGrid.jsx'
 import ProductShelf from '../features/catalog/ProductShelf.jsx'
@@ -151,6 +152,15 @@ export default function Home() {
     [products, settings, lang, filters.discount],
   )
 
+  // Accesos rápidos: solo las secciones que la portada muestra ahora, en su orden
+  const quickItems = useMemo(() => [
+    categories.length > 0 && { target: 'explora', label: t('quicknav.explore') },
+    featured && { target: 'estante-featured', label: t('quicknav.featured') },
+    { target: 'catalogo-title', label: filters.discount ? promoTitle(settings, lang) : t('quicknav.catalog') },
+    ...shelves.map((s) => ({ target: `estante-${s.id}`, label: s.title ?? t(`quicknav.${s.id}`) })),
+    { target: 'pie-de-pagina', label: t('quicknav.footer') },
+  ].filter(Boolean), [categories.length, featured, shelves, filters.discount, settings, lang, t])
+
   // Cambiar filtros vuelve a la página 1 (filtersToParams no lleva "page")
   const onChange = useCallback(
     (next) => setParams(filtersToParams(next), { replace: true, preventScrollReset: true }),
@@ -188,20 +198,25 @@ export default function Home() {
         </div>
       )}
 
+      {/* Zona de la barra de cortesías fija: desde "Explora tu vitrina" hasta justo antes del Catálogo */}
+      {!searching && (
+      <div className="vv-courtesy-zone" data-testid="courtesy-zone">
       {/* 3. "Explora tu vitrina": título horizontal, barra de cortesías (solo si hay alguna activa)
           y 6 tarjetas verticales iguales (2 · 3 · 6 columnas) */}
-      {!searching && <div className={`${PAGE_X} py-6`} data-testid="home-intro">
-        <CategoryTiles products={products}>
-          <CourtesyStrip className="mb-4" />
+      <div className="contents" data-testid="home-intro">
+        <CategoryTiles products={products} blockClass={PAGE_X}>
+          <CourtesyStrip className={`${PAGE_X} mb-4`} />
         </CategoryTiles>
-      </div>}
+      </div>
 
       {/* Destacados (products.featured_rank); sin ninguno, la sección no existe */}
-      {!searching && featured && <ProductShelf shelf={featured} />}
+      {featured && <ProductShelf shelf={featured} />}
+      </div>
+      )}
 
       {/* 4. Catálogo general; con la campaña filtrada lleva su nombre */}
       <section id="catalogo" aria-labelledby="catalogo-title" className={`${PAGE_X} scroll-mt-36 py-8`}>
-        <h2 id="catalogo-title" className="vv-section-title">{filters.discount ? promoTitle(settings, lang) : t('home.catalog')}</h2>
+        <h2 id="catalogo-title" className="vv-section-title vv-anchor">{filters.discount ? promoTitle(settings, lang) : t('home.catalog')}</h2>
         <hr className="vv-divider mb-5 mt-3" />
 
         <div className={asideOpen ? 'vv-catalog' : ''}>
@@ -250,6 +265,8 @@ export default function Home() {
 
       {/* 5–10. Estantes: campaña, más solicitados, álbumes, tazos, cartas, otros y colecciones licenciadas */}
       {!searching && shelves.map((shelf) => <ProductShelf key={shelf.id} shelf={shelf} />)}
+
+      {!searching && <QuickNav items={quickItems} />}
 
       <FilterSheet
         open={sheetOpen}
