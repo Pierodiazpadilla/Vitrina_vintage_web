@@ -21,6 +21,8 @@ describe('Accesos rápidos de la portada', () => {
     renderApp('/')
     const list = targets()
     expect(list[0]).toBe('explora')
+    expect(within(screen.getByTestId('quicknav')).getByRole('link', { name: 'Explora tu Vitrina' })).toHaveAttribute('href', '#explora')
+    expect(Object.values(MESSAGES.es).filter((m) => typeof m === 'string' && m.includes('Explora tu vitrina'))).toEqual([])
     expect(list).toContain('catalogo-title')
     expect(list.at(-1)).toBe('pie-de-pagina')
     expect(within(screen.getByTestId('quicknav')).getByRole('link', { name: 'Nosotros' })).toHaveAttribute('href', '#pie-de-pagina')

@@ -142,6 +142,54 @@ describe('Mascota flotante', () => {
   })
 })
 
+describe('El globito no tapa el footer', () => {
+  const bubble = () => screen.getByTestId('mascot-bubble')
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  it('con el footer en pantalla se calla (la mascota sigue) y al salir vuelve a lo normal, sin repetir el saludo', () => {
+    vi.useFakeTimers()
+    const observers = []
+    vi.stubGlobal('IntersectionObserver', class {
+      constructor(cb) { Object.assign(this, { cb, disconnect: vi.fn() }); observers.push(this) }
+      observe(el) { this.el = el }
+      unobserve() {}
+    })
+    const { unmount } = renderApp('/')
+    const mine = observers.filter((o) => o.el === screen.getByRole('contentinfo'))
+    expect(mine).toHaveLength(1)
+    const footer = (isIntersecting) => act(() => mine[0].cb([{ isIntersecting }]))
+    footer(false)
+    scrollTo(400)
+    expect(bubble()).toHaveAttribute('data-show', 'true')
+    footer(true)
+    expect(bubble()).toHaveAttribute('data-show', 'false')
+    expect(bubble()).toHaveAttribute('data-muted', 'true') // tampoco con hover o foco (index.css)
+    expect(screen.getByTestId('mascot-whatsapp')).toBeInTheDocument()
+    act(() => vi.advanceTimersByTime(3000))
+    footer(false)
+    expect(bubble()).toHaveAttribute('data-muted', 'false')
+    expect(bubble()).toHaveAttribute('data-show', 'false') // el saludo ya venció
+    scrollTo(0)
+    expect(bubble()).toHaveAttribute('data-show', 'true')
+    act(() => vi.advanceTimersByTime(3000))
+    expect(bubble()).toHaveAttribute('data-show', 'false')
+    expect(observers.filter((o) => o.el === screen.getByRole('contentinfo'))).toHaveLength(1)
+    unmount()
+    expect(mine[0].disconnect).toHaveBeenCalled()
+  })
+
+  it('sin IntersectionObserver funciona como siempre', () => {
+    vi.stubGlobal('IntersectionObserver', undefined)
+    renderApp('/')
+    expect(bubble()).toHaveAttribute('data-muted', 'false')
+    scrollTo(400)
+    expect(bubble()).toHaveAttribute('data-show', 'true')
+  })
+})
+
 describe('dodgeOffset: la mascota no tapa «Ver condiciones»', () => {
   const mascot = { left: 1256, right: 1400, top: 560, bottom: 704 }
   it('se corre justo lo necesario cuando el botón pasa por su sitio', () => {

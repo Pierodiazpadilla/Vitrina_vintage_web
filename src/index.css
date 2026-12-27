@@ -620,6 +620,8 @@ body {
   border-bottom: 2px solid var(--color-brand-navy);
   transform: rotate(45deg);
 }
+/* Con el footer en pantalla no sale por nada (ni hover ni foco): taparía sus enlaces */
+.vv-bubble[data-muted='true'] { opacity: 0 !important; }
 .vv-bubble[data-show='true'] { opacity: 1; transform: none; }
 .vv-mascot-body:has(.vv-mascot-act:focus-visible) .vv-bubble { opacity: 1; transform: none; }
 @media (hover: hover) {

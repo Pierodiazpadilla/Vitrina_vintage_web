@@ -2,7 +2,8 @@
 // · PC (≥1024 px): la mascota flota abajo a la derecha y se desfasa con un resorte al hacer scroll.
 //   WhatsApp va acoplado como insignia circular (48 px, turquesa) en su esquina inferior derecha; la × arriba.
 //   Clic en la mascota o en la insignia → WhatsApp de la tienda (pestaña nueva). El globito retro (hover, foco o un
-//   momento al cruzar los 300 px) saluda e invita a escribir. Tras bajar 300 px aparece "↑ Subir", centrado justo
+//   momento al cruzar los 300 px) saluda e invita a escribir; con el footer en pantalla no sale, para no tapar sus
+//   enlaces. Tras bajar 300 px aparece "↑ Subir", centrado justo
 //   debajo de la mascota y sin nada más debajo.
 //   La × la oculta solo en esta visita (estado de React): al recargar (F5) vuelve a aparecer. Oculta la mascota,
 //   queda el botón circular de WhatsApp en la esquina (y "↑ Subir" sobre él tras bajar), para no perder el contacto.
@@ -54,6 +55,19 @@ function useFlash(value) {
     return () => clearTimeout(id)
   }, [value])
   return flash
+}
+
+/** true mientras el footer está en pantalla. Sin IntersectionObserver queda en false: el globito funciona como siempre. */
+function useFooterInView(enabled) {
+  const [inView, setInView] = useState(false)
+  useEffect(() => {
+    const footer = document.getElementById('pie-de-pagina')
+    if (!enabled || !footer || typeof IntersectionObserver === 'undefined') return undefined
+    const io = new IntersectionObserver((entries) => setInView(entries.at(-1).isIntersecting))
+    io.observe(footer)
+    return () => io.disconnect()
+  }, [enabled])
+  return inView
 }
 
 /** Imagen de la mascota según store_settings.mascot_variant (navideña por defecto). */
@@ -166,6 +180,7 @@ function DesktopMascot({ hidden, onHide }) {
   const boxRef = useRef(null)
   const down = useScrolledPast(DESKTOP_SCROLL_THRESHOLD - 1)
   const flash = useFlash(down)
+  const footerInView = useFooterInView(!hidden)
   useScrollSpring(springRef, !hidden)
   useDodge(boxRef, !hidden)
   if (hidden) return null
@@ -194,7 +209,8 @@ function DesktopMascot({ hidden, onHide }) {
         <span className="pointer-events-none absolute inset-x-0 bottom-full mb-3 flex justify-center" aria-hidden="true">
           <span
             className="vv-bubble flex flex-col items-center gap-1.5 whitespace-nowrap px-3 py-2 font-display text-[12px] uppercase leading-none tracking-wide"
-            data-show={flash}
+            data-show={flash && !footerInView}
+            data-muted={footerInView}
             data-testid="mascot-bubble"
           >
             <span>{t('mascot.hello')}</span>
