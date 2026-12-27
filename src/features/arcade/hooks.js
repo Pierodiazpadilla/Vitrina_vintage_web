@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { cue } from './vin.js'
 
 /** setInterval que siempre llama a la última función; delay null = detenido. */
 export function useInterval(fn, delay) {
@@ -28,6 +29,35 @@ export function useRise(value, fn) {
     last.current = value
     if (delta > 0) latest.current(delta)
   }, [value])
+}
+
+/** Deslizamiento (px) que cuenta como una dirección; sin levantar el dedo se puede seguir. */
+export const SWIPE_STEP = 22
+
+/** Deslizar sobre el tablero = cruceta; tocar sin deslizar = onTap. */
+export function useSwipe({ onDir, onTap, enabled }) {
+  const from = useRef(null)
+  const cancel = () => { from.current = null }
+  return {
+    onPointerDown: (e) => { from.current = { x: e.clientX, y: e.clientY, moved: false } },
+    onPointerMove: (e) => {
+      if (!from.current || !enabled) return
+      const dx = e.clientX - from.current.x
+      const dy = e.clientY - from.current.y
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE_STEP) return
+      from.current = { x: e.clientX, y: e.clientY, moved: true }
+      cue('move')
+      if (Math.abs(dx) > Math.abs(dy)) onDir(dx > 0 ? 'right' : 'left')
+      else onDir(dy > 0 ? 'down' : 'up')
+    },
+    onPointerUp: () => {
+      if (from.current && !from.current.moved && enabled) onTap?.()
+      cancel()
+    },
+    onPointerCancel: cancel,
+    onPointerLeave: cancel,
+    onContextMenu: (e) => e.preventDefault(),
+  }
 }
 
 export const ALL_DIRS = ['up', 'down', 'left', 'right']

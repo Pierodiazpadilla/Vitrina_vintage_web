@@ -24,6 +24,8 @@ export const SOUNDS = {
   bounce: { priority: 0, level: 0.4, notes: [[440, 26]] },
   turbo: { priority: 1, level: 0.4, notes: [[220, 30], [294, 30], [392, 50]] },
   shoot: { priority: 1, level: 0.4, notes: [[1568, 18], [1047, 18], [587, 26]] },
+  coin: { priority: 0, level: 0.35, notes: [[988, 18], [1319, 26]] },
+  blast: { priority: 1, level: 0.8, notes: [[523, 25], [349, 35], [277, 45], [196, 90]] },
   tap: { priority: 1, level: 0.5, notes: [[740, 30]] },
   flag: { priority: 1, level: 0.5, notes: [[520, 30], [780, 40]] },
   drop: { priority: 1, level: 0.6, notes: [[330, 25], [220, 25], [147, 45]] },

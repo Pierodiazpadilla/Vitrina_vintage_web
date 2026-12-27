@@ -40,7 +40,30 @@ const flyer = (wingsUp) => (
   </>
 )
 
+/** Polilla del papel (Come-Fichas): alas abiertas, antenas y cuerpo. */
+const moth = (wing, eye = W) => (
+  <>
+    <path fill={N} d="M4 0h2v2h1v2h2V2h1V0h2v2h-1v2h4v1h1v6h-2v3h-4v-1h-1v2H6v-2H5v1H1v-3H0V5h1V4h4V2H4z" />
+    <path fill={wing} d="M1 5h5v4H1zM10 5h5v4h-5zM2 10h4v3H2zM10 10h4v3h-4z" />
+    <path fill={W} opacity="0.7" d="M2 6h2v2H2zM12 6h2v2h-2z" />
+    <path fill={eye} d="M7 5h1v1H7zM8 7h1v1H8zM7 9h2v1H7z" />
+  </>
+)
+
 const ART = {
+  mothCoral: moth(C),
+  mothMint: moth(M),
+  mothAmber: moth(A),
+  mothTeal: moth(T),
+  mothScared: moth(W, C),
+  // cápsula de poder, en diagonal
+  capsule: <><path fill={N} d="M9 1h4v1h1v1h1v4h-1v2h-2v2h-2v2H8v1H7v1H3v-1H2v-1H1V9h1V7h2V5h2V3h2V2h1z" /><path fill={C} d="M9 2h4v1h1v4h-1v1h-2v1H9V8H8V7H7V5h1V3h1z" /><path fill={W} d="M6 6h1v2h1v1h1v2H8v1H7v2H3v-1H2V9h1V8h2V7h1z" /><path fill={W} d="M10 3h2v1h-2z" /></>,
+  // petardo redondo con la mecha encendida
+  bomb: <><path fill={N} d="M5 5h1V4h3v1h2v1h1v1h1v5h-1v2h-2v1H4v-1H3v-1H2v-1H1V8h1V6h2V5z" /><path fill={W} d="M4 7h2v1H5v2H4z" /><path fill={A} d="M9 3h1V2h2v1h-1v1H9z" /><path fill={C} d="M12 0h2v1h2v2h-1v1h-2V3h-1z" /></>,
+  // pelusa: bola de polvo con ojos
+  fluff: <><path fill={N} d="M3 1h2v1h2V0h2v2h2V1h2v2h2v2h-1v2h2v2h-2v2h1v2h-2v2h-2v-1H9v2H7v-2H5v1H3v-2H1v-2h1V9H0V7h2V5H1V3h2z" /><path fill={C} d="M4 3h8v1h1v8h-1v1H4v-1H3V4h1z" /><path fill={W} d="M4 6h3v3H4zM9 6h3v3H9z" /><path fill={N} d="M5 7h1v2H5zM10 7h1v2h-1zM6 11h4v1H6z" /></>,
+  // Come-Fichas en el menú: pasillo con fichas y Vin
+  maze: <><path fill={T} stroke={N} d="M.5.5h15v3H.5zM.5 12.5h15v3H.5z" /><path fill={N} d="M1 4h7v8H1z" /><path fill={T} d="M2 5h5v6H2z" /><path fill={W} d="M3 6h3v3H3z" /><path fill={N} d="M3 7h1v1H3zM5 7h1v1H5z" /><path fill={A} stroke={N} d="M9.5 6.5h2v2h-2zM13.5 6.5h2v2h-2z" /></>,
   // sobre de figuritas
   pack: <><path fill={N} d="M3 1h10v14H3z" /><path fill={A} d="M4 2h8v2H4zM4 12h8v2H4z" /><path fill={C} d="M4 5h8v6H4z" /><path fill={W} d="M6 7h1v1H6zM9 7h1v1H9z" /></>,
   // sticker con la punta doblada
@@ -134,4 +157,5 @@ export const FACE_ICONS = ['console', 'star', 'pack', 'heart', 'bolt', 'coin', '
 export const GAME_ICONS = {
   snake: 'snake', mines: 'mine', blocks: 'blocks', memory: 'pairs', bricks: 'bricks', road: 'road', defense: 'defense', duel: 'duel',
   tanks: 'tankMe', cross: 'cross', jump: 'jump', fill: 'fill',
+  maze: 'maze', boom: 'bomb',
 }

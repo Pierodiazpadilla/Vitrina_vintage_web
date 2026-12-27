@@ -20,8 +20,8 @@ export const COMBO_WINDOW = 180
 /** Pasos que se queda a la vista el aviso de golpe. */
 export const FLASH = 30
 
-/** Cada cuántos pasos baja la masa: 9 s al inicio, más rápido en cada nivel, con tope de 2.5 s. */
-export const advanceEvery = (level) => Math.max(150, 540 - (level - 1) * 45)
+/** Cada cuántos pasos baja la masa: 6 s en el nivel 1, medio segundo menos en cada nivel, con tope de 2.5 s (nivel 8). */
+export const advanceEvery = (level) => Math.max(150, 360 - (level - 1) * 30)
 export const levelFor = (lines) => 1 + Math.floor(lines / LINES_PER_LEVEL)
 
 const emptyRow = () => Array(COLS).fill(0)

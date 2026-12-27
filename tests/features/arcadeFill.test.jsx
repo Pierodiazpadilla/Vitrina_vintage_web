@@ -152,6 +152,13 @@ describe('Relleno: reglas', () => {
     expect(fill.advanceEvery(99)).toBe(150)
   })
 
+  it('el nivel 1 arranca ágil (6 s por fila, antes 9) y la subida es pareja: medio segundo por nivel', () => {
+    expect(fill.advanceEvery(1)).toBe(360)
+    expect(fill.newFill(seeded()).wait).toBe(360)
+    for (let level = 1; level < 8; level++) expect(fill.advanceEvery(level) - fill.advanceEvery(level + 1)).toBe(30)
+    expect(fill.advanceEvery(8)).toBe(150)
+  })
+
   it.each([1, 2, 3])('semilla %i: se puede jugar (quien rellena la fila de más abajo llega al nivel 4) y siempre termina si no', (seed) => {
     const rng = seeded(seed)
     let s = fill.newFill(rng)

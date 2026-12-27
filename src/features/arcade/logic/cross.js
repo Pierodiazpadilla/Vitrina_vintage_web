@@ -19,22 +19,21 @@ export const WALL_ROWS = Array.from({ length: SIZE }, (_, y) => y).filter(isWall
 export const shiftEvery = (level, row = 0) => Math.max(9, 34 - (level - 1) * 3 - (row % 3) * 2)
 /** Huecos por muro: 2 en los niveles 1 y 2; desde el 3, uno solo. */
 export const gapCount = (level) => (level < 3 ? 2 : 1)
-/** Ancho de cada hueco: 2 casillas, salvo el hueco único de los niveles 3 y 4 (3). Nunca menos de 2. */
-export const gapWidth = (level) => (level >= 3 && level < 5 ? 3 : 2)
+/** Ancho de cada hueco: siempre exactamente 2 casillas, en todos los niveles. */
+export const GAP_WIDTH = 2
 
 /**
- * Un muro: `solid[x]` dice si la casilla tiene bloque. Siempre deja al menos un hueco del ancho pedido, y los
+ * Un muro: `solid[x]` dice si la casilla tiene bloque. Siempre deja al menos un hueco de GAP_WIDTH, y los
  * huecos nunca se tocan (así siempre se ve dónde está la abertura).
  */
 export function makeWall(level, rng = Math.random) {
-  const width = gapWidth(level)
   const count = gapCount(level)
   const solid = Array(SIZE).fill(true)
   const stride = Math.floor(SIZE / count)
   const base = Math.floor(rng() * SIZE)
   for (let g = 0; g < count; g++) {
     const start = base + g * stride
-    for (let k = 0; k < width; k++) solid[(start + k) % SIZE] = false
+    for (let k = 0; k < GAP_WIDTH; k++) solid[(start + k) % SIZE] = false
   }
   return solid
 }

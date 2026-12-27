@@ -7,6 +7,7 @@ import ArcadeFrame, { ArcadeShell } from './ArcadeFrame.jsx'
 import ArcadeIcon, { GAME_ICONS } from './ArcadeIcons.jsx'
 import NamedLine from './NamedLine.jsx'
 import { PadButton, SAME_TAP_MS } from './PadButton.jsx'
+import BoomGame from './BoomGame.jsx'
 import BlocksGame from './BlocksGame.jsx'
 import BricksGame from './BricksGame.jsx'
 import CrossGame from './CrossGame.jsx'
@@ -14,6 +15,7 @@ import DefenseGame from './DefenseGame.jsx'
 import DuelGame from './DuelGame.jsx'
 import FillGame from './FillGame.jsx'
 import JumpGame from './JumpGame.jsx'
+import MazeGame from './MazeGame.jsx'
 import MemoryGame from './MemoryGame.jsx'
 import MinesGame from './MinesGame.jsx'
 import RoadGame from './RoadGame.jsx'
@@ -40,8 +42,10 @@ export const GAMES = [
   { id: 'cross', Game: CrossGame },
   { id: 'jump', Game: JumpGame },
   { id: 'fill', Game: FillGame },
+  { id: 'maze', Game: MazeGame },
+  { id: 'boom', Game: BoomGame },
 ]
-/** 3 columnas: con 12 juegos, 4 filas completas. Si algún día sobran teclas, la última fila va centrada. */
+/** 3 columnas: con 14 juegos, 4 filas completas y una última de dos teclas, centrada. */
 export const MENU_COLS = 3
 /** La grilla real tiene 6 columnas finas (cada tecla ocupa 2): así una fila incompleta se puede centrar. */
 const lastRowStart = (GAMES.length % MENU_COLS) ? GAMES.length - (GAMES.length % MENU_COLS) : -1
@@ -71,7 +75,7 @@ function Menu({ selected, onSelect, onPlay }) {
         </div>
       )}
     >
-      <ul className="vv-arc-menu absolute inset-0 grid gap-1.5 p-1.5" style={{ gridTemplateColumns: `repeat(${MENU_COLS * 2}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${Math.ceil(GAMES.length / MENU_COLS)}, minmax(0, 1fr))` }}>
+      <ul className="vv-arc-menu absolute inset-0 grid gap-1 p-1" style={{ gridTemplateColumns: `repeat(${MENU_COLS * 2}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${Math.ceil(GAMES.length / MENU_COLS)}, minmax(0, 1fr))` }}>
         {GAMES.map(({ id }, i) => (
           <li key={id} className="col-span-2 min-h-0 min-w-0" style={centered(i)}>
             <button
@@ -83,7 +87,7 @@ function Menu({ selected, onSelect, onPlay }) {
               data-testid={`arcade-game-${id}`}
               className="vv-arc-card flex h-full w-full flex-col items-center justify-center gap-0.5 rounded-brand px-0.5 font-title text-[11px] font-bold leading-[1.05] xl:text-xs 2xl:gap-1"
             >
-              <ArcadeIcon name={GAME_ICONS[id]} className="h-6 w-6 shrink-0 lg:h-4 lg:w-4 xl:h-5 xl:w-5 2xl:h-7 2xl:w-7" />
+              <ArcadeIcon name={GAME_ICONS[id]} className="h-5 w-5 shrink-0 min-[380px]:h-6 min-[380px]:w-6 lg:h-4 lg:w-4 xl:h-5 xl:w-5 2xl:h-7 2xl:w-7" />
               <span className="vv-arc-card-label min-w-0 max-w-full text-center">{t(`arcade.${id}`)}</span>
             </button>
           </li>

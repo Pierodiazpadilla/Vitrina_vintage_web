@@ -1,5 +1,5 @@
 // Tanques, Barreras y Salto con Vin: reglas puras (colisiones, oleadas, aberturas, salto y separación justa) y su
-// integración con la consola (menú de 12, controles, vidas, récords).
+// integración con la consola (menú de 14, controles, vidas, récords).
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Arcade, { GAMES, MENU_COLS } from '../../src/features/arcade/Arcade.jsx'
@@ -128,16 +128,13 @@ describe('Barreras', () => {
     }
     return null
   }
-  /** Huecos abiertos (contiguos, contando la vuelta) más anchos de un muro. */
-  const widestGap = (solid) => {
-    let best = 0
-    for (let start = 0; start < solid.length; start++) {
-      let n = 0
-      while (n < solid.length && !solid[(start + n) % solid.length]) n++
-      best = Math.max(best, n)
-    }
-    return best
-  }
+  /** Ancho de cada hueco de un muro (casillas abiertas contiguas, contando la vuelta por el borde). */
+  const gaps = (solid) => solid.flatMap((block, i) => {
+    if (block || !solid.at(i - 1)) return []
+    let n = 1
+    while (!solid[(i + n) % solid.length]) n++
+    return [n]
+  })
 
   it('4 vidas, nivel 01 y muros en las filas impares entre la salida y la meta', () => {
     const s = cross.newCross()
@@ -147,16 +144,15 @@ describe('Barreras', () => {
     expect(cross.WALL_ROWS).toEqual([1, 3, 5, 7, 9])
   })
 
-  it('todo muro, en cualquier nivel y en cualquier momento, deja una abertura de 2 casillas o más', () => {
+  it('todo muro, en cualquier nivel y en cualquier momento, tiene huecos de exactamente 2 casillas', () => {
     const rng = seeded(9)
-    for (let level = 1; level <= 15; level++) {
+    for (let level = 1; level <= 30; level++) {
       for (let n = 0; n < 50; n++) {
         let solid = cross.makeWall(level, rng)
-        expect(widestGap(solid)).toBeGreaterThanOrEqual(2)
         expect(solid.filter(Boolean).length).toBeGreaterThanOrEqual(cross.SIZE / 2) // es un muro, no ladrillos sueltos
         for (let k = 0; k < cross.SIZE; k++) {
+          expect(gaps(solid)).toEqual(Array(cross.gapCount(level)).fill(2))
           solid = [solid.at(-1), ...solid.slice(0, -1)]
-          expect(widestGap(solid)).toBeGreaterThanOrEqual(2)
         }
       }
     }
@@ -346,11 +342,13 @@ describe('Salto con Vin', () => {
   })
 })
 
-describe('menú de 12 juegos', () => {
-  it('12 juegos en 3 columnas, sin fila huérfana; la cruceta también recorre una fila incompleta', () => {
-    expect(GAMES.map((g) => g.id)).toEqual(['snake', 'mines', 'blocks', 'memory', 'bricks', 'road', 'defense', 'duel', 'tanks', 'cross', 'jump', 'fill'])
+describe('menú de 14 juegos', () => {
+  it('14 juegos en 3 columnas; la cruceta también recorre una fila incompleta', () => {
+    expect(GAMES.map((g) => g.id)).toEqual(['snake', 'mines', 'blocks', 'memory', 'bricks', 'road', 'defense', 'duel', 'tanks', 'cross', 'jump', 'fill', 'maze', 'boom'])
     expect(MENU_COLS).toBe(3)
-    expect(GAMES.length % MENU_COLS).toBe(0)
+    // con 14: la última fila son dos teclas centradas
+    expect([9, 10, 11].map((i) => moveMenu(i, 'down', 14, 3))).toEqual([12, 12, 13])
+    expect([12, 13].map((i) => moveMenu(i, 'up', 14, 3))).toEqual([9, 10])
     expect([6, 7, 8].map((i) => moveMenu(i, 'down', 12, 3))).toEqual([9, 10, 11])
     expect(moveMenu(11, 'up', 12, 3)).toBe(8)
     // con 11: ↓ desde cada columna de la 3.ª fila: izquierda y centro → 9; derecha → 10
@@ -365,7 +363,7 @@ describe('menú de 12 juegos', () => {
   })
 
   it('cada juego nuevo tiene ícono, nombre, ayuda, botón y récord de "más alto"', () => {
-    for (const id of ['tanks', 'cross', 'jump', 'fill']) {
+    for (const id of ['tanks', 'cross', 'jump', 'fill', 'maze', 'boom']) {
       expect(GAME_ICONS[id]).toBeTruthy()
       expect(RECORD_KIND[id]).toBe('high')
       for (const lang of ['es', 'en']) {
@@ -373,16 +371,18 @@ describe('menú de 12 juegos', () => {
         expect(MESSAGES[lang][`arcade.${id}.hint`]).toBeTruthy()
       }
     }
-    const keys = (lang) => Object.keys(MESSAGES[lang]).filter((k) => /^arcade\.(tanks|cross|jump|fill)/.test(k)).sort()
+    const keys = (lang) => Object.keys(MESSAGES[lang]).filter((k) => /^arcade\.(tanks|cross|jump|fill|maze|boom)/.test(k)).sort()
     expect(keys('en')).toEqual(keys('es'))
-    expect(keys('es')).toHaveLength(12)
+    expect(keys('es')).toHaveLength(17)
   })
 
-  it('la grilla de 3 × 4 queda completa: ninguna tecla se corre para centrarse', () => {
+  it('4 filas completas y la última, de dos teclas, centrada', () => {
     render(<Arcade />)
     const items = screen.getAllByTestId(/^arcade-game-/).map((b) => b.closest('li'))
-    expect(items).toHaveLength(12)
-    expect(items.every((li) => !li.style.gridColumnStart)).toBe(true)
+    expect(items).toHaveLength(14)
+    expect(items.map((li) => li.style.gridColumnStart)).toEqual([...Array(12).fill(''), '2', ''])
+    expect(within(screen.getByTestId('arcade-game-maze')).getByText('Come-Fichas')).toBeInTheDocument()
+    expect(within(screen.getByTestId('arcade-game-boom')).getByText('Muro Boom')).toBeInTheDocument()
     expect(within(screen.getByTestId('arcade-game-fill')).getByText('Relleno')).toBeInTheDocument()
     expect(within(screen.getByTestId('arcade-game-jump')).getByText('Salto con Vin')).toBeInTheDocument()
   })

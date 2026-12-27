@@ -174,11 +174,11 @@ describe('Misma tarjeta en el catálogo y la portada', () => {
 })
 
 describe('Consola de minijuegos', () => {
-  it('abre directo en el menú de 12 juegos, sin la pestaña NUEVOS INGRESOS ni el carrusel', async () => {
+  it('abre directo en el menú de 14 juegos, sin la pestaña NUEVOS INGRESOS ni el carrusel', async () => {
     renderApp('/')
     const hero = screen.getByTestId('hero')
-    await within(hero).findByTestId('arcade')
-    expect(within(hero).getAllByTestId(/^arcade-game-/)).toHaveLength(12)
+    await within(hero).findByTestId('arcade', undefined, { timeout: 3000 })
+    expect(within(hero).getAllByTestId(/^arcade-game-/)).toHaveLength(14)
     expect(within(hero).getByRole('heading', { name: '¡DIVIRTÁMONOS!' })).toBeInTheDocument()
     expect(screen.queryByText('NUEVOS INGRESOS')).toBeNull()
     expect(within(hero).queryByRole('button', { name: 'JUGAR' })).toBeNull()
@@ -187,7 +187,7 @@ describe('Consola de minijuegos', () => {
 
   it('no depende del catálogo: también está mientras carga o sin productos', async () => {
     renderApp('/', { products: [], loading: true })
-    expect(await within(screen.getByTestId('hero')).findByTestId('arcade')).toBeInTheDocument()
+    expect(await within(screen.getByTestId('hero')).findByTestId('arcade', undefined, { timeout: 3000 })).toBeInTheDocument()
   })
 })
 

@@ -9,6 +9,8 @@ import { RESTART_GUARD } from '../../src/features/arcade/ArcadeFrame.jsx'
 import { forgetRecords } from '../../src/features/arcade/records.js'
 import { BRAND } from '../../src/shared/brand.js'
 
+// La consola llega por import() diferido: con la computadora cargada, 1 s (lo normal) a veces no alcanza
+const LAZY = { timeout: 3000 }
 const arm = (dir) => document.querySelector(`.vv-dpad-arm[data-dir="${dir}"]`)
 const action = () => screen.getByTestId('arcade-action')
 const status = () => screen.getByTestId('arcade-screen').dataset.status
@@ -55,7 +57,7 @@ describe('La consola en la portada', () => {
 
   it.each(['christmas', 'normal'])('usa la mascota activa de la tienda: %s', async (variant) => {
     renderApp('/', { settings: { mascot_variant: variant } })
-    expect((await screen.findAllByTestId('arcade-mascot'))[0]).toHaveAttribute('src', BRAND.mascots[variant])
+    expect((await screen.findAllByTestId('arcade-mascot', undefined, LAZY))[0]).toHaveAttribute('src', BRAND.mascots[variant])
   })
 
   it('al cargar no mueve la página, no toma el foco y no abre el audio; al elegir un juego sí se encuadra', async () => {
@@ -63,7 +65,7 @@ describe('La consola en la portada', () => {
     vi.stubGlobal('AudioContext', Context)
     Element.prototype.scrollIntoView = vi.fn()
     renderApp('/')
-    const arcade = await screen.findByTestId('arcade')
+    const arcade = await screen.findByTestId('arcade', undefined, LAZY)
     expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled()
     expect(document.body).toHaveFocus()
     expect(Context).not.toHaveBeenCalled()
@@ -99,20 +101,22 @@ describe('La consola en la portada', () => {
     expect(live.size).toBe(0)
   })
 
-  it('el menú se recorre con la cruceta en 3 columnas, sin salirse de sus 4 filas completas', () => {
+  it('el menú se recorre con la cruceta en 3 columnas, hasta la última fila, de dos teclas centradas', () => {
     render(<Arcade />)
     const selected = () => screen.getAllByTestId(/^arcade-game-/).findIndex((b) => b.dataset.selected)
     expect(selected()).toBe(0)
     tap(arm('right'))
     expect(selected()).toBe(1)
     for (let i = 0; i < 4; i++) tap(arm('down'))
-    expect(selected()).toBe(10) // por la misma columna hasta la última fila
+    expect(selected()).toBe(12) // la última fila tiene dos teclas centradas: queda a la izquierda
     tap(arm('right'))
-    expect(selected()).toBe(11)
+    expect(selected()).toBe(13)
     tap(arm('right'))
-    expect(selected()).toBe(11)
+    expect(selected()).toBe(13)
+    tap(arm('down'))
+    expect(selected()).toBe(13)
     tap(arm('up'))
-    expect(selected()).toBe(8)
+    expect(selected()).toBe(10)
   })
 })
 

@@ -1,8 +1,10 @@
 import { readFileSync } from 'node:fs'
-import { RECORD_KIND } from '../../src/features/arcade/records.js'
+import { RECORD_KIND, isValidScore } from '../../src/features/arcade/records.js'
 
 const read = (f) => readFileSync(f, 'utf8').replace(/\r\n/g, '\n')
 const migration = read('supabase/migrations/20261224120000_arcade_scores.sql')
+const added = read('supabase/migrations/20261224140000_arcade_maze_boom.sql')
+const strip = (sql) => sql.replace(/--[^\n]*/g, '').replace(/\s+/g, ' ')
 const flat = migration.replace(/--[^\n]*/g, '').replace(/\s+/g, ' ')
 const ids = (s) => [...s.matchAll(/'([a-z]+)'/g)].map((m) => m[1]).sort()
 const games = Object.keys(RECORD_KIND)
@@ -12,11 +14,17 @@ describe('arcade_scores (migración y schema.sql)', () => {
     expect(read('supabase/schema.sql')).toContain(migration.trim())
   })
 
-  it('los mismos 12 juegos y la misma dirección que la consola', () => {
-    expect(games).toHaveLength(12)
-    expect(ids(flat.match(/check \(game_id in \(([^)]*)\)/)[1])).toEqual([...games].sort())
+  it('los mismos 14 juegos, topes y dirección que la consola', () => {
+    const latest = strip(added)
+    expect(read('supabase/schema.sql')).toContain(added.trim())
+    expect(games).toHaveLength(14)
+    expect(ids(latest.match(/check \(game_id in \(([^)]*)\)/)[1])).toEqual([...games].sort())
     expect(ids(flat.match(/p_game_id in \(([^)]*)\) then p_score else -p_score/)[1])).toEqual(games.filter((g) => RECORD_KIND[g] === 'low').sort())
-    expect([...flat.matchAll(/when '([a-z]+)' then \d+/g)].map((m) => m[1]).sort()).toEqual([...games].sort())
+    const limits = [...latest.matchAll(/when '([a-z]+)' then (\d+)/g)].map((m) => [m[1], Number(m[2])])
+    expect(limits.map(([g]) => g).sort()).toEqual([...games].sort())
+    for (const [game, limit] of limits) expect([game, isValidScore(game, limit), isValidScore(game, limit + 1)]).toEqual([game, true, false])
+    expect(latest).toContain("set search_path = ''")
+    expect(latest).toContain('revoke execute on function public.arcade_score_limit(text) from public, anon, authenticated')
   })
 
   it('el cliente lee lo suyo y no escribe la tabla; borra solo el administrador', () => {
