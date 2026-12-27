@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderApp } from './helpers.jsx'
 
@@ -51,6 +51,63 @@ describe('Layout y navbar', () => {
     expect(about).toHaveClass('flex', 'items-center')
     expect(about.firstElementChild).toBe(screen.getByTestId('footer-mascot'))
     expect(about.querySelector('p')).not.toBeNull()
+  })
+
+  describe('lupa de la insignia de envíos', () => {
+    const badge = () => within(screen.getByTestId('shipping-note')).getByRole('button', { name: 'Ampliar insignia: envíos nacionales e internacionales' })
+    const expectNormal = () => {
+      expect(badge()).toHaveAttribute('aria-expanded', 'false')
+      expect(badge()).toHaveClass('cursor-zoom-in')
+      expect(badge()).not.toHaveClass('scale-[1.3]')
+      expect(badge()).not.toHaveClass('z-20')
+      expect(badge().style.boxShadow).toBe('') // fondo y contorno, solo ampliada
+    }
+    const expectZoomed = () => {
+      expect(badge()).toHaveAttribute('aria-expanded', 'true')
+      expect(badge()).toHaveClass('scale-[1.3]', 'z-20', 'cursor-zoom-out')
+      expect(badge()).not.toHaveClass('cursor-zoom-in')
+      expect(badge().style.boxShadow).not.toBe('')
+    }
+    beforeEach(() => { renderApp('/') })
+
+    it('pasar el cursor solo muestra la lupa; el clic amplía 30 % y al salir vuelve a lo normal', async () => {
+      expect(badge()).toHaveAttribute('type', 'button')
+      expect(badge()).toHaveClass('transition-transform', 'duration-200', 'ease-out')
+      await userEvent.hover(badge())
+      expectNormal()
+      await userEvent.click(badge())
+      expectZoomed()
+      await userEvent.unhover(badge())
+      expectNormal()
+    })
+
+    it('un segundo clic la reduce', async () => {
+      await userEvent.click(badge())
+      expectZoomed()
+      await userEvent.click(badge())
+      expectNormal()
+    })
+
+    it('se amplía con el teclado y se cierra con Escape o al perder el foco', async () => {
+      badge().focus()
+      await userEvent.keyboard('{Enter}')
+      expectZoomed()
+      await userEvent.keyboard('{Escape}')
+      expectNormal()
+      await userEvent.keyboard('{Enter}')
+      expectZoomed()
+      await userEvent.tab()
+      expectNormal()
+    })
+
+    it('en táctil se cierra al tocar fuera, aunque el botón no tenga el foco', async () => {
+      await userEvent.pointer({ keys: '[TouchA]', target: badge() })
+      expectZoomed()
+      fireEvent.pointerDown(badge())
+      expectZoomed() // tocarla de nuevo lo resuelve el clic, no el toque fuera
+      fireEvent.pointerDown(document.body)
+      expectNormal()
+    })
   })
 
   it('la mascota del footer sigue la versión elegida en /admin', () => {

@@ -121,12 +121,53 @@ function FavoritesLink({ testId, className = '' }) {
 /** ?v: súbela si se reemplaza el archivo, para que ningún navegador ni CDN reutilice la copia anterior. */
 export const SHIPPING_BADGE = '/images/Recurso%20154.webp?v=2'
 
-/** Insignia "envíos nacionales e internacionales" (imagen de la marca; el texto queda como alt). */
+/** Solo ampliada: fondo y contorno para despegarla de lo que tapa. Son sombras, así que no ocupan lugar. */
+const BADGE_ZOOMED = {
+  background: 'var(--color-header)',
+  boxShadow: '0 0 0 3px var(--color-header), 0 0 0 5px var(--color-brand-navy)',
+}
+
+/**
+ * Insignia "envíos nacionales e internacionales" (imagen de la marca) con lupa: un clic la amplía 30 % y vuelve sola al
+ * salir el cursor, con otro clic, con Escape, al perder el foco o al tocar fuera. Solo cambia transform: el header no
+ * crece ni empuja al buscador. En móvil está pegada al borde derecho y crece hacia la izquierda; desde 768 px, hacia
+ * abajo, porque arriba no hay lugar.
+ */
 function ShippingBadge({ className = '', imgClassName = '' }) {
   const { t } = useLocale()
+  const [zoomed, setZoomed] = useState(false)
+  const ref = useRef(null)
+  const reset = () => setZoomed(false)
+
+  // en táctil no hay mouseleave, y Safari no enfoca los botones al tocarlos: onBlur solo no alcanza
+  useEffect(() => {
+    if (!zoomed) return undefined
+    const onDown = (e) => { if (!ref.current?.contains(e.target)) setZoomed(false) }
+    const onKey = (e) => { if (e.key === 'Escape') setZoomed(false) }
+    document.addEventListener('pointerdown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', onDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [zoomed])
+
   return (
     <div data-testid="shipping-note" className={`items-center ${className}`}>
-      <img src={SHIPPING_BADGE} alt={t('nav.shipping')} width="617" height="240" decoding="async" className={`block w-auto object-contain ${imgClassName}`} />
+      {/* before: área táctil de 44 px sin agrandar la fila */}
+      <button
+        ref={ref}
+        type="button"
+        onClick={() => setZoomed((z) => !z)}
+        onMouseLeave={reset}
+        onBlur={reset}
+        aria-expanded={zoomed}
+        aria-label={t('nav.shippingZoom')}
+        className={`relative block origin-right rounded-[3px] transition-transform duration-200 ease-out before:absolute before:inset-x-0 before:-inset-y-1.5 before:content-[''] md:origin-top ${zoomed ? 'z-20 scale-[1.3] cursor-zoom-out' : 'cursor-zoom-in'}`}
+        style={zoomed ? BADGE_ZOOMED : undefined}
+      >
+        <img src={SHIPPING_BADGE} alt={t('nav.shipping')} width="617" height="240" decoding="async" className={`block w-auto object-contain ${imgClassName}`} />
+      </button>
     </div>
   )
 }

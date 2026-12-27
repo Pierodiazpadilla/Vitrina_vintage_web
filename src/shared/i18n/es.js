@@ -656,6 +656,7 @@ export default {
   'nav.openMenu': 'Abrir menú',
   'nav.closeMenu': 'Cerrar menú',
   'nav.shipping': 'Envíos nacionales e internacionales',
+  'nav.shippingZoom': 'Ampliar insignia: envíos nacionales e internacionales',
   'mascot.hide': 'Ocultar mascota',
   'mascot.backToTop': 'Volver arriba',
   'mascot.hello': '¡Hola coleccionista!',

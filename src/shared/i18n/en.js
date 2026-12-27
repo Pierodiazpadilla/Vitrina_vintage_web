@@ -727,6 +727,7 @@ export default {
   'nav.openMenu': 'Open menu',
   'nav.closeMenu': 'Close menu',
   'nav.shipping': 'Nationwide and international shipping',
+  'nav.shippingZoom': 'Enlarge badge: nationwide and international shipping',
   'mascot.hide': 'Hide mascot',
   'mascot.backToTop': 'Back to top',
   'mascot.hello': 'Hi, collector!',
