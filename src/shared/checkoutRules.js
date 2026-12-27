@@ -83,7 +83,8 @@ export const PAYMENT_METHODS = [
   { id: 'transferencia', label: 'Transferencia bancaria directa', scope: 'peru', note: 'BCP, BBVA, Interbank o Scotiabank.' },
   { id: 'efectivo', label: 'Efectivo contraentrega', scope: 'peru', note: 'Solo en el punto de encuentro gratuito.' },
   { id: 'paypal', label: 'PayPal', scope: 'extranjero', note: '$10 USD fijos + 8 % aprox. en América.' },
-  { id: 'wu-mg', label: 'Western Union / MoneyGram', scope: 'extranjero' },
+  // el id conserva "mg" (MoneyGram, retirado) porque así está guardado en los pedidos históricos
+  { id: 'wu-mg', label: 'Western Union', scope: 'extranjero' },
 ]
 
 export function deliveryOptionsFor(location) {

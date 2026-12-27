@@ -41,18 +41,13 @@
   --color-arcade-mint: #5FCFA8;
   --color-eta-red: #D7263D; /* números altos del Buscaminas */
 
-  /* Rótulos de los medios de pago (footer), siempre sobre blanco: tonos de cada marca con contraste AA */
-  --pay-card: var(--color-brand-navy);
-  --pay-cash: #0B7A4B;
-  --pay-yape: #742284;
-  --pay-plin: #00798C;
-  --pay-bcp: #002A8D;
-  --pay-bbva: #004481;
-  --pay-interbank: #007A33;
-  --pay-scotiabank: #C8102E;
-  --pay-paypal: #003087;
-  --pay-western-union: #1A1A1A;
-  --pay-moneygram: #C8102E;
+  /* Logos multicolor de "dónde leer reseñas" (footer) */
+  --gmaps-blue: #1A73E8;
+  --gmaps-sky: #4285F4;
+  --gmaps-red: #EA4335;
+  --gmaps-yellow: #FBBC04;
+  --gmaps-green: #34A853;
+  --facebook-blue: #1877F2;
   --color-flag-red: #D91023;
 
   /* Paleta de etiquetas bajo el precio (.vv-tag-*; se eligen en /admin) */
@@ -655,7 +650,7 @@ body {
 /* Insignias de pago del footer: blancas en claro y oscuro */
 .vv-pay {
   display: flex;
-  width: 76px;
+  width: 82px;
   height: 32px;
   align-items: center;
   justify-content: center;
@@ -663,7 +658,10 @@ body {
   border: 2px solid var(--color-brand-navy);
   border-radius: 4px;
   box-shadow: 2px 2px 0 var(--color-shadow);
+  overflow: hidden;
 }
+.vv-pay img { width: 100%; height: 100%; padding: 3px 5px; object-fit: contain; }
+.vv-pay[data-full] img { padding: 1px; }
 
 /* Redes del footer: solo el ícono, turquesa del header con trazo azul marino; al pasar, se invierte */
 .vv-social {
@@ -901,7 +899,7 @@ body {
 }
 /* El © del pie queda por encima de la barra */
 @media (min-width: 1024px) {
-  body:has(.vv-quicknav) footer.vv-anchor { padding-bottom: 5rem; }
+  body:has(.vv-quicknav) footer.vv-anchor { padding-bottom: 4.5rem; }
 }
 /* Con un juego abierto en la consola (se marca con data-mascot-avoid) no tapa la cruceta */
 body:has(.vv-arcade[data-mascot-avoid]) .vv-quicknav { visibility: hidden; }

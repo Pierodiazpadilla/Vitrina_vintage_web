@@ -41,7 +41,7 @@ export const documentLabel = (t, type, other) => (type === 'other' && other) || 
 export const paymentLabel = (t, m) => t(`payment.${m.id}.label`, null, m.label)
 export const paymentNote = (t, m) => (m.note ? t(`payment.${m.id}.note`, null, m.note) : null)
 
-/** Nota del recargo (PayPal fuera de América, Western Union / MoneyGram). */
+/** Nota del recargo (PayPal fuera de América, Western Union). */
 export const surchargeNote = (t, paymentId, surcharge) =>
   (surcharge?.note ? t(`surcharge.${paymentId}`, null, surcharge.note) : null)
 

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { COMPLAINTS_BOOK_URL, REVIEW_LINKS, SOCIAL_LINKS } from '../../src/shared/brand.js'
@@ -25,13 +26,14 @@ describe('Footer', () => {
     expect(screen.getByTestId('footer-copyright').textContent).toBe(`© ${new Date().getFullYear()} Vitrina Vintage · Coleccionistas como tú`)
   })
 
-  it('contacto: WhatsApp de atención (nunca el de Yape) y los dos correos, uno debajo del otro', () => {
+  it('contacto: WhatsApp de atención (nunca el de Yape) y un solo correo', () => {
     renderApp('/')
     const links = within(screen.getByTestId('footer-contact')).getAllByRole('link')
-    expect(links.map((a) => a.textContent.trim())).toEqual(['+51 941 392 619', 'contigo@vitrinavintage.com', 'gerencia@vitrinavintage.com'])
+    expect(links.map((a) => a.textContent.trim())).toEqual(['+51 941 392 619', 'somos@vitrinavintage.com'])
     expect(links[0].getAttribute('href')).toMatch(/^https:\/\/wa\.me\/51941392619/)
-    expect(links[1]).toHaveAttribute('href', 'mailto:contigo@vitrinavintage.com')
-    expect(links[2]).toHaveAttribute('href', 'mailto:gerencia@vitrinavintage.com')
+    expect(links[1]).toHaveAttribute('href', 'mailto:somos@vitrinavintage.com')
+    expect(screen.getByRole('contentinfo').querySelectorAll('a[href^="mailto:"]')).toHaveLength(1)
+    expect(screen.getByRole('contentinfo').innerHTML).not.toMatch(/contigo@|gerencia@|gmail/)
     expect(screen.getByRole('contentinfo').innerHTML).not.toContain(YAPE_NUMBER)
   })
 
@@ -42,8 +44,19 @@ describe('Footer', () => {
     const reviews = within(screen.getByTestId('footer-reviews'))
     expect(reviews.getByRole('heading', { name: 'Conoce las experiencias de nuestros clientes' })).toBeInTheDocument()
     const links = reviews.getAllByRole('link')
-    expect(links.map((a) => a.getAttribute('href'))).toEqual(REVIEW_LINKS.filter((r) => r.url).map((r) => r.url))
-    for (const a of links) expect(a).toHaveAttribute('rel', 'noopener noreferrer')
+    expect(reviews.getByText('Consulta las reseñas y calificaciones de coleccionistas nacionales e internacionales en:')).toBeInTheDocument()
+    expect(links.map((a) => [a.textContent.trim(), a.getAttribute('href')])).toEqual([
+      ['Google Maps', 'https://maps.app.goo.gl/V9sp58UsZpHXVPzq6'], ['Facebook', 'https://www.facebook.com/vitrinavintageperu/reviews'],
+    ])
+    // el ícono de "Síguenos" sigue en la página principal
+    expect(screen.getByTestId('social-facebook')).toHaveAttribute('href', 'https://www.facebook.com/vitrinavintageperu')
+    expect(REVIEW_LINKS.every((r) => r.url)).toBe(true)
+    for (const a of links) {
+      expect(a).toHaveAttribute('target', '_blank')
+      expect(a).toHaveAttribute('rel', 'noopener noreferrer')
+      expect(a.querySelector('svg')).not.toBeNull()
+    }
+    expect(links[0].querySelectorAll('path')).toHaveLength(5) // el pin multicolor
     expect(Boolean(footer().queryByRole('link', { name: 'Libro de Reclamaciones' }))).toBe(Boolean(COMPLAINTS_BOOK_URL))
     for (const a of footer().getAllByRole('link')) expect(a.getAttribute('href')).toMatch(/^(https:|mailto:|\/politicas#|#quienes-somos)/)
   })
@@ -87,16 +100,22 @@ describe('Footer', () => {
     expect(screen.getByTestId('location')).toHaveTextContent('/?cat=pokemon')
   })
 
-  it('métodos de pago: una insignia por medio activo, con aria-label y title, y sin métodos retirados', () => {
+  it('métodos de pago: 10 logotipos SVG locales, con aria-label y title, y sin métodos retirados', () => {
     renderApp('/')
     const badges = within(screen.getByTestId('footer-payments')).getAllByRole('img')
-    expect(badges.map((b) => b.dataset.testid)).toEqual(['card', 'yape', 'plin', 'bcp', 'bbva', 'interbank', 'scotiabank', 'cash', 'paypal', 'western-union', 'moneygram'].map((id) => `pay-${id}`))
+    expect(badges.map((b) => b.dataset.testid)).toEqual(['card', 'yape', 'plin', 'bcp', 'bbva', 'interbank', 'scotiabank', 'cash', 'paypal', 'western-union'].map((id) => `pay-${id}`))
     for (const b of badges) {
       expect(b.getAttribute('aria-label')).not.toMatch(/^footer\./)
       expect(b).toHaveAttribute('title', b.getAttribute('aria-label'))
-      expect(b.querySelector('svg')).not.toBeNull()
+      expect(b).toHaveTextContent('') // logotipo, no el nombre escrito
+      const src = b.querySelector('img').getAttribute('src')
+      expect(src).toMatch(/^\/images\/pagos\/[a-z-]+\.svg$/)
+      const svg = readFileSync(`public${src}`, 'utf8')
+      expect(svg).toMatch(/^<svg [^>]*viewBox=/)
+      expect(svg).not.toMatch(/<text|<image|<script|https?:\/\/(?!www\.w3\.org)/)
     }
     expect(screen.getByTestId('footer-payments').textContent).not.toMatch(/Mercado Pago|Visa|Mastercard/i)
+    expect(screen.getByRole('contentinfo').innerHTML).not.toMatch(/moneygram/i)
     // todo método del checkout tiene insignia, y retirar uno la quita
     expect(new Set(PAYMENT_BADGES.map((b) => b.method))).toEqual(new Set(PAYMENT_METHODS.map((m) => m.id)))
     expect(activePaymentBadges(PAYMENT_METHODS.filter((m) => m.id !== 'paypal')).map((b) => b.id)).not.toContain('paypal')
@@ -107,6 +126,7 @@ describe('Footer', () => {
     renderApp('/')
     expect(footer().getByText(/Active since 2018/)).toBeInTheDocument()
     expect(footer().getByRole('heading', { name: 'PAYMENT METHODS' })).toBeInTheDocument()
+    expect(footer().getByText('Check reviews and ratings from local and international collectors on:')).toBeInTheDocument()
     const keys = (lang) => Object.keys(MESSAGES[lang]).filter((k) => k.startsWith('footer.')).sort()
     expect(keys('en')).toEqual(keys('es'))
     for (const k of keys('es')) expect(typeof MESSAGES.en[k]).toBe(typeof MESSAGES.es[k])

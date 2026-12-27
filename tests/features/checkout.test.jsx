@@ -116,7 +116,7 @@ describe('Lista de pedido y checkout', () => {
     await userEvent.click(within(dialog).getByRole('radio', { name: 'Provincias (Perú)' }))
     expect(manualNames()).toEqual(['Yape / Plin', 'Transferencia bancaria directa'])
     await userEvent.click(within(dialog).getByRole('radio', { name: 'Extranjero' }))
-    expect(manualNames()).toEqual(['PayPal', 'Western Union / MoneyGram'])
+    expect(manualNames()).toEqual(['PayPal', 'Western Union'])
   })
 
   it('el botón inferior cambia: Izipay cobra en línea; un pago manual avisa y coordina por WhatsApp', async () => {

@@ -1,5 +1,5 @@
 import {
-  LOCATIONS, DELIVERY_OPTIONS, PAYMENT_METHODS, PICKUP_POINTS, deliveryOptionsFor, paymentMethodsFor,
+  LOCATIONS, DELIVERY_OPTIONS, PAYMENT_METHODS, PICKUP_POINTS, deliveryOptionsFor, paymentById, paymentMethodsFor,
   COUNTRIES, isAmericas, checkoutProblems, shippingFieldsFor, shippingData, agencyModesFor, isValidDocId, isValidPostalCode,
 } from '../../src/shared/checkoutRules.js'
 import { DOCUMENT_TYPES, documentData } from '../../src/shared/document.js'
@@ -42,8 +42,10 @@ describe('checkout rules', () => {
     expect(PAYMENT_METHODS.map((m) => m.id)).not.toContain('mercadopago')
   })
 
-  it('Extranjero: Izipay + PayPal y Western Union / MoneyGram', () => {
+  it('Extranjero: Izipay + PayPal y Western Union', () => {
     expect(paymentMethodsFor('extranjero', 'dhl').map((m) => m.id)).toEqual(['izipay', 'paypal', 'wu-mg'])
+    // el id no cambia: así están guardados los pedidos históricos
+    expect(paymentById('wu-mg').label).toBe('Western Union')
   })
 
   it('every payment method has a label', () => {

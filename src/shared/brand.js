@@ -25,10 +25,13 @@ export const SOCIAL_LINKS = [
   { id: 'x', label: 'X', url: 'https://x.com/vitrinavintagep?s=11' },
 ]
 
-/** Dónde leer reseñas (footer). Sin `url` no se muestra: falta la ficha real de Google Maps. */
+/** Pestaña de reseñas de la página de Facebook; el ícono de "Síguenos" (SOCIAL_LINKS) va a la página principal. */
+export const FACEBOOK_REVIEWS_URL = 'https://www.facebook.com/vitrinavintageperu/reviews'
+
+/** Dónde leer reseñas (footer). Sin `url` no se muestra. */
 export const REVIEW_LINKS = [
-  { id: 'google-maps', label: 'Google Maps', url: null },
-  { id: 'facebook', label: 'Facebook', url: SOCIAL_LINKS.find((s) => s.id === 'facebook').url },
+  { id: 'google-maps', label: 'Google Maps', url: 'https://maps.app.goo.gl/V9sp58UsZpHXVPzq6' },
+  { id: 'facebook', label: 'Facebook', url: FACEBOOK_REVIEWS_URL },
 ]
 
 /** Libro de Reclamaciones virtual. null = aún no existe; el footer no lo muestra hasta cargar la URL real. */

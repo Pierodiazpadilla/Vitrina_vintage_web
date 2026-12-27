@@ -74,7 +74,7 @@ describe('surchargeFor', () => {
       expect(surchargeFor(id, 100)).toEqual({ percent: 0, amount: 0, fixedUsd: 0, note: null })
     }
   })
-  it('Western Union / MoneyGram adds nothing but explains the fee', () => {
+  it('Western Union adds nothing but explains the fee', () => {
     const s = surchargeFor('wu-mg', 100)
     expect(s.amount).toBe(0)
     expect(s.note).toMatch(/comisi[oó]n/i)

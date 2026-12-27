@@ -3,19 +3,18 @@
 // Tarjeta va genérica: la integración de Izipay no declara qué marcas acepta (eso depende del contrato de la tienda).
 import { PAYMENT_METHODS } from './checkoutRules.js'
 
-/** `name`: marca (no se traduce); sin `name`, el texto sale de footer.pay.<id>. */
+/** `logo`: archivo en public/images/pagos/. `full`: aprovecha casi todo el alto de la insignia. */
 export const PAYMENT_BADGES = [
-  { id: 'card', method: 'izipay' },
-  { id: 'yape', method: 'yape-plin', name: 'Yape' },
-  { id: 'plin', method: 'yape-plin', name: 'Plin' },
-  { id: 'bcp', method: 'transferencia', name: 'BCP' },
-  { id: 'bbva', method: 'transferencia', name: 'BBVA' },
-  { id: 'interbank', method: 'transferencia', name: 'Interbank' },
-  { id: 'scotiabank', method: 'transferencia', name: 'Scotiabank' },
-  { id: 'cash', method: 'efectivo' },
-  { id: 'paypal', method: 'paypal', name: 'PayPal' },
-  { id: 'western-union', method: 'wu-mg', name: 'Western Union' },
-  { id: 'moneygram', method: 'wu-mg', name: 'MoneyGram' },
+  { id: 'card', method: 'izipay', logo: 'tarjeta' },
+  { id: 'yape', method: 'yape-plin', logo: 'yape' },
+  { id: 'plin', method: 'yape-plin', logo: 'plin', full: true },
+  { id: 'bcp', method: 'transferencia', logo: 'bcp' },
+  { id: 'bbva', method: 'transferencia', logo: 'bbva' },
+  { id: 'interbank', method: 'transferencia', logo: 'interbank' },
+  { id: 'scotiabank', method: 'transferencia', logo: 'scotiabank' },
+  { id: 'cash', method: 'efectivo', logo: 'efectivo' },
+  { id: 'paypal', method: 'paypal', logo: 'paypal' },
+  { id: 'western-union', method: 'wu-mg', logo: 'western-union', full: true },
 ]
 
 export const activePaymentBadges = (methods = PAYMENT_METHODS) =>
