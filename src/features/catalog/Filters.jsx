@@ -1,19 +1,17 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { CATEGORIES } from '../../shared/catalogRules.js'
 import { availableYears, filterProducts } from '../../shared/search.js'
 import { categoryLabel, tagLabel } from '../../shared/labels.js'
 import { translator } from '../../shared/i18n/index.js'
 import { fromDisplayAmount, toDisplayAmount, toUsd } from '../../shared/currency.js'
 import { useLocale } from '../../lib/locale.jsx'
 import { useCategoryList } from '../../lib/categories.js'
-import { taxonName } from '../../shared/taxonomy.js'
+import { licenseName, publicLicenseOptions, taxonName } from '../../shared/taxonomy.js'
 import { promoTitle } from '../../shared/promo.js'
 import { useSettings } from '../../lib/storeSettings.js'
-import { LICENSE_TYPES } from '../../shared/license.js'
+import { useLicenseFilters } from '../../lib/licenseFilters.js'
+import { LICENSE_FILTER_KEYS } from '../../shared/license.js'
 import { IconClose, IconFilter } from '../layout/icons.jsx'
-
-const LICENSE_FILTER_KEYS = { original: 'filters.originals', replica: 'filters.replicas', licenciado: 'filters.licensed' }
 
 const STATE_TAGS = ['sellado', 'completo', 'set-a-pegar', 'tapa-dura', 'tapa-blanda', 'combo', 'sobres']
 
@@ -28,21 +26,22 @@ const toggle = (list = [], value) => (list.includes(value) ? list.filter((v) => 
  * Chips de filtros activos (cada uno se quita con un toque).
  * @param {{ lang?, currency?, rate? }} [locale]  idioma y moneda de las etiquetas (por defecto español y soles)
  * @param {string} [promoLabel]  nombre de la campaña ("Ofertas")
+ * @param {object[]} [licenses]  licencias del gestor de filtros
  */
-export function activeChips(filters, { lang = 'es', currency = 'PEN', rate } = {}, categories = [], promoLabel) {
+export function activeChips(filters, { lang = 'es', currency = 'PEN', rate } = {}, categories = [], promoLabel, licenses = []) {
   const t = translator(lang)
   const price = (pen) => filterPrice(pen, { currency, rate })
   const chips = []
   if (filters.q) chips.push({ key: 'q', label: `“${filters.q}”`, clear: (f) => ({ ...f, q: undefined }) })
   for (const c of filters.cat ?? []) {
-    chips.push({ key: `cat-${c}`, label: categoryLabel(t, c), clear: (f) => ({ ...f, cat: toggle(f.cat, c) }) })
+    chips.push({ key: `cat-${c}`, label: categoryLabel(t, c, categories, lang), clear: (f) => ({ ...f, cat: toggle(f.cat, c) }) })
   }
   for (const s of filters.sub ?? []) {
     const sub = categories.flatMap((c) => c.subcategories ?? []).find((x) => x.slug === s)
     chips.push({ key: `sub-${s}`, label: sub ? taxonName(sub, lang) : s, clear: (f) => ({ ...f, sub: toggle(f.sub, s) }) })
   }
   if (filters.orig) {
-    chips.push({ key: 'orig', label: t(LICENSE_FILTER_KEYS[filters.orig]), clear: (f) => ({ ...f, orig: undefined }) })
+    chips.push({ key: 'orig', label: licenseName(t, filters.orig, licenses, lang, LICENSE_FILTER_KEYS), clear: (f) => ({ ...f, orig: undefined }) })
   }
   if (filters.era) {
     chips.push({ key: 'era', label: t(filters.era === 'retro' ? 'filters.retro' : 'filters.modern'), clear: (f) => ({ ...f, era: undefined }) })
@@ -122,14 +121,16 @@ function PriceInput({ label, value, onCommit }) {
 export function FilterFields({ filters, onChange, products }) {
   const base = products.filter((p) => p.status !== 'sold')
   const count = (f) => filterProducts(base, f).length
-  const cats = Object.keys(CATEGORIES).filter((c) => count({ cat: [c] }) > 0)
+  const categories = useCategoryList()
+  const cats = categories.map((c) => c.slug).filter((c) => count({ cat: [c] }) > 0)
   const tags = STATE_TAGS.filter((t) => count({ tags: [t] }) > 0)
   const name = useId()
   const years = availableYears(products)
   const { t, currency, lang } = useLocale()
   const settings = useSettings()
+  const licenses = useLicenseFilters()
   const set = (patch) => onChange({ ...filters, ...patch })
-  const subsOf = Object.fromEntries(useCategoryList().map((c) => [c.slug, c.subcategories ?? []]))
+  const subsOf = Object.fromEntries(categories.map((c) => [c.slug, c.subcategories ?? []]))
   // La categoría entera y sus subcategorías se excluyen: marcar una subcategoría desmarca la categoría y viceversa.
   const toggleCat = (c) => {
     const own = subsOf[c]?.map((s) => s.slug) ?? []
@@ -144,10 +145,10 @@ export function FilterFields({ filters, onChange, products }) {
           {cats.map((c) => (
             <div key={c}>
               <Check checked={(filters.cat ?? []).includes(c)} onChange={() => toggleCat(c)} count={count({ cat: [c] })}>
-                {categoryLabel(t, c)}
+                {categoryLabel(t, c, categories, lang)}
               </Check>
               {subsOf[c]?.length > 0 && (
-                <ul className="mb-1 ml-2.5 pl-4" style={{ borderLeft: 'var(--border-hard)' }} aria-label={t('filters.subcategoriesOf', { name: categoryLabel(t, c) })} data-testid={`subcats-${c}`}>
+                <ul className="mb-1 ml-2.5 pl-4" style={{ borderLeft: 'var(--border-hard)' }} aria-label={t('filters.subcategoriesOf', { name: categoryLabel(t, c, categories, lang) })} data-testid={`subcats-${c}`}>
                   {subsOf[c].map((s) => (
                     <li key={s.slug}>
                       <Check className="text-[14px]" checked={(filters.sub ?? []).includes(s.slug)} onChange={() => toggleSub(c, s.slug)} count={count({ sub: [s.slug] })}>
@@ -163,8 +164,8 @@ export function FilterFields({ filters, onChange, products }) {
       )}
       <Group title={t('filters.license')}>
         <Radio name={`${name}-orig`} checked={!filters.orig} onChange={() => set({ orig: undefined })}>{t('filters.all')}</Radio>
-        {LICENSE_TYPES.map((type) => (
-          <Radio key={type} name={`${name}-orig`} checked={filters.orig === type} onChange={() => set({ orig: type })}>{t(LICENSE_FILTER_KEYS[type])}</Radio>
+        {publicLicenseOptions(licenses).map((type) => (
+          <Radio key={type} name={`${name}-orig`} checked={filters.orig === type} onChange={() => set({ orig: type })}>{licenseName(t, type, licenses, lang, LICENSE_FILTER_KEYS)}</Radio>
         ))}
       </Group>
       <Group title={t('filters.era')}>
@@ -280,7 +281,7 @@ export function FilterAsideHeader({ buttonId, asideId, onHide }) {
  */
 export function FilterToolbar({ filters, onChange, resultCount, onOpenSheet, asideOpen, onShowAside, showButtonId }) {
   const { t, options } = useLocale()
-  const chips = activeChips(filters, options, useCategoryList(), promoTitle(useSettings(), options.lang))
+  const chips = activeChips(filters, options, useCategoryList(), promoTitle(useSettings(), options.lang), useLicenseFilters())
   const sortId = useId()
   return (
     <div className="space-y-3">

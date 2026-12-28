@@ -31,7 +31,7 @@ export default function PolicySheets({ images, onLoad, onError, className = '' }
           </button>
           <figcaption className="mt-2.5 flex items-center gap-1.5 text-sm text-muted">
             <IconZoomIn width="18" height="18" className="shrink-0" />
-            <span><strong className="text-navy">{p.label}</strong> · {t('policies.sheetHint')}</span>
+            {t('policies.sheetHint')}
           </figcaption>
         </figure>
       ))}

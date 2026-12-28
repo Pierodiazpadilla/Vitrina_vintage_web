@@ -664,6 +664,14 @@ body {
 }
 .vv-pay img { width: 100%; height: 100%; padding: 3px 5px; object-fit: contain; }
 .vv-pay[data-full] img { padding: 1px; }
+@media (min-width: 1024px) {
+  .vv-pay { width: 66px; height: 28px; }
+  .vv-pay img { padding: 3px; }
+}
+/* Las 10 en una fila junto al rótulo: se reparten el ancho */
+@media (min-width: 1280px) {
+  .vv-pay { width: 100%; }
+}
 
 /* Redes del footer: solo el ícono, turquesa del header con trazo azul marino; al pasar, se invierte */
 .vv-social {

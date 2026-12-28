@@ -26,11 +26,16 @@ export function PolicyImagesProvider({ value, children }) {
   return createElement(InjectedPolicyImages.Provider, { value: value ?? null }, children)
 }
 
-/** Láminas en orden. Si la red falla queda el caché; sin caché, [] y la guía se lee en texto. */
+/**
+ * Láminas en orden. Si la red falla queda el caché; sin caché, [] y la guía se lee en texto.
+ * @returns {{ images: object[], loading: boolean }}
+ */
 export function usePolicyImages() {
   const injected = useContext(InjectedPolicyImages)
   const skip = injected != null
   const [images, setImages] = useState(() => (skip ? [] : activePolicyImages(safeStorage.get(POLICY_IMAGES_CACHE_KEY, []))))
+
+  const [loading, setLoading] = useState(!skip)
 
   useEffect(() => {
     if (skip) return undefined
@@ -40,13 +45,17 @@ export function usePolicyImages() {
         if (cancelled) return
         safeStorage.set(POLICY_IMAGES_CACHE_KEY, list)
         setImages(list)
+        setLoading(false)
       },
-      () => {},
+      () => !cancelled && setLoading(false),
     )
     return () => {
       cancelled = true
     }
   }, [skip])
 
-  return useMemo(() => (injected ? activePolicyImages(injected) : images), [injected, images])
+  return useMemo(
+    () => (injected ? { images: activePolicyImages(injected), loading: false } : { images, loading }),
+    [injected, images, loading],
+  )
 }

@@ -14,6 +14,7 @@ import { BADGE_MODES, badgeVariant, cleanBadges } from '../../shared/priceBadge.
 import { toPolicyImagePatch } from '../../shared/policyImages.js'
 import { parseCouponForm } from '../../shared/coupons.js'
 import { licenseFromBool } from '../../shared/license.js'
+import { PRODUCT_CODE_ERROR, cleanProductCode, isProductCode } from '../../shared/productCode.js'
 import { parsePromoForm } from '../../shared/promo.js'
 import { VIDEO_URL_ERROR, cleanVideoUrl, isBadVideoUrl } from '../../shared/video.js'
 import { DEFAULT_PRODUCT_TYPE, MASCOT_VARIANTS, PRODUCT_TYPES, TAXON_TABLES, parseTaxonForm } from '../../shared/taxonomy.js'
@@ -52,7 +53,7 @@ export function folderOf(row) {
 
 const union = (a = [], b = []) => [...new Set([...(a ?? []), ...(b ?? [])])]
 
-/** Columnas editables (lo que el formulario puede mandar). El código no está: es inmutable (trigger products_lock_code). */
+/** Columnas editables (lo que el formulario puede mandar). El código va aparte (codePatch). */
 export const EDITABLE = [
   'title', 'price', 'discount_percent', 'category', 'is_original', 'license_type', 'era', 'condition',
   'tags', 'variants', 'editorial', 'year', 'weight', 'extras', 'stock', 'is_preorder', 'preorder_eta', 'images', 'image_url',
@@ -76,6 +77,14 @@ export function toBannerPatch(form) {
   if ('sort_order' in patch) patch.sort_order = Math.max(0, Math.floor(Number(patch.sort_order) || 0))
   if ('edge_style' in patch && !BANNER_EDGE_STYLES.includes(patch.edge_style)) patch.edge_style = DEFAULT_EDGE_STYLE
   return patch
+}
+
+/** { code } solo si el formulario lo cambió: un código antiguo con otro formato se conserva mientras no se toque. */
+function codePatch(form, current) {
+  if (!current?.code || !('code' in form) || form.code === current.code) return {}
+  if (!isProductCode(form.code)) throw new Error(PRODUCT_CODE_ERROR)
+  const code = cleanProductCode(form.code)
+  return code === current.code ? {} : { code }
 }
 
 /** Limpia y tipa lo que viene del formulario. */
@@ -122,6 +131,9 @@ export function toPatch(form) {
 function must({ data, error }) {
   if (error) {
     if (error.code === '23505') throw new Error('Ya existe otro producto con ese código.')
+    if (error.code === '23503' && /products_license_type_fkey/.test(error.message)) {
+      throw new Error('Esa licencia ya no existe en el gestor de filtros: elige otra. No se guardó ningún cambio.')
+    }
     throw new Error(error.message)
   }
   return data
@@ -134,7 +146,7 @@ function mustTaxon({ data, error }, kind) {
     if (error.code === '23503') {
       throw new Error(kind === 'category'
         ? 'Esta categoría tiene productos: muévelos a otra categoría (o desactívala) antes de borrarla.'
-        : 'Este registro está en uso y no se puede borrar.')
+        : 'Hay productos que lo usan: cámbialos antes de borrarlo (o desactívalo).')
     }
     throw new Error(error.message)
   }
@@ -279,7 +291,7 @@ export function createAdminApi(client = supabase, deps = {}) {
      * @param {object} current  fila tal como está en la base (para saber desde qué estado se cambia)
      */
     async saveProduct(id, patch, current = {}) {
-      const row = { ...toPatch(patch), admin_edited: true }
+      const row = { ...toPatch(patch), ...codePatch(patch, current), admin_edited: true }
       const status = patch.status
       if (status && STATUSES.includes(status)) {
         row.status = status
@@ -325,7 +337,7 @@ export function createAdminApi(client = supabase, deps = {}) {
         const errors = validateForPublish({ ...form, ...patch })
         if (errors.length) throw new ValidationError(errors)
       }
-      const code = String(form.code ?? '').trim()
+      const code = cleanProductCode(form.code)
       const row = {
         ...patch,
         ...(code ? { code } : {}),
@@ -350,6 +362,7 @@ export function createAdminApi(client = supabase, deps = {}) {
       if (errors.length) throw new ValidationError(errors)
       const saved = must(await table().update({
         ...patch,
+        ...codePatch(product, current),
         admin_edited: true,
         status: 'published',
         published_at: product.published_at ?? new Date().toISOString(),
@@ -740,10 +753,11 @@ export function createAdminApi(client = supabase, deps = {}) {
       return mustTaxon(await client.from(TAXON_TABLES[kind]).insert(parsed.value).select('*').single(), kind)
     },
 
-    /** Edita nombre, slug, orden, activo (y padre o grupo). Cambiar el slug de una categoría arrastra a sus productos. */
+    /** Edita nombre, orden, activo (y padre o grupo). El slug no cambia nunca: lo usan los productos, filtros y enlaces. */
     async updateTaxon(kind, id, form) {
       const parsed = parseTaxonForm(kind, form)
       if (!parsed.ok) throw new ValidationError(parsed.errors)
+      delete parsed.value.slug
       // la imagen de una categoría se cambia solo con uploadCategoryImage / removeCategoryImage (nunca con un valor viejo)
       if (kind === 'category') delete parsed.value.image_url
       return mustTaxon(await client.from(TAXON_TABLES[kind]).update(parsed.value).eq('id', id).select('*').single(), kind)

@@ -6,6 +6,7 @@ import { useLocale } from '../../lib/locale.jsx'
 import LoadingFace from '../catalog/LoadingFace.jsx'
 import { useAdminApi } from './adminApi.js'
 import { useTaxonomy } from './taxonomy.jsx'
+import { notifyTaxonomyChanged } from '../../lib/taxonomyRefresh.js'
 import { parseTaxonForm, taxonName } from '../../shared/taxonomy.js'
 import CategoryImageField from './CategoryImageField.jsx'
 
@@ -40,7 +41,7 @@ function Field({ label, hint, children, className = '' }) {
 }
 
 /** Formulario de alta o edición (mismo para los tres tipos; cambian los campos extra). */
-function TaxonForm({ kind, initial, categories, groups, onSubmit, onCancel, submitLabel, label, onRemoveImage }) {
+function TaxonForm({ kind, existing = false, initial, categories, groups, onSubmit, onCancel, submitLabel, label, onRemoveImage }) {
   const { t } = useLocale()
   const listId = useId()
   const [form, setForm] = useState(initial)
@@ -86,8 +87,8 @@ function TaxonForm({ kind, initial, categories, groups, onSubmit, onCancel, subm
         <Field label={t('admin.taxonomy.field.nameEn')}>
           <input className="vv-input" maxLength={80} value={form.name_en} onChange={set('name_en')} />
         </Field>
-        <Field label={t('admin.taxonomy.field.slug')} hint={t('admin.taxonomy.field.slugHint')}>
-          <input className="vv-input font-mono" maxLength={80} autoComplete="off" value={form.slug} onChange={set('slug')} />
+        <Field label={t('admin.taxonomy.field.slug')} hint={t(existing ? 'admin.taxonomy.field.slugLocked' : 'admin.taxonomy.field.slugHint')}>
+          <input readOnly={existing} className={`vv-input font-mono ${existing ? 'cursor-default !bg-[var(--color-navy-tint)]' : ''}`} maxLength={80} autoComplete="off" value={form.slug} onChange={set('slug')} />
         </Field>
         <Field label={t('admin.taxonomy.field.order')}>
           <input className="vv-input font-mono" type="number" min="0" inputMode="numeric" value={form.sort_order} onChange={set('sort_order')} />
@@ -103,6 +104,7 @@ function TaxonForm({ kind, initial, categories, groups, onSubmit, onCancel, subm
           {t('admin.taxonomy.field.active')}
         </label>
       </div>
+      {existing && <p className="text-sm text-muted">{t('admin.taxonomy.renameHint')}</p>}
       {kind === 'category' && (
         <CategoryImageField
           slug={form.slug}
@@ -186,6 +188,7 @@ function TaxonRow({ kind, row, parentName, categories, groups, onSaved, onNotice
         <div className="mt-3 pt-3" style={{ borderTop: 'var(--border-hard)' }}>
           <TaxonForm
             kind={kind}
+            existing
             initial={formOf(kind, row)}
             categories={categories}
             groups={groups}
@@ -215,6 +218,11 @@ export default function TaxonomyAdmin() {
   const api = useAdminApi()
   const { t } = useLocale()
   const taxonomy = useTaxonomy()
+  // el panel y la tienda (menú, filtros, tarjetas) vuelven a leer la base tras cada cambio
+  const reload = async () => {
+    await taxonomy.reload()
+    notifyTaxonomyChanged()
+  }
   const [kind, setKind] = useState('category')
   const [parent, setParent] = useState('')
   const [notice, setNotice] = useState(null)
@@ -275,12 +283,12 @@ export default function TaxonomyAdmin() {
                 await api.uploadCategoryImage(created, file)
               } catch (err) {
                 // la categoría ya existe: se avisa y la imagen se puede subir al editarla
-                await taxonomy.reload()
+                await reload()
                 setFormKey((n) => n + 1)
                 throw new Error(t('admin.categories.image.createdWithoutImage', { name: created?.name_es ?? form.name_es, message: t(err.message, null, err.message) }))
               }
             }
-            await taxonomy.reload()
+            await reload()
             setFormKey((n) => n + 1)
             setNotice(t('admin.taxonomy.created', { name: created?.name_es ?? form.name_es }))
           }}
@@ -312,7 +320,7 @@ export default function TaxonomyAdmin() {
               parentName={kind === 'subcategory' ? nameOfCategory(row.category_id) : null}
               categories={categories}
               groups={groups}
-              onSaved={taxonomy.reload}
+              onSaved={reload}
               onNotice={setNotice}
             />
           ))}

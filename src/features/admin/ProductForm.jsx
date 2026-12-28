@@ -5,15 +5,16 @@
 // licencia y epoca); en "Filtros adicionales" solo se eligen los demás.
 import { createContext, useContext, useEffect, useState } from 'react'
 import { TAG_LABELS } from '../catalog/Badges.jsx'
-import { LICENSE_LABEL_KEYS, LICENSE_TYPES, isOriginalFor, licenseOf } from '../../shared/license.js'
+import { isOriginalFor, licenseOf } from '../../shared/license.js'
 import { useLocale } from '../../lib/locale.jsx'
 import ComplementarySelector from './ComplementarySelector.jsx'
 import { useTaxonomy } from './taxonomy.jsx'
 import BadgeBuilder from './BadgeBuilder.jsx'
 import { isBadVideoUrl } from '../../shared/video.js'
+import { isProductCode } from '../../shared/productCode.js'
 import {
   DEFAULT_PRODUCT_TYPE, PRODUCT_TYPES, PRODUCT_TYPE_KEYS, categoryOptions, groupFilters, isBuiltinFilter,
-  subcategoryOptions, syncBuiltinFilters, taxonName,
+  licenseFilters, licenseName, licenseOptions, subcategoryOptions, syncBuiltinFilters, taxonName,
 } from '../../shared/taxonomy.js'
 
 const WARNING_LABELS = {
@@ -200,25 +201,36 @@ function CourtesyToggle({ value, onChange, inputClass }) {
   )
 }
 
-/** Código del producto: siempre de solo lectura (lo genera la base y no cambia nunca). */
-export function CodeField({ value, isNew = false }) {
+/**
+ * Código del producto. Al crear (`onChange`) llega generado y se puede cambiar por otro de 8 dígitos.
+ * En un producto que ya existe es de solo lectura: el trigger products_lock_code de la base no deja cambiarlo.
+ */
+export function CodeField({ value, isNew = false, savedCode, onChange }) {
   const { t } = useLocale()
   const compact = useContext(CompactContext)
+  const invalid = !!onChange && value != null && value !== savedCode && !isProductCode(value)
+  const hint = invalid
+    ? <span role="alert" className="font-bold text-navy">{t('admin.code.invalid')}</span>
+    : t(isNew ? 'admin.code.auto' : 'admin.code.edit')
   return (
-    <Field label={t('admin.code.label')} span={4} hint={t(isNew ? 'admin.code.auto' : 'admin.code.locked')}>
+    <Field label={t('admin.code.label')} span={4} hint={hint}>
       <input
         type="text"
-        readOnly
+        readOnly={!onChange}
+        onChange={onChange && ((e) => onChange(e.target.value.toUpperCase()))}
+        autoCapitalize="characters"
+        autoComplete="off"
+        aria-invalid={invalid || undefined}
         value={value ?? ''}
         placeholder={isNew ? t('admin.code.pending') : undefined}
-        className={`vv-input ${compact ? 'vv-input-compact' : ''} cursor-default !bg-[var(--color-navy-tint)] font-mono`}
+        className={`vv-input ${compact ? 'vv-input-compact' : ''} ${onChange ? '' : 'cursor-default !bg-[var(--color-navy-tint)]'} font-mono`}
       />
     </Field>
   )
 }
 
-export default function ProductForm({ value, onChange, errors = [], compact = false }) {
-  const { t } = useLocale()
+export default function ProductForm({ value, onChange, errors = [], compact = false, onCodeChange, savedCode }) {
+  const { t, lang } = useLocale()
   const taxonomy = useTaxonomy()
   const filters = taxonomy.filters ?? []
   // Todo cambio pasa por aquí: etiquetas, licencia y época arrastran sus filtros incorporados.
@@ -253,6 +265,8 @@ export default function ProductForm({ value, onChange, errors = [], compact = fa
   const variants = value.variants ?? []
   const badVideo = isBadVideoUrl(value.video_url)
   const license = licenseOf(value) ?? ''
+  const activeLicenses = licenseFilters(filters)
+  const retiredLicense = activeLicenses.length && !activeLicenses.some((f) => f.slug === license) ? license : null
   const gap = compact ? 'gap-2' : 'gap-3'
 
   const tagSummary = [String(value.condition ?? '').trim(), ...tags.map((tag) => TAG_LABELS[tag] ?? tag)].filter(Boolean).join(' · ')
@@ -275,7 +289,7 @@ export default function ProductForm({ value, onChange, errors = [], compact = fa
 
       <div className={`grid sm:grid-cols-12 ${gap}`}>
         {/* Fila 1: código, categoría, subcategoría */}
-        <CodeField value={value.code} isNew={!value.id} />
+        <CodeField value={value.code} isNew={!value.id} savedCode={savedCode} onChange={onCodeChange} />
         <Field label={t('admin.category.label')} span={4}>
           {/* Cambiar de categoría limpia la subcategoría (pertenece a la anterior) */}
           <select value={value.category ?? ''} onChange={(e) => set({ category: e.target.value, subcategory_id: null })} className={inputClass}>
@@ -328,7 +342,12 @@ export default function ProductForm({ value, onChange, errors = [], compact = fa
             className={inputClass}
           >
             <option value="">{t('admin.license.none')}</option>
-            {LICENSE_TYPES.map((type) => <option key={type} value={type}>{t(LICENSE_LABEL_KEYS[type])}</option>)}
+            {/* Las del gestor de filtros; un valor que ya no está ahí se conserva, marcado, hasta que se elija otro */}
+            {licenseOptions(filters, license).map((slug) => (
+              <option key={slug} value={slug}>
+                {licenseName(t, slug, filters, lang)}{retiredLicense === slug ? ` ${t('admin.license.retired')}` : ''}
+              </option>
+            ))}
           </select>
         </Field>
         <Field label="Época" span={4}>

@@ -156,7 +156,7 @@ export default function ReviewQueue() {
     setBusy(true)
     setMessage(null)
     try {
-      const { images: added, md5s } = await uploadExtra(api, form.code || current.code, fileList, (i, n) => setNotice(t('admin.photos.uploading', { i: i + 1, n })))
+      const { images: added, md5s } = await uploadExtra(api, current.code, fileList, (i, n) => setNotice(t('admin.photos.uploading', { i: i + 1, n })))
       sessionUploads.current = [...sessionUploads.current, ...added]
       setForm((f) => ({
         ...f,
@@ -322,7 +322,7 @@ export default function ReviewQueue() {
         </section>
 
         <section aria-label="Datos del producto">
-          <ProductForm compact value={form} onChange={setForm} errors={message ? errors : []} />
+          <ProductForm compact value={form} onChange={setForm} savedCode={current?.code} onCodeChange={(code) => setForm((f) => ({ ...f, code }))} errors={message ? errors : []} />
           {message && !errors.length && <p role="alert" className="mt-3 font-bold">{message}</p>}
           {/* Acciones siempre a mano: fija abajo en móvil, pegada al pie de la columna en escritorio */}
           <div className="fixed inset-x-0 bottom-0 z-20 flex gap-2 border-t-4 border-navy bg-surface p-3 lg:sticky lg:inset-x-auto lg:mt-3 lg:px-0" data-testid="review-actions">

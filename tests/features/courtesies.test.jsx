@@ -51,6 +51,23 @@ describe('/politicas#cortesias', () => {
     Element.prototype.scrollIntoView = before
   })
 
+  it('la lupa abre la foto en el visor y se cierra con × y Escape; sin foto no hay lupa', async () => {
+    open('/politicas#cortesias')
+    const [withPhoto, without] = await screen.findAllByTestId('courtesy-card', {}, { timeout: 5000 })
+    const zoom = within(withPhoto).getByRole('button', { name: 'Ampliar imagen de Mica protectora' })
+    expect(within(without).queryByRole('button')).toBeNull()
+    await userEvent.click(zoom)
+    const viewer = screen.getByTestId('image-viewer')
+    expect(within(viewer).getByRole('img')).toHaveAttribute('src', 'https://x.test/m.webp')
+    await userEvent.click(within(viewer).getByRole('button', { name: 'Cerrar imagen ampliada' }))
+    expect(screen.queryByTestId('image-viewer')).toBeNull()
+    await userEvent.click(zoom)
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByTestId('image-viewer')).toBeNull()
+    fireEvent.error(withPhoto.querySelector('img'))
+    expect(within(withPhoto).queryByRole('button')).toBeNull()
+  })
+
   it('una foto que ya no existe pasa a la carita, sin imagen rota', async () => {
     open('/politicas#cortesias')
     const card = (await screen.findAllByTestId('courtesy-card', {}, { timeout: 5000 }))[0]

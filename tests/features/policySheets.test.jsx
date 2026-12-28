@@ -38,29 +38,27 @@ describe('Reglas de las láminas', () => {
 })
 
 describe('/politicas con láminas', () => {
-  it('muestra la lámina de la pestaña a todo el ancho y pliega el texto, que sigue en la página', async () => {
+  it('muestra solo la lámina, a todo el ancho y con su alt: ni texto ni desplegables', async () => {
     open('#preventas')
     const img = within(await panel()).getByRole('img', { name: 'Políticas de preventa' })
     expect(img).toHaveAttribute('src', '/images/politicas/Politicas%20de%20preventa%20.webp')
     expect(img).toHaveClass('w-full', 'h-auto', 'object-contain')
     expect(screen.getAllByTestId('policy-sheet')).toHaveLength(1)
-    const text = screen.getByTestId('policy-text')
-    expect(text).not.toHaveAttribute('open')
-    expect(text).toHaveTextContent('pago total')
+    expect(img).toHaveAttribute('alt')
+    expect(screen.getByRole('tabpanel')).not.toHaveTextContent('pago total')
+    expect(screen.getByRole('tabpanel').querySelector('details, h3')).toBeNull()
   })
 
   it('sin lámina activa la sección se lee directo en texto', async () => {
     open('#garantia')
     expect(await panel()).toHaveTextContent('5 días')
     expect(screen.queryByTestId('policy-sheet')).toBeNull()
-    expect(screen.queryByTestId('policy-text')).toBeNull()
   })
 
   it('si la imagen no carga, vuelve el texto', async () => {
     open('#preventas')
     fireEvent.error(within(await panel()).getByRole('img', { name: 'Políticas de preventa' }))
     expect(screen.queryByTestId('policy-sheet')).toBeNull()
-    expect(screen.queryByTestId('policy-text')).toBeNull()
     expect(screen.getByRole('tabpanel')).toHaveTextContent('pago total')
   })
 
@@ -75,12 +73,19 @@ describe('/politicas con láminas', () => {
   it.each([
     ['#pagos', 'Lima gratis', 'pagos'], ['#metodos-pago', 'Lima gratis', 'pagos'],
     ['#privacidad', 'Términos legales', 'privacidad'],
-  ])('%s abre su pestaña con el texto desplegado y el ancla en su bloque', async (hash, tab, id) => {
-    const { container } = open(hash)
-    await panel()
-    expect(screen.getByRole('tab', { name: tab })).toHaveAttribute('aria-selected', 'true')
-    expect(screen.getByTestId('policy-text')).toHaveAttribute('open')
-    expect(screen.getByTestId('policy-text')).toContainElement(container.querySelector(`#${id}`))
+  ])('%s abre su pestaña con la lámina y baja a ella', async (hash, tab, id) => {
+    const scroll = vi.fn()
+    const before = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = scroll
+    try {
+      const { container } = open(hash)
+      expect(within(await panel()).getAllByTestId('policy-sheet')).toHaveLength(1)
+      expect(screen.getByRole('tab', { name: tab })).toHaveAttribute('aria-selected', 'true')
+      expect(container.querySelector(`#${id}`)).toBeNull()
+      await waitFor(() => expect(scroll.mock.contexts).toContain(screen.getByRole('tablist')))
+    } finally {
+      Element.prototype.scrollIntoView = before
+    }
   })
 
   it('#guia, #cambios y sus otros nombres siguen existiendo', async () => {

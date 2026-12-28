@@ -31,8 +31,8 @@ describe('Home', () => {
   it('cambiar un filtro actualiza la URL y la grilla', async () => {
     renderApp('/')
     const aside = screen.getByRole('complementary', { name: 'Filtros' })
-    await userEvent.click(within(aside).getByRole('radio', { name: 'Réplicas' }))
-    expect(screen.getByTestId('location').textContent).toMatch(/orig=replica/)
+    await userEvent.click(within(aside).getByRole('radio', { name: 'Remasterizados' }))
+    expect(screen.getByTestId('location').textContent).toMatch(/orig=remasterizado/)
     for (const code of cardCodes()) expect(PRODUCTS.find((p) => p.code === code).is_original).toBe(false)
   })
 

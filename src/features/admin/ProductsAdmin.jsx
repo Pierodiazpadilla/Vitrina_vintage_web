@@ -12,6 +12,7 @@ import ProductForm from './ProductForm.jsx'
 import { Sticker } from '../catalog/Badges.jsx'
 import { courtesyForm } from '../../shared/courtesies.js'
 import LoadingFace from '../catalog/LoadingFace.jsx'
+import { cleanProductCode, isProductCode } from '../../shared/productCode.js'
 import { money } from '../catalog/productActions.js'
 
 const STATUS = { draft: 'Borrador', published: 'Publicado', sold: 'Vendido', hidden: 'Oculto' }
@@ -55,7 +56,7 @@ function Row({ row, api, onUpdated, onDeleted, onCreated }) {
     setAdding(true)
     setBusy(true)
     try {
-      const { images, md5s } = await uploadExtra(api, editing.code || row.code, list, (i, n) => setUploading(`Subiendo foto ${i + 1} de ${n}…`))
+      const { images, md5s } = await uploadExtra(api, row.code, list, (i, n) => setUploading(`Subiendo foto ${i + 1} de ${n}…`))
       sessionUploads.current = [...sessionUploads.current, ...images]
       setEditing((e) => ({
         ...e,
@@ -112,6 +113,10 @@ function Row({ row, api, onUpdated, onDeleted, onCreated }) {
 
   async function save() {
     setNotice(null)
+    // con el producto ya publicado, su enlace /p/código puede estar compartido
+    const code = cleanProductCode(editing.code)
+    if (row.status !== 'draft' && editing.code !== row.code && isProductCode(code)
+      && !window.confirm(t('admin.code.confirmChange', { from: row.code, to: code }))) return
     if (!(await run(() => api.saveProduct(row.id, editing, row)))) return
     const orphans = removedImages(sessionUploads.current, editing.images ?? [])
     sessionUploads.current = []
@@ -225,7 +230,7 @@ function Row({ row, api, onUpdated, onDeleted, onCreated }) {
               {STATUSES.map((k) => <option key={k} value={k}>{STATUS[k]}</option>)}
             </select>
           </label>
-          <ProductForm value={editing} onChange={setEditing} />
+          <ProductForm value={editing} onChange={setEditing} savedCode={row.code} onCodeChange={(code) => setEditing((e) => ({ ...e, code }))} />
           <button
             type="button"
             disabled={busy}

@@ -12,7 +12,10 @@ import Gallery from './Gallery.jsx'
 import VariantPicker from './VariantPicker.jsx'
 import { useLocale } from '../../lib/locale.jsx'
 import { categoryLabel } from '../../shared/labels.js'
-import { LICENSE_LABEL_KEYS, licenseOf } from '../../shared/license.js'
+import { useCategoryList } from '../../lib/categories.js'
+import { useLicenseFilters } from '../../lib/licenseFilters.js'
+import { licenseOf } from '../../shared/license.js'
+import { licenseName } from '../../shared/taxonomy.js'
 import { productHead } from '../../shared/seo.js'
 import { useHead } from '../../lib/useHead.js'
 import RelatedProducts from './RelatedProducts.jsx'
@@ -70,7 +73,8 @@ function AddButton({ product, variant, needsVariant, onLeave }) {
 /** `modal`: la misma ficha dentro de la vista rápida (sin "volver"). */
 export default function ProductDetail({ product, modal = false, titleId, onLeave }) {
   const [variant, setVariant] = useState(null)
-  const { t, text } = useLocale()
+  const { t, text, lang } = useLocale()
+  const licenses = useLicenseFilters()
   const title = text(product, 'title')
   useHead(productHead(product, title))
   const Title = modal ? 'h2' : 'h1'
@@ -79,11 +83,12 @@ export default function ProductDetail({ product, modal = false, titleId, onLeave
   const sold = product.status === 'sold'
   const includes = splitExtras(text(product, 'extras'))
   const license = licenseOf(product)
+  const categories = useCategoryList()
 
   const facts = [
     [t('fact.code'), product.code],
-    [t('fact.category'), product.category ? categoryLabel(t, product.category) : null],
-    [t('fact.license'), license ? t(LICENSE_LABEL_KEYS[license]) : null],
+    [t('fact.category'), product.category ? categoryLabel(t, product.category, categories, lang) : null],
+    [t('fact.license'), license ? licenseName(t, license, licenses, lang) : null],
     [t('fact.editorial'), product.editorial],
     [t('fact.year'), product.year],
     [t('fact.weight'), product.weight],

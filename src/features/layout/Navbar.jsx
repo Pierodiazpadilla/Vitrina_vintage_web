@@ -247,9 +247,10 @@ function MobileMenu({ onClose }) {
   const location = useLocation()
   const collections = useCollections()
   const promo = usePromoLabel()
-  const row = 'flex min-h-[48px] items-center rounded-[3px] px-3 text-base font-bold uppercase text-navy hover:bg-[var(--color-primary-tint)] aria-[current=page]:bg-navy aria-[current=page]:text-card'
-  const item = (to, label, active) => (
-    <li key={to}><Link to={to} onClick={onClose} aria-current={active ? 'page' : undefined} className={row}>{label}</Link></li>
+  const row = 'flex min-h-[48px] items-center rounded-[3px] px-3 text-base font-bold text-navy hover:bg-[var(--color-primary-tint)] aria-[current=page]:bg-navy aria-[current=page]:text-card'
+  // las colecciones se muestran como las escribió el dueño en el gestor, sin forzar mayúsculas
+  const item = (to, label, active, caps = 'uppercase') => (
+    <li key={to}><Link to={to} onClick={onClose} aria-current={active ? 'page' : undefined} className={`${row} ${caps}`}>{label}</Link></li>
   )
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape') onClose() }
@@ -264,7 +265,7 @@ function MobileMenu({ onClose }) {
       </ul>
       <p className="mt-3 px-3 font-display text-[11px] text-muted">{t('nav.collections')}</p>
       <ul className="mt-1 grid grid-cols-2 gap-0.5">
-        {collections.map((c) => item(navHref(c), c.label, isActive(c, location)))}
+        {collections.map((c) => item(navHref(c), c.label, isActive(c, location), ''))}
       </ul>
       {promo && (
         <ul className="mt-3 space-y-0.5 pt-3" style={{ borderTop: 'var(--border-hard)' }}>

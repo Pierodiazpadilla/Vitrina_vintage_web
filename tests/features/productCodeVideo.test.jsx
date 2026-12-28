@@ -30,22 +30,57 @@ async function newProduct(api) {
 }
 
 describe('Código en Nuevo producto', () => {
-  it('se ve apenas abre la página, en solo lectura y con su nota', async () => {
+  it('se ve apenas abre la página, editable y con su nota', async () => {
     renderAdmin('/admin/catalogo/nuevo', { api: fakeApi() })
     await screen.findByTestId('file-input', {}, { timeout: 5000 })
     await waitFor(() => expect(codeField()).toHaveValue('10000007'))
-    expect(codeField()).toHaveAttribute('readonly')
-    expect(screen.getByText('Generado automáticamente (8 dígitos, no editable)')).toBeInTheDocument()
+    expect(codeField()).not.toHaveAttribute('readonly')
+    expect(screen.getByText('Generado automáticamente (puedes escribir otro: letras, números y guiones)')).toBeInTheDocument()
   })
 
-  it('en el formulario tampoco se puede escribir, y se guarda el mismo código', async () => {
+  it('sin tocarlo se guarda el generado, sin consultar duplicados de más', async () => {
     const api = fakeApi()
     await newProduct(api)
-    await userEvent.type(codeField(), 'ABC')
-    expect(codeField()).toHaveValue('10000007')
+    api.findDuplicates.mockClear()
     await userEvent.click(screen.getByRole('button', { name: 'Guardar borrador' }))
     await waitFor(() => expect(api.createProduct).toHaveBeenCalledWith(expect.objectContaining({ code: '10000007' }), 'draft'))
     expect(api.uploadImages.mock.calls[0][0]).toBe('10000007')
+    expect(api.findDuplicates).not.toHaveBeenCalled()
+  })
+
+  const retype = async (text) => {
+    await userEvent.clear(codeField())
+    if (text) await userEvent.type(codeField(), text)
+  }
+  const saveDraft = () => userEvent.click(screen.getByRole('button', { name: 'Guardar borrador' }))
+
+  it('se puede cambiar: recorta espacios y crea el producto y sus fotos con ese código', async () => {
+    const api = fakeApi()
+    await newProduct(api)
+    await retype(' 20001234 ')
+    await saveDraft()
+    await waitFor(() => expect(api.createProduct).toHaveBeenCalledWith(expect.objectContaining({ code: '20001234' }), 'draft'))
+    expect(api.uploadImages.mock.calls[0][0]).toBe('20001234')
+  })
+
+  it.each(['', 'AB', 'DB 1082', 'DB_1', 'DB--1'])('«%s» no es válido: avisa y no guarda', async (text) => {
+    const api = fakeApi()
+    await newProduct(api)
+    await retype(text)
+    expect(codeField()).toHaveAttribute('aria-invalid', 'true')
+    await saveDraft()
+    expect(screen.getAllByText('El código admite de 3 a 32 letras, números o guiones, sin espacios ni símbolos.').length).toBeGreaterThan(1)
+    expect(api.uploadImages).not.toHaveBeenCalled()
+    expect(api.createProduct).not.toHaveBeenCalled()
+  })
+
+  it('un código repetido se avisa antes de subir las fotos', async () => {
+    const api = fakeApi({ findDuplicates: vi.fn(async ({ code }) => (code === '20001234' ? [draftRow({ code })] : [])) })
+    await newProduct(api)
+    await retype('20001234')
+    await saveDraft()
+    expect(await screen.findByText('Ya existe otro producto con el código 20001234. Escribe uno distinto.')).toBeInTheDocument()
+    expect(api.uploadImages).not.toHaveBeenCalled()
   })
 
   it('tras guardar pide otro código para el siguiente producto', async () => {
@@ -72,17 +107,69 @@ describe('Código en Nuevo producto', () => {
 })
 
 describe('Código al editar', () => {
-  it.each(['DB1082', '10000007'])('Editar producto: %s en solo lectura', async (code) => {
-    renderAdmin('/admin/catalogo/productos', { api: fakeApi({ listAll: vi.fn(async () => [draftRow({ code, status: 'published' })]) }) })
+  const open = async (status, code = 'DB1082') => {
+    const api = fakeApi({ listAll: vi.fn(async () => [draftRow({ code, status })]) })
+    renderAdmin('/admin/catalogo/productos', { api })
     const row = await screen.findByTestId(`row-${code}`, {}, { timeout: 5000 })
     await userEvent.click(within(row).getByRole('button', { name: 'Editar' }))
-    expect(codeField()).toHaveValue(code)
-    expect(codeField()).toHaveAttribute('readonly')
+    return api
+  }
+  const save = () => userEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+  const retype = async (text) => {
+    await userEvent.clear(codeField())
+    await userEvent.type(codeField(), text)
+  }
+  afterEach(() => vi.restoreAllMocks())
+
+  it('borrador: se cambia sin confirmación y queda en mayúsculas', async () => {
+    const confirm = vi.spyOn(window, 'confirm')
+    const api = await open('draft')
+    await retype('vr-2001')
+    await save()
+    await waitFor(() => expect(api.saveProduct).toHaveBeenCalledWith('id-DB1082', expect.objectContaining({ code: 'VR-2001' }), expect.objectContaining({ code: 'DB1082' })))
+    expect(confirm).not.toHaveBeenCalled()
   })
 
-  it('Revisión rápida: solo lectura, también para un TMP- antiguo', async () => {
-    renderAdmin('/admin/catalogo/revision', { api: fakeApi({ listDrafts: vi.fn(async () => [draftRow({ code: 'TMP-3F9A1C2B' })]) }) })
-    expect(await screen.findByRole('textbox', { name: /Código/ }, { timeout: 5000 })).toHaveAttribute('readonly')
+  it('publicado: pide confirmación con las consecuencias; al cancelar no guarda', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
+    const api = await open('published')
+    await retype('VR-2001')
+    await save()
+    expect(confirm.mock.calls[0][0]).toMatch(/\/p\/DB1082 dejará de funcionar.*carritos.*pedidos anteriores conservan/)
+    expect(api.saveProduct).not.toHaveBeenCalled()
+    await save()
+    await waitFor(() => expect(api.saveProduct).toHaveBeenCalledTimes(1))
+  })
+
+  it('un código antiguo con otro formato no se marca como error ni pide confirmación si no se toca', async () => {
+    const confirm = vi.spyOn(window, 'confirm')
+    const api = await open('published', 'COD. PK1500')
+    expect(codeField()).not.toHaveAttribute('aria-invalid')
+    await save()
+    await waitFor(() => expect(api.saveProduct).toHaveBeenCalled())
+    expect(confirm).not.toHaveBeenCalled()
+  })
+
+  it('Revisión rápida: también se puede cambiar', async () => {
+    const api = fakeApi({ listDrafts: vi.fn(async () => [draftRow({ code: 'TMP-3F9A1C2B', license_type: 'original' })]) })
+    renderAdmin('/admin/catalogo/revision', { api })
+    await screen.findByRole('textbox', { name: /Código/ }, { timeout: 5000 })
+    await retype('DB-77')
+    await userEvent.click(screen.getByRole('button', { name: 'Aprobar y siguiente' }))
+    await waitFor(() => expect(api.publish).toHaveBeenCalledWith('id-TMP-3F9A1C2B', expect.objectContaining({ code: 'DB-77' }), expect.objectContaining({ code: 'TMP-3F9A1C2B' })))
+  })
+})
+
+describe('adminApi: errores de la base en español', () => {
+  const failing = (error) => createAdminApi({ from: () => {
+    const chain = new Proxy({}, { get: (_t, prop) => (prop === 'then' ? (ok) => Promise.resolve({ data: null, error }).then(ok) : () => chain) })
+    return chain
+  } })
+  it('23505 → código repetido; licencia que ya no existe → lo explica', async () => {
+    await expect(failing({ code: '23505', message: 'duplicate key' }).createProduct({ title: 'x', code: '20001234' }))
+      .rejects.toThrow('Ya existe otro producto con ese código.')
+    await expect(failing({ code: '23503', message: 'violates foreign key constraint "products_license_type_fkey"' }).createProduct({ title: 'x', license_type: 'edicion' }))
+      .rejects.toThrow('ya no existe en el gestor')
   })
 })
 
@@ -96,16 +183,28 @@ describe('adminApi: código y video', () => {
   }
   const row = draftRow({ license_type: 'original' })
 
-  it('ningún UPDATE lleva el código, aunque el formulario lo traiga cambiado', async () => {
+  it('el UPDATE lleva el código solo si cambió, limpio y válido', async () => {
     const c = client()
     const api = createAdminApi(c)
-    await api.saveProduct('x', { ...row, code: 'OTRO' }, row)
-    await api.publish('x', { ...row, code: 'OTRO' })
-    expect(c.sent.map(([op]) => op)).toEqual(['update', 'update'])
-    for (const [, patch] of c.sent) {
+    await api.saveProduct('x', { ...row, code: ' otro-1 ' }, row)
+    await api.publish('x', { ...row, code: 'OTRO-1' }, row)
+    expect(c.sent.map(([, patch]) => patch.code)).toEqual(['OTRO-1', 'OTRO-1'])
+    await expect(api.saveProduct('x', { ...row, code: 'A B' }, row)).rejects.toThrow('sin espacios')
+    expect(c.sent).toHaveLength(2)
+    const old = { ...row, code: '(COD. VR1679)' }
+    await api.saveProduct('x', old, old)
+    await api.publish('x', row, row)
+    for (const [, patch] of c.sent.slice(2)) {
       expect(patch).not.toHaveProperty('code')
       expect(patch).not.toHaveProperty('code_is_temp')
     }
+  })
+
+  it('editar en el gestor nunca manda el slug', async () => {
+    const c = client()
+    await createAdminApi(c).updateTaxon('category', 'c1', { name_es: 'DRAGON BALL', slug: 'otro', sort_order: '3' })
+    expect(c.sent[0][1]).toMatchObject({ name_es: 'DRAGON BALL', sort_order: 3 })
+    expect(c.sent[0][1]).not.toHaveProperty('slug')
   })
 
   it('crear: manda el código generado, o ninguno si no lo hay', async () => {

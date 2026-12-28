@@ -11,6 +11,7 @@ import { usePolicyImages } from '../../lib/policyImages.js'
 import { sectionOfImage } from '../../shared/policyImages.js'
 import { useLocale } from '../../lib/locale.jsx'
 import { IconWhatsApp } from '../layout/icons.jsx'
+import LoadingFace from '../catalog/LoadingFace.jsx'
 
 /**
  * Enlaces directos a un punto de la guía (footer): #ancla → pestaña y posición de su bloque en content.js.
@@ -26,28 +27,6 @@ export const POLICY_ANCHORS = {
 /** Otros nombres que abren el mismo punto. */
 export const POLICY_ALIASES = { 'guia-compra': 'guia', 'metodos-pago': 'pagos', 'cambios-devoluciones': 'cambios' }
 
-/** Texto completo de la pestaña. Con lámina queda plegado debajo; sin lámina se lee directo. */
-function PolicyText({ folded, defaultOpen, children }) {
-  const { t } = useLocale()
-  const [open, setOpen] = useState(defaultOpen)
-  if (!folded) return children
-  return (
-    <details
-      open={open}
-      onToggle={(e) => setOpen(e.currentTarget.open)}
-      className="mt-6 pt-2"
-      style={{ borderTop: 'var(--border-hard)' }}
-      data-testid="policy-text"
-    >
-      <summary className="flex min-h-[44px] cursor-pointer items-center gap-2 font-title font-bold text-primary-dark">
-        <span aria-hidden="true" className="font-mono">{open ? '−' : '+'}</span>
-        {t('policies.fullText')}
-      </summary>
-      {children}
-    </details>
-  )
-}
-
 export default function PoliciesPage() {
   const { hash, state, key } = useLocation()
   const navigate = useNavigate()
@@ -62,9 +41,13 @@ export default function PoliciesPage() {
   const active = fromHash >= 0 ? fromHash : 0
   const tab = POLICY_TABS[active]
   const [failed, setFailed] = useState([])
-  const sheets = usePolicyImages().filter((p) => !failed.includes(p.image_url))
+  const { images, loading } = usePolicyImages()
+  const sheets = images.filter((p) => !failed.includes(p.image_url))
   const general = sheets.filter((p) => !sectionOfImage(p))
   const own = sheets.filter((p) => sectionOfImage(p) === tab.id)
+  // Con lámina se muestra solo la imagen; el texto de content.js queda para las pestañas que no la tienen
+  // (o si no carga), para no dejar ninguna en blanco.
+  const waiting = loading && !own.length
   const onSheetError = (p) => setFailed((l) => [...l, p.image_url])
 
   useHead({ ...POLICIES_HEAD, title: `${t('policies.docTitle')} — ${BRAND.name}` })
@@ -89,11 +72,11 @@ export default function PoliciesPage() {
   useEffect(() => {
     if (fromHash < 0 || picked || touched.current) return undefined
     const frame = requestAnimationFrame(() => {
-      const target = anchor ? document.getElementById(anchorId) : tabList.current
+      const target = (anchor && document.getElementById(anchorId)) || tabList.current
       target?.scrollIntoView?.({ block: 'start' })
     })
     return () => cancelAnimationFrame(frame)
-  }, [key, fromHash, picked, anchor, anchorId, sheets.length, layout])
+  }, [key, fromHash, picked, anchor, anchorId, sheets.length, loading, layout])
   const onSheetLoad = () => setLayout((n) => n + 1)
 
   const blockId = (tabId, i) => Object.keys(POLICY_ANCHORS).find((id) => POLICY_ANCHORS[id].tab === tabId && POLICY_ANCHORS[id].block === i)
@@ -116,9 +99,7 @@ export default function PoliciesPage() {
     <div className="mx-auto max-w-4xl px-4 py-8">
       <h1 id="guia" className="vv-anchor font-display text-[26px] leading-tight sm:text-[36px]">{t('policies.title')}</h1>
       <hr className="vv-divider my-4 w-24" />
-      <p className="max-w-prose text-[17px] text-muted">
-        {t('policies.intro')}
-      </p>
+      {!own.length && !waiting && <p className="max-w-prose text-[17px] text-muted">{t('policies.intro')}</p>}
       {general.length > 0 && <PolicySheets images={general} onLoad={onSheetLoad} onError={onSheetError} />}
 
       <div
@@ -161,12 +142,10 @@ export default function PoliciesPage() {
       >
         <h2 className="font-title text-2xl font-bold">{tab.label}</h2>
         {own.length > 0 && <PolicySheets key={tab.id} className="-mx-3 sm:mx-0" images={own} onLoad={onSheetLoad} onError={onSheetError} />}
-        {tab.id === 'cortesias' && own.length > 0 && <CourtesyList />}
-        {/* Abierto si el enlace apunta a un bloque del texto, o en inglés (las láminas están en español) */}
-        <PolicyText key={`${key}-${lang}`} folded={own.length > 0} defaultOpen={anchor?.block != null || lang === 'en'}>
-        <p className="mt-2 max-w-prose text-[16px] leading-relaxed">{tab.intro}</p>
-        {tab.id === 'cortesias' && !own.length && <CourtesyList />}
-        <div className="mt-6 space-y-6">
+        {waiting && <LoadingFace />}
+        {!own.length && !waiting && <p className="mt-2 max-w-prose text-[16px] leading-relaxed">{tab.intro}</p>}
+        {tab.id === 'cortesias' && <CourtesyList />}
+        {!own.length && !waiting && <div className="mt-6 space-y-6">
           {tab.blocks.map((b, i) => (
             <div key={b.title} id={blockId(tab.id, i)} className="vv-anchor max-w-prose">
               <h3 className="font-title text-lg font-bold">{b.title}</h3>
@@ -183,8 +162,7 @@ export default function PoliciesPage() {
               )}
             </div>
           ))}
-        </div>
-        </PolicyText>
+        </div>}
       </section>
 
       <a href={waLink(generalMessage(lang))} target="_blank" rel="noopener noreferrer" className="vv-btn vv-btn-primary mt-8">

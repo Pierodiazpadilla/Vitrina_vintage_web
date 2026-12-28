@@ -245,7 +245,7 @@ const COMPLEMENTS = { VR1149: ['VR1663', 'CZ0010', 'VR1111'] }
 
 export const PRODUCTS = ROWS.map((p) => ({
   id: ids[p.code],
-  license_type: p.is_original === true ? 'original' : p.is_original === false ? 'replica' : null,
+  license_type: p.is_original === true ? 'original' : p.is_original === false ? 'remasterizado' : null,
   complementary_product_ids: (COMPLEMENTS[p.code] ?? []).map((code) => ids[code]),
   ...p,
 }))

@@ -42,7 +42,7 @@ describe('filterProducts', () => {
     expect(filterProducts(P, { cat: ['pokemon', 'digimon'] }).every((p) => ['pokemon', 'digimon'].includes(p.category))).toBe(true)
   })
   it('filters original vs replica', () => {
-    expect(filterProducts(P, { orig: 'replica' }).every((p) => p.is_original === false)).toBe(true)
+    expect(filterProducts(P, { orig: 'remasterizado' }).every((p) => p.is_original === false)).toBe(true)
     expect(filterProducts(P, { orig: 'original' }).every((p) => p.is_original === true)).toBe(true)
   })
   it('filters era, tags (all of), preorder and discount', () => {
@@ -99,8 +99,11 @@ describe('URL params', () => {
     expect(filtersFromParams(filtersToParams(g))).toEqual(g)
   })
   it('ignores unknown or invalid values', () => {
-    const f = filtersFromParams(new URLSearchParams('orig=foo&min=abc&sort=bad&utm_source=ig'))
+    const f = filtersFromParams(new URLSearchParams('orig=No%20v%C3%A1lido&min=abc&sort=bad&utm_source=ig'))
     expect(f).toEqual({})
+  })
+  it('acepta cualquier licencia del gestor', () => {
+    expect(filtersFromParams(new URLSearchParams('orig=sin-licencia'))).toEqual({ orig: 'sin-licencia' })
   })
   it('omits empty values', () => {
     expect(filtersToParams({ q: '', cat: [] }).toString()).toBe('')

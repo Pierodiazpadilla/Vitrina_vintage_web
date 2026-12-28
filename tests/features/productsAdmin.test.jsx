@@ -297,7 +297,7 @@ describe('Productos (admin)', () => {
     const api = await setup()
     const row = screen.getByTestId('row-DB1082')
     await userEvent.click(within(row).getByRole('button', { name: 'Editar' }))
-    await userEvent.selectOptions(within(row).getByRole('combobox', { name: 'Licencia (¿Original?)' }), 'replica')
+    await userEvent.selectOptions(within(row).getByRole('combobox', { name: 'Licencia (¿Original?)' }), 'remasterizado')
     const editor = within(row).getByTestId('complements-editor')
     expect(editor).toHaveAttribute('open') // fuera de la revisión rápida se ve abierto
     await userEvent.type(within(editor).getByRole('combobox', { name: 'Buscar producto complementario' }), 'stranger')
@@ -309,6 +309,6 @@ describe('Productos (admin)', () => {
     await userEvent.click(within(row).getByRole('button', { name: 'Guardar cambios' }))
     await waitFor(() => expect(api.saveProduct).toHaveBeenCalled())
     const [, patch] = api.saveProduct.mock.calls[0]
-    expect(patch).toMatchObject({ license_type: 'replica', is_original: false, complementary_product_ids: ['id-VR1111'] })
+    expect(patch).toMatchObject({ license_type: 'remasterizado', is_original: false, complementary_product_ids: ['id-VR1111'] })
   })
 })

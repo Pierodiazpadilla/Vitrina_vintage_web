@@ -71,7 +71,11 @@ export const TAXONOMY = {
     { id: 'f-sellado', filter_group: 'estado', slug: 'sellado', name_es: 'Sellado', name_en: 'Sealed', sort_order: 10, is_active: true },
     { id: 'f-completo', filter_group: 'estado', slug: 'completo', name_es: 'Completo', name_en: 'Complete', sort_order: 20, is_active: true },
     { id: 'f-retro', filter_group: 'epoca', slug: 'retro', name_es: 'Retro', name_en: 'Retro', sort_order: 10, is_active: true },
+    { id: 'f-edicion', filter_group: 'licencia', slug: 'edicion', name_es: 'Edición', name_en: 'Edition', sort_order: 30, is_active: true },
     { id: 'f-original', filter_group: 'licencia', slug: 'original', name_es: 'Original', name_en: 'Original', sort_order: 10, is_active: true },
+    { id: 'f-sin', filter_group: 'licencia', slug: 'sin-licencia', name_es: 'Sin Licencia', name_en: 'Unlicensed', sort_order: 1, is_active: true },
+    { id: 'f-remaster', filter_group: 'licencia', slug: 'remasterizado', name_es: 'Remasterizado', name_en: 'Remastered', sort_order: 20, is_active: true },
+    { id: 'f-oculta', filter_group: 'licencia', slug: 'oculta', name_es: 'Oculta', name_en: null, sort_order: 5, is_active: false },
     { id: 'f-holo', filter_group: 'tipo', slug: 'holografico', name_es: 'Holográfico', name_en: 'Holographic', sort_order: 10, is_active: true },
   ],
 }

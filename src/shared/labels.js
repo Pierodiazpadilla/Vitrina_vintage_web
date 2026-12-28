@@ -1,6 +1,7 @@
 // Etiquetas de datos (categorías, estados, entregas, pagos, países) en el idioma activo.
 // `t` es el traductor de i18n: en español se usa el texto que ya viene en los datos.
 import { CATEGORIES } from './catalogRules.js'
+import { taxonName } from './taxonomy.js'
 import { LOCATION_LABELS, countryName } from './checkoutRules.js'
 
 export const TAG_LABELS = {
@@ -25,7 +26,11 @@ export const SHIPPING_TEXT = {
   dhl: 'A cotizar: referencial $55–80 USD',
 }
 
-export const categoryLabel = (t, slug) => t(`category.${slug}`, null, CATEGORIES[slug] ?? slug)
+/** Nombre de una categoría tal como está escrito en el gestor; el diccionario local solo si la base no la trae. */
+export function categoryLabel(t, slug, categories, lang) {
+  const row = categories?.find((c) => c.slug === slug)
+  return taxonName(row, lang) || t(`category.${slug}`, null, CATEGORIES[slug] ?? slug)
+}
 export const tagLabel = (t, tag) => t(`tag.${tag}`, null, TAG_LABELS[tag] ?? tag)
 export const locationLabel = (t, loc) => t(`location.${loc}`, null, LOCATION_LABELS[loc] ?? loc)
 export const countryLabel = (t, code) => (code ? t(`country.${code}`, null, countryName(code)) : '')

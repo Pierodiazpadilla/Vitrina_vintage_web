@@ -2,8 +2,9 @@
 // menú "Colecciones", "Explora tu vitrina" y los filtros del catálogo (Variados → Musicales, TV y Películas…).
 // Una consulta con caché en localStorage (stale-while-revalidate), como banners y configuración.
 // Sin red ni caché, las categorías fijas del importador (fallbackTaxonomy) mantienen la tienda navegable.
-import { createContext, createElement, useContext, useEffect, useState } from 'react'
+import { createContext, createElement, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { safeStorage } from './storage.js'
+import { useTaxonomyRefresh } from './taxonomyRefresh.js'
 import { fallbackTaxonomy, isSlug } from '../shared/taxonomy.js'
 
 export const CATEGORIES_CACHE_KEY = 'vv:categories:v2'
@@ -75,20 +76,28 @@ export function useCategories({ client } = {}) {
     return cached.length ? cached : defaultCategories()
   })
 
-  useEffect(() => {
-    let cancelled = false
+  const request = useRef(0)
+  const load = useCallback(() => {
+    const id = ++request.current // solo vale la última petición
     fetchCategories(client).then(
       (list) => {
-        if (cancelled) return
+        if (id !== request.current) return
         safeStorage.set(CATEGORIES_CACHE_KEY, list)
         setCategories(list)
       },
       () => {}, // sin red: caché o las fijas
     )
-    return () => {
-      cancelled = true
-    }
   }, [client])
+  const apply = useCallback((rows) => {
+    const list = normalizeCategories(rows)
+    if (list.length) setCategories(list)
+  }, [])
+
+  useEffect(() => {
+    load()
+    return () => { request.current++ }
+  }, [load])
+  useTaxonomyRefresh(CATEGORIES_CACHE_KEY, load, apply)
 
   return categories
 }

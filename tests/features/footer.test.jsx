@@ -18,7 +18,7 @@ describe('Footer', () => {
   it('franja de confianza, identidad desde 2018 y copyright', () => {
     renderApp('/')
     expect(within(screen.getByTestId('footer-trust')).getAllByRole('listitem').map((li) => li.textContent.trim()))
-      .toEqual(['Envíos a todo el Perú', 'Envíos internacionales', 'Más de 7 años de trayectoria'])
+      .toEqual(['Envíos a todo el Perú', 'Envíos internacionales', 'Contigo desde el año 2018'])
     expect(screen.getByTestId('footer-brand')).toHaveTextContent('VITRINA VINTAGE')
     expect(footer().getByText('COLECCIONISTAS COMO TÚ')).toBeInTheDocument()
     expect(footer().getByText('Lima, Perú')).toBeInTheDocument()
@@ -35,6 +35,19 @@ describe('Footer', () => {
     expect(screen.getByRole('contentinfo').querySelectorAll('a[href^="mailto:"]')).toHaveLength(1)
     expect(screen.getByRole('contentinfo').innerHTML).not.toMatch(/contigo@|gerencia@|gmail/)
     expect(screen.getByRole('contentinfo').innerHTML).not.toContain(YAPE_NUMBER)
+  })
+
+  it('en PC los pagos y el © van bajo las 3 primeras columnas; contacto ocupa las dos filas, y el orden del DOM es el de móvil', () => {
+    renderApp('/')
+    const bottom = screen.getByTestId('footer-bottom')
+    expect(bottom).toHaveClass('border-t', 'md:col-span-2', 'lg:col-span-3')
+    expect(bottom).toContainElement(screen.getByTestId('footer-payments'))
+    expect(bottom).toContainElement(screen.getByTestId('footer-copyright'))
+    const contact = screen.getByTestId('footer-col-contact')
+    expect(contact).toHaveClass('lg:col-start-4', 'lg:row-span-2')
+    expect(contact).toContainElement(screen.getByTestId('footer-reviews'))
+    const order = ['footer-about', 'footer-support', 'footer-company', 'footer-contact', 'footer-reviews', 'footer-payments', 'footer-copyright'].map((id) => screen.getByTestId(id))
+    order.slice(1).forEach((el, i) => expect(order[i].compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy())
   })
 
   it('6 redes y reseñas en pestaña nueva; lo que no tiene URL real no se muestra', () => {
@@ -125,6 +138,7 @@ describe('Footer', () => {
     localStorage.setItem(LANG_KEY, JSON.stringify('en'))
     renderApp('/')
     expect(footer().getByText(/Active since 2018/)).toBeInTheDocument()
+    expect(screen.getByTestId('footer-trust')).toHaveTextContent('With you since 2018')
     expect(footer().getByRole('heading', { name: 'PAYMENT METHODS' })).toBeInTheDocument()
     expect(footer().getByText('Check reviews and ratings from local and international collectors on:')).toBeInTheDocument()
     const keys = (lang) => Object.keys(MESSAGES[lang]).filter((k) => k.startsWith('footer.')).sort()

@@ -1,5 +1,6 @@
 // Footer: franja turquesa de confianza · identidad / atención al coleccionista / información de la empresa / contacto,
-// redes y reseñas (4 columnas en PC, 2 en tablet, apilado en móvil) · franja inferior con métodos de pago y copyright.
+// redes y reseñas · métodos de pago y copyright. En PC son 4 columnas: la de contacto ocupa las dos filas y los pagos van
+// solo bajo las tres primeras. En tablet, 2 columnas con los pagos a todo el ancho; en móvil, todo apilado.
 // Un enlace cuya URL aún no existe (COMPLAINTS_BOOK_URL) no se muestra hasta cargarla.
 // Abajo a la derecha se deja libre la columna de la mascota / WhatsApp / "↑ Subir" (pr-* de pagos y copyright).
 import { Link } from 'react-router-dom'
@@ -16,8 +17,8 @@ const REVIEW_LOGOS = { 'google-maps': LogoGoogleMaps, facebook: LogoFacebook }
 const NEW_TAB = { target: '_blank', rel: 'noopener noreferrer' }
 
 // 44 px para el dedo; en PC con mouse la fila se compacta
-const LINK = 'inline-flex min-h-[44px] items-center gap-2 text-navy underline-offset-4 hover:underline lg:[@media(pointer:fine)]:min-h-[36px]'
-const HEADING = 'font-title text-lg font-bold'
+const LINK = 'inline-flex min-h-[44px] items-center gap-2 text-navy underline-offset-4 hover:underline lg:[@media(pointer:fine)]:min-h-[32px]'
+const HEADING = 'font-title text-lg font-bold lg:text-base'
 const PAGE_X = 'px-4 md:px-6 lg:px-8'
 
 /** Bandera del Perú (el emoji no se dibuja en Windows: sale "PE"). */
@@ -34,7 +35,7 @@ function LinkList({ title, children, testId }) {
   return (
     <section aria-label={title} data-testid={testId}>
       <h2 className={HEADING}>{title}</h2>
-      <ul className="mt-1 text-[15px]">{children}</ul>
+      <ul className="mt-1 text-[15px] lg:space-y-1">{children}</ul>
     </section>
   )
 }
@@ -54,20 +55,20 @@ export default function Footer() {
   }
 
   return (
-    <footer id="pie-de-pagina" className="vv-anchor mt-16 bg-card pb-28 lg:pb-8" style={{ borderTop: 'var(--divider)' }}>
+    <footer id="pie-de-pagina" className="vv-anchor mt-16 bg-card pb-28 lg:pb-14" style={{ borderTop: 'var(--divider)' }}>
       <ul
         data-testid="footer-trust"
         className={`grid gap-x-6 gap-y-2 bg-[var(--color-header)] py-4 font-title text-[15px] font-bold text-[var(--color-brand-navy)] md:grid-cols-3 ${PAGE_X}`}
         style={{ borderBottom: 'var(--divider)' }}
       >
-        {[[IconTruck, t('footer.trustPeru')], [IconGlobe, t('footer.trustWorld')], [IconMedal, t('footer.trustYears', { years: BRAND.yearsActive })]].map(([Icon, text]) => (
+        {[[IconTruck, t('footer.trustPeru')], [IconGlobe, t('footer.trustWorld')], [IconMedal, t('footer.trustYears', { year: BRAND.since })]].map(([Icon, text]) => (
           <li key={text} className="flex items-center justify-center gap-2 text-center"><Icon className="shrink-0" /> {text}</li>
         ))}
       </ul>
 
-      <div className={`grid gap-x-8 gap-y-6 py-7 md:grid-cols-2 lg:grid-cols-[1.25fr_1fr_1fr_1.35fr] ${PAGE_X}`}>
+      <div className={`grid gap-x-8 gap-y-6 pt-7 md:grid-cols-2 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.95fr)_minmax(0,0.95fr)_290px] lg:grid-rows-[1fr_auto] lg:gap-x-6 lg:gap-y-4 lg:pt-6 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,0.95fr)_minmax(0,0.95fr)_376px] ${PAGE_X}`}>
         <section id="quienes-somos" tabIndex={-1} aria-label={t('footer.aboutUs')} className="outline-none">
-          <div className="flex items-center gap-4 lg:gap-3 xl:gap-4" data-testid="footer-about">
+          <div className="flex items-center gap-4 lg:gap-3 2xl:gap-4" data-testid="footer-about">
             <img
               src={mascot}
               alt={t('footer.mascotAlt')}
@@ -75,7 +76,7 @@ export default function Footer() {
               height="144"
               loading="lazy"
               decoding="async"
-              className="vv-mascot-img h-28 w-28 shrink-0 object-contain lg:h-24 lg:w-24 xl:h-28 xl:w-28"
+              className="vv-mascot-img h-28 w-28 shrink-0 object-contain lg:h-24 lg:w-24 2xl:h-28 2xl:w-28"
               data-testid="footer-mascot"
             />
             <div className="min-w-0">
@@ -84,7 +85,7 @@ export default function Footer() {
               <p className="mt-2 flex items-center gap-2 text-[15px]"><PeruFlag /> {t('footer.location')}</p>
             </div>
           </div>
-          <p className="mt-3 max-w-lg text-[15px] leading-relaxed text-muted">{t('footer.about', { year: BRAND.since })}</p>
+          <p className="mt-3 max-w-lg text-[15px] leading-relaxed text-muted lg:mt-2 lg:text-sm">{t('footer.about', { year: BRAND.since })}</p>
         </section>
 
         <LinkList title={t('footer.support')} testId="footer-support">
@@ -105,7 +106,8 @@ export default function Footer() {
           )}
         </LinkList>
 
-        <div className="space-y-4">
+        {/* Llega hasta abajo, donde flota la mascota: las reseñas son angostas para no quedar debajo de ella */}
+        <div className="space-y-4 lg:col-start-4 lg:row-span-2 lg:row-start-1 lg:space-y-3" data-testid="footer-col-contact">
           <LinkList title={t('footer.contact')} testId="footer-contact">
             <li>
               <a className={LINK} href={waLink(generalMessage(lang))} aria-label={`WhatsApp +51 ${WHATSAPP_DISPLAY}`} {...NEW_TAB}>
@@ -121,13 +123,13 @@ export default function Footer() {
 
           <section aria-labelledby="footer-siguenos">
             <h2 id="footer-siguenos" className={HEADING}>{t('footer.follow')}</h2>
-            <ul className="mt-2 flex max-w-full flex-wrap gap-2 lg:max-w-[160px] xl:max-w-full" aria-label={t('footer.social')}>
+            <ul className="mt-2 flex max-w-full flex-wrap gap-2 lg:mt-1.5" aria-label={t('footer.social')}>
               {SOCIAL_LINKS.map((s) => {
                 const Icon = SOCIAL_ICONS[s.id]
                 return (
                   <li key={s.id}>
                     <a
-                      className="vv-social vv-press inline-flex h-11 w-11 items-center justify-center rounded-brand"
+                      className="vv-social vv-press inline-flex h-11 w-11 items-center justify-center rounded-brand lg:[@media(pointer:fine)]:h-10 lg:[@media(pointer:fine)]:w-10"
                       href={s.url}
                       {...NEW_TAB}
                       aria-label={s.label}
@@ -144,9 +146,9 @@ export default function Footer() {
 
           {reviews.length > 0 && (
             <section aria-labelledby="footer-resenas" data-testid="footer-reviews">
-              <h2 id="footer-resenas" className={HEADING}>{t('footer.reviews')}</h2>
-              <p className="mt-1 max-w-md text-sm text-muted">{t('footer.reviewsText')}</p>
-              <ul className="flex flex-wrap items-center gap-x-5 text-[15px]">
+              <h2 id="footer-resenas" className={`${HEADING} xl:max-w-[245px]`}>{t('footer.reviews')}</h2>
+              <p className="mt-1 max-w-md text-sm text-muted lg:max-w-[185px] lg:text-[13px] lg:leading-snug xl:max-w-[245px]">{t('footer.reviewsText')}</p>
+              <ul className="flex flex-wrap items-center gap-x-5 text-[15px] lg:max-w-[185px] lg:gap-x-4 lg:text-sm xl:max-w-[245px]">
                 {reviews.map((r) => {
                   const Logo = REVIEW_LOGOS[r.id]
                   return (
@@ -161,13 +163,17 @@ export default function Footer() {
             </section>
           )}
         </div>
+
+        <div
+          data-testid="footer-bottom"
+          className="-mx-4 border-t border-[color-mix(in_srgb,var(--color-navy)_25%,transparent)] px-4 pt-4 md:col-span-2 md:-mx-6 md:px-6 lg:col-span-3 lg:mx-0 lg:px-0 lg:pt-3"
+        >
+          <PaymentBadges />
+          <p className="mt-4 pr-20 text-sm text-muted lg:mt-3 lg:pr-0" data-testid="footer-copyright">
+            © {new Date().getFullYear()} <span className="notranslate" translate="no">{BRAND.name}</span> · {t('footer.copyright')}
+          </p>
+        </div>
       </div>
-
-      <PaymentBadges className="border-t border-[color-mix(in_srgb,var(--color-navy)_25%,transparent)] py-4 pl-4 pr-4 md:px-6 lg:pl-8 lg:pr-48" />
-
-      <p className="w-full pl-4 pr-24 text-sm text-muted md:pl-6 lg:pl-8 lg:pr-48" data-testid="footer-copyright">
-        © {new Date().getFullYear()} <span className="notranslate" translate="no">{BRAND.name}</span> · {t('footer.copyright')}
-      </p>
     </footer>
   )
 }

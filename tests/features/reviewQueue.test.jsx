@@ -67,11 +67,11 @@ describe('Revisión rápida', () => {
     await waitFor(() => expect(counter()).toBe('2 / 2'))
   })
 
-  it('muestra avisos del OCR; el código temporal antiguo queda en solo lectura', async () => {
+  it('muestra avisos del OCR; el código temporal antiguo se puede corregir', async () => {
     await setup()
     await userEvent.keyboard('s')
     expect(within(screen.getByTestId('warnings')).getByText('No se leyó el código')).toBeInTheDocument()
-    expect(screen.getByRole('textbox', { name: /Código/ })).toHaveAttribute('readonly')
+    expect(screen.getByRole('textbox', { name: /Código/ })).not.toHaveAttribute('readonly')
   })
 
   it('un producto inválido muestra lo que falta y no avanza', async () => {
@@ -189,16 +189,28 @@ describe('Revisión rápida: fotos', () => {
 })
 
 describe('Revisión rápida: licencia, complementarios y diseño compacto', () => {
-  it('la licencia es un select de 3 opciones; "Sin definir" no deja publicar', async () => {
+  it('la licencia sale del gestor de filtros, en su orden y solo activas; "Sin definir" no deja publicar', async () => {
     const api = await setup()
     const select = screen.getByRole('combobox', { name: 'Licencia (¿Original?)' })
-    expect([...select.options].map((o) => o.textContent)).toEqual(['Sin definir', 'Original', 'Réplica', 'Licenciado'])
+    expect([...select.options].map((o) => o.textContent)).toEqual(['Sin definir', 'Sin Licencia', 'Original', 'Remasterizado', 'Edición'])
     expect(select).toHaveValue('original')
     await userEvent.selectOptions(select, '')
     expect(screen.getByRole('button', { name: /^Falta:/ })).toHaveTextContent('la licencia')
-    await userEvent.selectOptions(select, 'licenciado')
+    await userEvent.selectOptions(select, 'edicion')
     await userEvent.click(screen.getByRole('button', { name: 'Aprobar y siguiente' }))
-    await waitFor(() => expect(api.publish).toHaveBeenCalledWith('id-DB1082', expect.objectContaining({ license_type: 'licenciado', is_original: null }), expect.anything()))
+    await waitFor(() => expect(api.publish).toHaveBeenCalledWith('id-DB1082', expect.objectContaining({ license_type: 'edicion', is_original: null }), expect.anything()))
+  })
+
+  it('un valor que ya no está en el gestor se conserva: marcado en el selector y con su filtro intacto al guardar', async () => {
+    const api = await setup([draftRow({ license_type: 'edicion-vieja', is_original: null, filter_ids: ['f-remaster'] })])
+    const select = screen.getByRole('combobox', { name: 'Licencia (¿Original?)' })
+    expect(select).toHaveValue('edicion-vieja')
+    expect(select.selectedOptions[0]).toHaveTextContent('Edicion vieja (valor anterior)')
+    await userEvent.click(screen.getByRole('button', { name: 'Aprobar y siguiente' }))
+    await waitFor(() => expect(api.publish).toHaveBeenCalled())
+    const sent = api.publish.mock.calls[0][1]
+    expect(sent.license_type).toBe('edicion-vieja')
+    expect(sent.filter_ids).toContain('f-remaster')
   })
 
   it('busca complementarios (sin el actual), Enter elige sin aprobar y se guardan al aprobar', async () => {

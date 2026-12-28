@@ -119,14 +119,14 @@ describe('Nuevo producto', () => {
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Categoría' }), 'dragon-ball')
     expect(screen.getByRole('combobox', { name: 'Licencia (¿Original?)' })).toHaveValue('')
     await userEvent.click(screen.getByRole('button', { name: 'Publicar' }))
-    expect(await screen.findByText('Indica la licencia: original, réplica o licenciado')).toBeInTheDocument()
+    expect(await screen.findByText('Indica la licencia')).toBeInTheDocument()
     expect(api.createProduct).not.toHaveBeenCalled()
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Licencia (¿Original?)' }), 'licenciado')
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Licencia (¿Original?)' }), 'edicion')
     await userEvent.type(screen.getByRole('combobox', { name: 'Buscar producto complementario' }), 'mica')
     await userEvent.click(await screen.findByRole('option', { name: /MICA01/ }))
     await userEvent.click(screen.getByRole('button', { name: 'Publicar' }))
     await waitFor(() => expect(api.createProduct).toHaveBeenCalledWith(
-      expect.objectContaining({ license_type: 'licenciado', complementary_product_ids: ['id-MICA'] }),
+      expect.objectContaining({ license_type: 'edicion', complementary_product_ids: ['id-MICA'] }),
       'published',
     ))
   })

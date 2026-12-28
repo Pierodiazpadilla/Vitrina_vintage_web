@@ -11,6 +11,7 @@ import * as browserOcr from './browserOcr.js'
 import ProductForm, { CodeField } from './ProductForm.jsx'
 import PhotoEditor from './PhotoEditor.jsx'
 import { licenseFromBool } from '../../shared/license.js'
+import { cleanProductCode, isProductCode } from '../../shared/productCode.js'
 import { useLocale } from '../../lib/locale.jsx'
 import { isBadVideoUrl } from '../../shared/video.js'
 import { courtesyForm } from '../../shared/courtesies.js'
@@ -70,19 +71,24 @@ export default function NewProduct() {
   const [busy, setBusy] = useState(null)
   const [message, setMessage] = useState(null)
   const [done, setDone] = useState(null)
-  const [code, setCode] = useState(null) // de generate_product_code(); null mientras llega o si falló
+  const [code, setCode] = useState(null) // el generado o el que escriba el dueño; null mientras llega o si falló
+  const generated = useRef(null)
   const [codeError, setCodeError] = useState(null)
 
   const loadCode = useCallback(async () => {
     setCode(null)
     setCodeError(null)
     try {
-      setCode(await api.generateProductCode())
+      const fresh = await api.generateProductCode()
+      generated.current = fresh
+      setCode((c) => c ?? fresh) // si ya escribió uno mientras llegaba, se respeta
     } catch (e) {
       setCodeError(e.message)
     }
   }, [api])
   useEffect(() => { loadCode() }, [loadCode])
+  // Vacío solo vale si no se pudo generar: entonces lo asigna la base al guardar
+  const changeCode = (v) => setCode(v === '' && codeError ? null : v)
 
   // Vistas previas locales: se liberan al quitar la foto o al salir (no al reordenar).
   const previews = useRef(new Set())
@@ -160,6 +166,11 @@ export default function NewProduct() {
       setMessage(t('admin.video.invalid'))
       return
     }
+    if (code != null && !isProductCode(code)) {
+      setErrors([])
+      setMessage(t('admin.code.invalid'))
+      return
+    }
     if (status === 'published') {
       const errs = validateForPublish(form)
       setErrors(errs)
@@ -168,10 +179,16 @@ export default function NewProduct() {
     setBusy(status === 'published' ? 'Publicando…' : 'Guardando…')
     setMessage(null)
     try {
+      const finalCode = code == null ? null : cleanProductCode(code)
+      // Escrito a mano: se comprueba antes de subir fotos (la base igual lo asegura con UNIQUE)
+      if (finalCode && finalCode !== generated.current) {
+        const same = await api.findDuplicates({ code: finalCode })
+        if (same.some((p) => p.code === finalCode)) throw new Error(t('admin.code.duplicate', { code: finalCode }))
+      }
       // sin código (falló la red), las fotos van a una carpeta propia y la base asigna el código al insertar
-      const folder = code ?? `nuevo-${globalThis.crypto.randomUUID().slice(0, 8)}`
+      const folder = finalCode ?? `nuevo-${globalThis.crypto.randomUUID().slice(0, 8)}`
       const images = await api.uploadImages(folder, items, (i, n) => setBusy(`Subiendo foto ${i + 1} de ${n}…`))
-      const row = await api.createProduct({ ...form, code, images }, status)
+      const row = await api.createProduct({ ...form, code: finalCode, images }, status)
       setDone({ code: row.code, status, warning: row.courtesy_error })
       loadCode() // el anterior ya se usó: deja listo el del siguiente producto
     } catch (e) {
@@ -238,7 +255,7 @@ export default function NewProduct() {
       </div>
       <p className="text-sm text-muted">La primera foto es la portada. Leemos el banner (precio, título, editorial) y prellenamos los datos.</p>
       {codeError && <p role="alert" className="font-bold" data-testid="code-error">{t('admin.code.error', { message: codeError })}</p>}
-      {!form && <div className="max-w-xs"><CodeField value={code} isNew /></div>}
+      {!form && <div className="max-w-xs"><CodeField value={code} isNew onChange={changeCode} /></div>}
 
       {items.length > 0 && form && (
         <PhotoEditor
@@ -279,7 +296,7 @@ export default function NewProduct() {
 
       {form && (
         <>
-          <ProductForm value={{ ...form, code }} onChange={setForm} errors={errors} />
+          <ProductForm value={{ ...form, code }} onChange={setForm} onCodeChange={changeCode} errors={errors} />
           <div className="fixed inset-x-0 bottom-0 z-20 flex gap-2 border-t-4 border-navy bg-surface p-3 lg:static lg:border-t-0 lg:bg-transparent lg:p-0">
             <button type="button" disabled={!!busy} onClick={() => save('draft')} className="vv-btn vv-btn-ghost flex-1">Guardar borrador</button>
             <button type="button" disabled={!!busy} onClick={() => save('published')} className="vv-btn vv-btn-primary flex-1">{busy ?? 'Publicar'}</button>

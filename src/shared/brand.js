@@ -12,7 +12,6 @@ export const BRAND = {
   },
   claimDays: 5,
   since: 2018,
-  yearsActive: 7, // "Más de N años de trayectoria" (footer)
 }
 
 // Redes oficiales.

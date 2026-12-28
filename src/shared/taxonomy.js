@@ -2,7 +2,7 @@
 // Funciones puras: validan formularios del panel y arman listas para los selectores.
 import { normalizeText } from './text.js'
 import { CATEGORIES } from './catalogRules.js'
-import { licenseOf } from './license.js'
+import { LICENSE_LABEL_KEYS, LICENSE_TYPES, licenseOf } from './license.js'
 
 /** Tipos de producto (mismo check que supabase/schema.sql). */
 export const PRODUCT_TYPES = ['album', 'tazo', 'carta', 'otro']
@@ -118,6 +118,35 @@ export function fallbackTaxonomy() {
 export const BUILTIN_FILTER_GROUPS = ['estado', 'licencia', 'epoca']
 export const isBuiltinFilter = (f) => BUILTIN_FILTER_GROUPS.includes(f?.filter_group)
 
+/** Licencias del gestor (grupo "licencia") activas, en su orden. */
+export const licenseFilters = (filters) => (Array.isArray(filters) ? filters : [])
+  .filter((f) => f?.filter_group === 'licencia' && f.is_active !== false && isSlug(f.slug))
+  .sort(byOrder)
+
+/**
+ * Slugs para el selector de licencia del panel: los activos del gestor, más el valor actual del producto aunque su
+ * filtro esté inactivo o ya no exista (para no perderlo al editar). Sin licencias en el gestor, los valores anteriores.
+ */
+export function licenseOptions(filters, current) {
+  const active = licenseFilters(filters).map((f) => f.slug)
+  const slugs = active.length ? active : LICENSE_TYPES
+  return current && !slugs.includes(current) ? [...slugs, current] : [...slugs]
+}
+
+/** Slugs para el filtro público: solo los activos del gestor (los de respaldo si no se pudo leer). */
+export function publicLicenseOptions(filters) {
+  const active = licenseFilters(filters).map((f) => f.slug)
+  return active.length ? active : [...LICENSE_TYPES]
+}
+
+/** Nombre de una licencia: el del gestor; si no está, el texto de respaldo (`keys`); si no, su slug. */
+export function licenseName(t, slug, filters, lang, keys = LICENSE_LABEL_KEYS) {
+  const row = (filters ?? []).find((f) => f.filter_group === 'licencia' && f.slug === slug)
+  if (row) return taxonName(row, lang)
+  if (Object.hasOwn(keys, slug)) return t(keys[slug])
+  return slug.charAt(0).toUpperCase() + slug.slice(1).replaceAll('-', ' ')
+}
+
 /** Slugs de los filtros incorporados que corresponden a los campos del producto. */
 function builtinSlugs(product) {
   return {
@@ -129,7 +158,8 @@ function builtinSlugs(product) {
 
 /**
  * filter_ids sincronizado con etiquetas, licencia y época: quita los incorporados que ya no aplican y agrega
- * los que sí (si existen en catalog_filters). Los filtros adicionales elegidos a mano se conservan.
+ * los que sí (si existen en catalog_filters). Si la licencia del producto ya no tiene filtro (se renombró en el
+ * gestor), conserva el que tenía: abrir y guardar no debe borrar ese vínculo. Los filtros adicionales elegidos a mano se conservan.
  * Devuelve la misma lista (mismo orden) si no cambia nada.
  */
 export function syncBuiltinFilters(product = {}, filters = []) {
@@ -137,7 +167,12 @@ export function syncBuiltinFilters(product = {}, filters = []) {
   if (!filters.length) return current
   const byId = new Map(filters.map((f) => [f.id, f]))
   const wanted = builtinSlugs(product)
-  const kept = current.filter((id) => !isBuiltinFilter(byId.get(id)))
+  const license = licenseOf(product)
+  const orphan = license != null && !filters.some((f) => f.filter_group === 'licencia' && f.slug === license)
+  const kept = current.filter((id) => {
+    const f = byId.get(id)
+    return !isBuiltinFilter(f) || (orphan && f.filter_group === 'licencia')
+  })
   const builtin = filters
     .filter((f) => isBuiltinFilter(f) && wanted[f.filter_group].has(f.slug))
     .sort((a, b) => a.filter_group.localeCompare(b.filter_group) || (a.sort_order ?? 0) - (b.sort_order ?? 0))

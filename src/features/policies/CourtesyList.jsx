@@ -6,12 +6,14 @@ import { courtesyExtraPrice, courtesyMinPen, courtesyText } from '../../shared/c
 import { useSettings } from '../../lib/storeSettings.js'
 import { useLocale } from '../../lib/locale.jsx'
 import LoadingFace from '../catalog/LoadingFace.jsx'
+import ZoomButton from '../catalog/ZoomButton.jsx'
+import ImageViewer from '../product/ImageViewer.jsx'
 
 /** Foto de la cortesía; sin foto (o si ya no existe) muestra la carita, nunca una imagen rota. */
-export function CourtesyImage({ url, className = '' }) {
+export function CourtesyImage({ url, className = '', onFail }) {
   const [failed, setFailed] = useState(null)
   if (url && failed !== url) {
-    return <img src={url} alt="" loading="lazy" decoding="async" onError={() => setFailed(url)} className={`bg-card object-contain ${className}`} />
+    return <img src={url} alt="" loading="lazy" decoding="async" onError={() => { setFailed(url); onFail?.(url) }} className={`bg-card object-contain ${className}`} />
   }
   return (
     <span aria-hidden="true" data-testid="courtesy-placeholder" className={`flex items-center justify-center bg-[var(--color-navy-tint)] font-display text-2xl text-navy ${className}`}>^ ^</span>
@@ -29,8 +31,35 @@ export function FreeBadge({ minPen, className = '' }) {
   )
 }
 
-export default function CourtesyList() {
+/** Tarjeta de una cortesía; con foto, la lupa la abre en el visor del catálogo. */
+function CourtesyCard({ courtesy: c, minPen }) {
   const { t, lang, money } = useLocale()
+  const [viewer, setViewer] = useState(false)
+  const [broken, setBroken] = useState(null)
+  const title = courtesyText(c, 'title', lang)
+  const conditions = courtesyText(c, 'conditions', lang)
+  const extra = courtesyExtraPrice(c)
+  return (
+    <li className="vv-box flex min-w-0 flex-col overflow-hidden" data-testid="courtesy-card">
+      <div className="relative" style={{ borderBottom: 'var(--border-hard)' }}>
+        <CourtesyImage url={c.image_url} className="aspect-[4/3] w-full" onFail={setBroken} />
+        {c.image_url && broken !== c.image_url && (
+          <div className="absolute bottom-0 right-0 z-10"><ZoomButton title={title} onOpen={() => setViewer(true)} /></div>
+        )}
+      </div>
+      <div className="p-4">
+        <FreeBadge minPen={minPen} className="mb-1.5" />
+        <h3 className="break-words font-title text-lg font-bold leading-snug">{title}</h3>
+        {conditions && <p className="mt-1 whitespace-pre-line break-words leading-relaxed text-muted">{conditions}</p>}
+        {extra != null && <p className="mt-1.5 font-mono text-xs text-muted" data-testid="courtesy-extra">{t('courtesies.extraNote', { amount: money(extra) })}</p>}
+      </div>
+      {viewer && <ImageViewer images={[{ full: c.image_url }]} title={title} onClose={() => setViewer(false)} closeOnBackdrop />}
+    </li>
+  )
+}
+
+export default function CourtesyList() {
+  const { t, money } = useLocale()
   const { courtesies, loading } = useCourtesies()
   const minPen = courtesyMinPen(useSettings())
   if (loading && !courtesies.length) return <LoadingFace label={t('courtesies.loading')} />
@@ -51,23 +80,7 @@ export default function CourtesyList() {
       <p className="mt-1 leading-relaxed" data-testid="courtesy-speech">{t('courtesies.speech')}</p>
     </div>
     <ul className="mt-4 grid gap-4 sm:grid-cols-2" aria-label={t('courtesies.list')}>
-      {courtesies.map((c) => {
-        const conditions = courtesyText(c, 'conditions', lang)
-        const extra = courtesyExtraPrice(c)
-        return (
-          <li key={c.id} className="vv-box flex min-w-0 flex-col overflow-hidden" data-testid="courtesy-card">
-            <div style={{ borderBottom: 'var(--border-hard)' }}>
-              <CourtesyImage url={c.image_url} className="aspect-[4/3] w-full" />
-            </div>
-            <div className="p-4">
-              <FreeBadge minPen={minPen} className="mb-1.5" />
-              <h3 className="break-words font-title text-lg font-bold leading-snug">{courtesyText(c, 'title', lang)}</h3>
-              {conditions && <p className="mt-1 whitespace-pre-line break-words leading-relaxed text-muted">{conditions}</p>}
-              {extra != null && <p className="mt-1.5 font-mono text-xs text-muted" data-testid="courtesy-extra">{t('courtesies.extraNote', { amount: money(extra) })}</p>}
-            </div>
-          </li>
-        )
-      })}
+      {courtesies.map((c) => <CourtesyCard key={c.id} courtesy={c} minPen={minPen} />)}
     </ul>
     </>
   )

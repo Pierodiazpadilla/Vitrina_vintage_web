@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { filterProducts, filtersFromParams, filtersToParams } from '../../shared/search.js'
 import { categoryLabel } from '../../shared/labels.js'
+import { useCategoryList } from '../../lib/categories.js'
 import { useCatalog } from '../../lib/catalogContext.jsx'
 import { productPath, useQuickViewLink } from '../../lib/quickView.js'
 import { IconClose, IconSearch } from '../layout/icons.jsx'
@@ -42,10 +43,11 @@ export function searchSuggestions(products, query) {
 }
 
 function Suggestion({ product, onPick }) {
-  const { t, text, money } = useLocale()
+  const { t, lang, text, money } = useLocale()
+  const categories = useCategoryList()
   const quickLink = useQuickViewLink()
   const title = text(product, 'title')
-  const excerpt = [product.category ? categoryLabel(t, product.category) : null, text(product, 'extras') || product.editorial]
+  const excerpt = [product.category ? categoryLabel(t, product.category, categories, lang) : null, text(product, 'extras') || product.editorial]
     .filter(Boolean)
     .join(' · ')
   const price = displayPrice(product)

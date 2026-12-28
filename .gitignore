@@ -31,3 +31,6 @@ import-preview.json
 
 # Modelo de OCR que tesseract.js cachea al importar
 *.traineddata
+
+# Estado local de la CLI de Supabase
+supabase/.temp/

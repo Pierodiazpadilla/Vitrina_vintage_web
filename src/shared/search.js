@@ -1,7 +1,7 @@
 // Búsqueda, filtros y orden del catálogo en memoria.
 import { normalizeText } from './text.js'
 import { CATEGORIES } from './catalogRules.js'
-import { LICENSE_TYPES, licenseOf } from './license.js'
+import { isLicenseType, licenseOf } from './license.js'
 import { inPromo } from './promo.js'
 import { unitPrice } from './pricing.js'
 import { DEFAULT_PRODUCT_TYPE, PRODUCT_TYPES } from './taxonomy.js'
@@ -102,7 +102,7 @@ export function sortProducts(products, sort = 'new') {
 const LIST_KEYS = ['cat', 'sub', 'tags']
 const FLAG_KEYS = ['preorder', 'discount', 'most', 'sold']
 const NUM_KEYS = ['min', 'max', 'year']
-const ENUMS = { orig: LICENSE_TYPES, era: ['retro', 'moderna'], type: PRODUCT_TYPES, sort: Object.keys(SORTS) }
+const ENUMS = { era: ['retro', 'moderna'], type: PRODUCT_TYPES, sort: Object.keys(SORTS) }
 
 export function filtersFromParams(params) {
   const f = {}
@@ -117,6 +117,9 @@ export function filtersFromParams(params) {
     const v = params.get(key)
     if (v != null && v !== '' && Number.isFinite(Number(v))) f[key] = Number(v)
   }
+  // Las licencias salen del gestor de filtros: vale cualquier slug
+  const orig = params.get('orig')
+  if (isLicenseType(orig)) f.orig = orig
   for (const [key, allowed] of Object.entries(ENUMS)) {
     const v = params.get(key)
     if (allowed.includes(v)) f[key] = v
@@ -130,6 +133,7 @@ export function filtersToParams(filters = {}) {
   for (const key of LIST_KEYS) if (filters[key]?.length) params.set(key, filters[key].join(','))
   for (const key of FLAG_KEYS) if (filters[key]) params.set(key, '1')
   for (const key of NUM_KEYS) if (filters[key] != null) params.set(key, String(filters[key]))
+  if (filters.orig) params.set('orig', filters.orig)
   for (const key of Object.keys(ENUMS)) if (filters[key]) params.set(key, filters[key])
   return params
 }

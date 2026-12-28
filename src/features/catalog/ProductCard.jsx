@@ -4,9 +4,10 @@ import { OverlayBadges, PriceBadges } from './Badges.jsx'
 import Price from './Price.jsx'
 import ProductImage, { ProtectLayer } from './ProductImage.jsx'
 import CartButton from './CartButton.jsx'
+import ZoomButton from './ZoomButton.jsx'
 import ImageViewer from '../product/ImageViewer.jsx'
 import FavoriteButton from '../wishlist/FavoriteButton.jsx'
-import { IconArrow, IconMenu, IconZoomIn } from '../layout/icons.jsx'
+import { IconArrow, IconMenu } from '../layout/icons.jsx'
 import { useLocale } from '../../lib/locale.jsx'
 import { useQuickViewLink } from '../../lib/quickView.js'
 import { SWIPE_MIN } from '../product/Gallery.jsx'
@@ -115,21 +116,7 @@ export default function ProductCard({ product, priority = false, testIdPrefix = 
         <FavoriteButton product={product} className="vv-reveal absolute right-0 top-0 z-20" />
         {/* Lupa (imagen ampliada) y 3 rayitas (ficha completa), juntas abajo a la derecha de la foto */}
         <div className="vv-reveal absolute bottom-0 right-0 z-20 flex" data-testid="photo-actions">
-          {images.length > 0 && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.preventDefault()
-                e.stopPropagation()
-                setViewer(true)
-              }}
-              aria-label={t('card.zoom', { title })}
-              title={t('card.zoomShort')}
-              className="vv-img-action"
-            >
-              <span><IconZoomIn width="18" height="18" /></span>
-            </button>
-          )}
+          {images.length > 0 && <ZoomButton title={title} onOpen={() => setViewer(true)} />}
           <Link
             to={href}
             {...quickView(product.code)}

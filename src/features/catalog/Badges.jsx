@@ -1,7 +1,9 @@
 // Etiquetas tipo sticker. El ámbar se reserva para "Completo"
 // y "Últimas unidades" (CLAUDE.md): si aparece en todo deja de comunicar.
 import { useLocale } from '../../lib/locale.jsx'
-import { LICENSE_LABEL_KEYS, licenseOf } from '../../shared/license.js'
+import { useLicenseFilters } from '../../lib/licenseFilters.js'
+import { licenseOf } from '../../shared/license.js'
+import { licenseName } from '../../shared/taxonomy.js'
 import { tagLabel } from '../../shared/labels.js'
 import { autoBadge, priceBadges } from '../../shared/priceBadge.js'
 
@@ -72,14 +74,15 @@ export function OverlayBadges({ product }) {
 
 /** Estado del álbum siempre visible: licencia, estado y datos técnicos. */
 export default function Badges({ product, limit = 3, withMeta = true }) {
-  const { t } = useLocale()
+  const { t, lang } = useLocale()
+  const licenses = useLicenseFilters()
   const tags = TAG_ORDER.filter((tag) => (product.tags ?? []).includes(tag)).slice(0, limit)
   const license = licenseOf(product)
   let i = 0
   return (
     <ul className="flex flex-wrap gap-1.5" aria-label={t('product.features')}>
       {license && (
-        <li><Sticker tilt={i++} className={license === 'replica' ? 'border-dashed' : ''}>{t(LICENSE_LABEL_KEYS[license])}</Sticker></li>
+        <li><Sticker tilt={i++} className={license === 'remasterizado' ? 'border-dashed' : ''}>{licenseName(t, license, licenses, lang)}</Sticker></li>
       )}
       {tags.map((tag) => (
         <li key={tag}><Sticker tilt={i++} tone={tag === 'completo' ? 'warm' : 'plain'}>{tagLabel(t, tag)}</Sticker></li>
