@@ -13,9 +13,9 @@ import VariantPicker from './VariantPicker.jsx'
 import { useLocale } from '../../lib/locale.jsx'
 import { categoryLabel } from '../../shared/labels.js'
 import { useCategoryList } from '../../lib/categories.js'
-import { useLicenseFilters } from '../../lib/licenseFilters.js'
+import { useFilterGroup, useLicenseFilters } from '../../lib/filterPanel.js'
 import { licenseOf } from '../../shared/license.js'
-import { licenseName } from '../../shared/taxonomy.js'
+import { licenseName, taxonName } from '../../shared/taxonomy.js'
 import { productHead } from '../../shared/seo.js'
 import { useHead } from '../../lib/useHead.js'
 import RelatedProducts from './RelatedProducts.jsx'
@@ -75,6 +75,7 @@ export default function ProductDetail({ product, modal = false, titleId, onLeave
   const [variant, setVariant] = useState(null)
   const { t, text, lang } = useLocale()
   const licenses = useLicenseFilters()
+  const licenseGroup = useFilterGroup('license')
   const title = text(product, 'title')
   useHead(productHead(product, title))
   const Title = modal ? 'h2' : 'h1'
@@ -88,7 +89,7 @@ export default function ProductDetail({ product, modal = false, titleId, onLeave
   const facts = [
     [t('fact.code'), product.code],
     [t('fact.category'), product.category ? categoryLabel(t, product.category, categories, lang) : null],
-    [t('fact.license'), license ? licenseName(t, license, licenses, lang) : null],
+    [taxonName(licenseGroup, lang) || t('fact.license'), license ? licenseName(t, license, licenses, lang) : null],
     [t('fact.editorial'), product.editorial],
     [t('fact.year'), product.year],
     [t('fact.weight'), product.weight],

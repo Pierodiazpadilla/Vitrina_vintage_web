@@ -353,10 +353,10 @@ describe('adminApi — taxonomía, metadatos de producto y apariencia', () => {
     expect(toPatch({ product_type: 'pirata' }).product_type).toBe('album')
   })
 
-  it('listTaxonomy trae las tres tablas ordenadas', async () => {
+  it('listTaxonomy trae las cuatro tablas ordenadas', async () => {
     const { client, calls, op } = fakeClient({ data: [], error: null })
-    expect(await createAdminApi(client).listTaxonomy()).toEqual({ categories: [], subcategories: [], filters: [] })
-    expect(calls.map((c) => c.table)).toEqual(['categories', 'subcategories', 'catalog_filters'])
+    expect(await createAdminApi(client).listTaxonomy()).toEqual({ categories: [], subcategories: [], filters: [], groups: [] })
+    expect(calls.map((c) => c.table)).toEqual(['categories', 'subcategories', 'catalog_filters', 'filter_groups'])
     expect(op(calls[0], 'order')).toEqual(['order', 'sort_order', { ascending: true }])
   })
 
@@ -379,6 +379,25 @@ describe('adminApi — taxonomía, metadatos de producto y apariencia', () => {
     await expect(createAdminApi(client).deleteTaxon('category', 'c1')).rejects.toThrow('tiene productos')
     const dup = fakeClient({ data: null, error: { code: '23505', message: 'dup' } })
     await expect(createAdminApi(dup.client).createTaxon('filter', { name_es: 'Sellado', filter_group: 'estado' })).rejects.toThrow('slug')
+  })
+
+  it('un filtro en uso: se muestra el motivo que da la base, sin cambiarlo', async () => {
+    const message = '«Navarrete» está en uso en 7 producto(s): quítalo de ellos antes de eliminarlo, u ocúltalo.'
+    const { client } = fakeClient({ data: null, error: { code: '23503', message } })
+    await expect(createAdminApi(client).deleteTaxon('filter', 'f1')).rejects.toThrow(message)
+    await expect(createAdminApi(client).deleteTaxon('group', 'g1')).rejects.toThrow(message)
+  })
+
+  it('al editar un filtro o grupo nunca viajan slug, grupo, padre ni tipo', async () => {
+    const { client, calls, op } = fakeClient({ data: {}, error: null })
+    const api = createAdminApi(client)
+    await api.updateTaxon('filter', 'f1', { name_es: 'los 90', slug: 'otro', filter_group: 'anio', parent_id: 'x', ranged: true, range_min: '1990', range_max: '', sort_order: 20, in_panel: true })
+    expect(op(calls[0], 'update')[1]).toEqual({ name_es: 'los 90', name_en: null, sort_order: 20, is_active: true, in_panel: true, range_min: 1990, range_max: null })
+    await api.updateTaxon('group', 'g1', { name_es: 'EDICIÓN', slug: 'licencia', source: 'license', sort_order: 20, in_panel: false })
+    expect(calls[1].table).toBe('filter_groups')
+    expect(op(calls[1], 'update')[1]).toEqual({ name_es: 'EDICIÓN', name_en: null, sort_order: 20, in_panel: false })
+    await api.setTaxonFields('group', 'g1', { in_panel: 0, name_es: 'x' })
+    expect(op(calls[2], 'update')[1]).toEqual({ in_panel: false })
   })
 
   it('setTaxonFields solo envía activo/orden', async () => {

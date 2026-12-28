@@ -1,6 +1,6 @@
 import { isOriginalFor, licenseFromBool, licenseOf } from '../../src/shared/license.js'
 import { translator } from '../../src/shared/i18n/index.js'
-import { licenseName, licenseOptions, publicLicenseOptions, syncBuiltinFilters } from '../../src/shared/taxonomy.js'
+import { licenseName, licenseOptions, syncBuiltinFilters } from '../../src/shared/taxonomy.js'
 import { filterProducts, filtersFromParams, filtersToParams } from '../../src/shared/search.js'
 
 describe('licencia de 3 opciones', () => {
@@ -45,9 +45,9 @@ describe('licencias del gestor de filtros', () => {
     expect(licenseOptions(FILTERS, 'licenciado')).toEqual(['sin-licencia', 'original', 'edicion', 'licenciado'])
     expect(licenseOptions([], null)).toEqual(['original', 'remasterizado', 'licenciado'])
   })
-  it('tienda: solo las activas del gestor; las de respaldo, si no se pudo leer', () => {
-    expect(publicLicenseOptions(FILTERS)).toEqual(['sin-licencia', 'original', 'edicion'])
-    expect(publicLicenseOptions([])).toEqual(['original', 'remasterizado', 'licenciado'])
+  it('un subfiltro nunca es una licencia', () => {
+    const sub = lic('edicion-panini', 1, { parent_id: 'f-edicion' })
+    expect(licenseOptions([...FILTERS, sub], 'original')).toEqual(['sin-licencia', 'original', 'edicion'])
   })
   it('nombre: gestor (con idioma) → texto anterior → slug', () => {
     expect(licenseName(translator('en'), 'edicion', FILTERS, 'en')).toBe('Edition')

@@ -144,6 +144,8 @@ function must({ data, error }) {
 function mustTaxon({ data, error }, kind) {
   if (error) {
     if (error.code === '23505') throw new Error('Ya existe otro registro con ese slug.')
+    // los triggers de la base ya explican qué está en uso, dónde y qué hacer («Navarrete» está en uso en 7 producto(s)…)
+    if (error.code === '23503' && error.message?.includes('«')) throw new Error(error.message)
     if (error.code === '23503') {
       throw new Error(kind === 'category'
         ? 'Esta categoría tiene productos: muévelos a otra categoría (o desactívala) antes de borrarla.'
@@ -734,40 +736,55 @@ export function createAdminApi(client = supabase, deps = {}) {
       for (const { id, sort_order } of changes) must(await policyImages().update({ sort_order }).eq('id', id))
     },
 
-    // ─────────────── Taxonomía (categories, subcategories, catalog_filters) ───────────────
+    // ─────────────── Taxonomía (categories, subcategories, catalog_filters, filter_groups) ───────────────
 
     /** Todo, activos e inactivos (la RLS solo se los muestra completos a is_admin()). */
     async listTaxonomy() {
       const order = (table) => client.from(table).select('*').order('sort_order', { ascending: true }).order('name_es', { ascending: true })
-      const [categories, subcategories, filters] = await Promise.all([
+      const [categories, subcategories, filters, groups] = await Promise.all([
         order('categories').then(must),
         order('subcategories').then(must),
         order('catalog_filters').then(must),
+        order('filter_groups').then(must),
       ])
-      return { categories, subcategories, filters }
+      return { categories, subcategories, filters, groups }
     },
 
-    /** kind: 'category' | 'subcategory' | 'filter'. Valida (parseTaxonForm) y crea. */
+    /** Lo justo de cada producto (en cualquier estado) para contar cuántos usan cada filtro. */
+    async listFilterUsage() {
+      const rows = []
+      for (let from = 0; ; from += 1000) {
+        const page = must(await table()
+          .select('id,category,subcategory_id,license_type,is_original,era,year,tags,filter_ids,price,discount_percent,variants,is_preorder,is_in_promo')
+          .order('id', { ascending: true })
+          .range(from, from + 999))
+        rows.push(...page)
+        if (page.length < 1000) return rows
+      }
+    },
+
+    /** kind: 'category' | 'subcategory' | 'filter' | 'group'. Valida (parseTaxonForm) y crea. */
     async createTaxon(kind, form) {
       const parsed = parseTaxonForm(kind, form)
       if (!parsed.ok) throw new ValidationError(parsed.errors)
       return mustTaxon(await client.from(TAXON_TABLES[kind]).insert(parsed.value).select('*').single(), kind)
     },
 
-    /** Edita nombre, orden, activo (y padre o grupo). El slug no cambia nunca: lo usan los productos, filtros y enlaces. */
+    /** Edita nombre, orden, activo y rango. Slug, grupo, opción padre y tipo no cambian nunca: los usan los productos y los enlaces. */
     async updateTaxon(kind, id, form) {
       const parsed = parseTaxonForm(kind, form)
       if (!parsed.ok) throw new ValidationError(parsed.errors)
-      delete parsed.value.slug
+      for (const key of ['slug', 'filter_group', 'parent_id', 'source']) delete parsed.value[key]
       // la imagen de una categoría se cambia solo con uploadCategoryImage / removeCategoryImage (nunca con un valor viejo)
       if (kind === 'category') delete parsed.value.image_url
       return mustTaxon(await client.from(TAXON_TABLES[kind]).update(parsed.value).eq('id', id).select('*').single(), kind)
     },
 
-    /** Solo activar/desactivar (o reordenar) sin revalidar el resto. */
+    /** Solo activar/desactivar, mostrar/ocultar en el panel (o reordenar) sin revalidar el resto. */
     async setTaxonFields(kind, id, patch) {
       const allowed = {}
       if ('is_active' in patch) allowed.is_active = !!patch.is_active
+      if ('in_panel' in patch) allowed.in_panel = !!patch.in_panel
       if ('sort_order' in patch) allowed.sort_order = Math.max(0, Math.floor(Number(patch.sort_order) || 0))
       return mustTaxon(await client.from(TAXON_TABLES[kind]).update(allowed).eq('id', id).select('*').single(), kind)
     },

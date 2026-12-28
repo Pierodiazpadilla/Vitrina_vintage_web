@@ -31,7 +31,11 @@ export function categoryLabel(t, slug, categories, lang) {
   const row = categories?.find((c) => c.slug === slug)
   return taxonName(row, lang) || t(`category.${slug}`, null, CATEGORIES[slug] ?? slug)
 }
-export const tagLabel = (t, tag) => t(`tag.${tag}`, null, TAG_LABELS[tag] ?? tag)
+/** Nombre de una etiqueta de estado: el del gestor (`rows`, grupo "estado"); si no está, el del diccionario. */
+export function tagLabel(t, tag, rows, lang) {
+  const row = rows?.find((r) => r.slug === tag && !r.parent_id)
+  return taxonName(row, lang) || t(`tag.${tag}`, null, TAG_LABELS[tag] ?? tag)
+}
 export const locationLabel = (t, loc) => t(`location.${loc}`, null, LOCATION_LABELS[loc] ?? loc)
 export const countryLabel = (t, code) => (code ? t(`country.${code}`, null, countryName(code)) : '')
 export const shippingLabel = (t, id) => t(`shipping.${id}`, null, SHIPPING_TEXT[id] ?? '')

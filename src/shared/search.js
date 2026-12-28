@@ -1,8 +1,8 @@
 // Búsqueda, filtros y orden del catálogo en memoria.
 import { normalizeText } from './text.js'
 import { CATEGORIES } from './catalogRules.js'
-import { isLicenseType, licenseOf } from './license.js'
-import { inPromo } from './promo.js'
+import { isLicenseType } from './license.js'
+import { DEFAULT_PANEL, isFilterToken, oneOrMany, panelTests } from './filterPanel.js'
 import { unitPrice } from './pricing.js'
 import { DEFAULT_PRODUCT_TYPE, PRODUCT_TYPES } from './taxonomy.js'
 
@@ -30,29 +30,23 @@ export function searchProducts(products, query) {
 }
 
 /**
- * filters: { q, cat[], sub[], orig, era, year, type, tags[], preorder, discount, most, min, max, sold }
- * cat y sub se suman (O): una categoría entera o una subcategoría suelta (p. ej. Variados → Musicales).
+ * filters: { q, cat[], sub[], orig, era, tags[], preorder, discount, f[], year, type, most, min, max, sold }
+ * Los grupos del panel (cat, sub, orig, era, tags, preorder, discount y f) se resuelven en shared/filterPanel.js: dentro
+ * de un grupo se suma (O; Estado exige todas) y entre grupos se cruza (Y). orig y era admiten un valor o una lista.
  * discount es la campaña ("Ofertas"): `promo` son los ajustes promo_* de la tienda (ver shared/promo.js).
  * sub compara con product.subcategory (slug; ver withSubcategorySlugs en lib/categories.js).
+ * year (un año exacto) ya no está en el panel: se conserva por los enlaces antiguos.
  */
-export function filterProducts(products, filters = {}, promo = undefined) {
+export function filterProducts(products, filters = {}, promo = undefined, panel = DEFAULT_PANEL) {
   const base = filters.q ? searchProducts(products, filters.q) : products
+  const tests = panelTests(panel, filters, promo)
   return base.filter((p) => {
     if (!VISIBLE.has(p.status)) return false
     if (p.status === 'sold' && !filters.sold) return false
-    if (filters.cat?.length || filters.sub?.length) {
-      const inCat = (filters.cat ?? []).includes(p.category)
-      const inSub = p.subcategory != null && (filters.sub ?? []).includes(p.subcategory)
-      if (!inCat && !inSub) return false
-    }
-    if (filters.orig && licenseOf(p) !== filters.orig) return false
-    if (filters.era && p.era !== filters.era) return false
+    if (!tests.every((test) => test(p))) return false
     if (filters.year != null && Number(p.year) !== filters.year) return false
     if (filters.type && (p.product_type || DEFAULT_PRODUCT_TYPE) !== filters.type) return false
     if (filters.most && !p.is_most_requested) return false
-    if (filters.tags?.length && !filters.tags.every((t) => (p.tags ?? []).includes(t))) return false
-    if (filters.preorder && !p.is_preorder) return false
-    if (filters.discount && !inPromo(p, promo)) return false
     if (filters.min != null || filters.max != null) {
       const price = unitPrice(p)
       if (price == null) return false
@@ -61,16 +55,6 @@ export function filterProducts(products, filters = {}, promo = undefined) {
     }
     return true
   })
-}
-
-/** Años de los productos publicados (los vendidos no cuentan), del más reciente al más antiguo. */
-export function availableYears(products) {
-  const years = new Set()
-  for (const p of products) {
-    const y = Number(p.year)
-    if (p.status === 'published' && p.year != null && p.year !== '' && Number.isInteger(y) && y > 0) years.add(y)
-  }
-  return [...years].sort((a, b) => b - a)
 }
 
 const SORTS = {
@@ -102,7 +86,8 @@ export function sortProducts(products, sort = 'new') {
 const LIST_KEYS = ['cat', 'sub', 'tags']
 const FLAG_KEYS = ['preorder', 'discount', 'most', 'sold']
 const NUM_KEYS = ['min', 'max', 'year']
-const ENUMS = { era: ['retro', 'moderna'], type: PRODUCT_TYPES, sort: Object.keys(SORTS) }
+const ERAS = ['retro', 'moderna']
+const ENUMS = { type: PRODUCT_TYPES, sort: Object.keys(SORTS) }
 
 export function filtersFromParams(params) {
   const f = {}
@@ -117,9 +102,14 @@ export function filtersFromParams(params) {
     const v = params.get(key)
     if (v != null && v !== '' && Number.isFinite(Number(v))) f[key] = Number(v)
   }
-  // Las licencias salen del gestor de filtros: vale cualquier slug
-  const orig = params.get('orig')
-  if (isLicenseType(orig)) f.orig = orig
+  // Uno o varios valores. Las licencias salen del gestor de filtros: vale cualquier slug
+  const some = (key, valid) => oneOrMany((params.get(key) ?? '').split(',').filter(valid))
+  const orig = some('orig', isLicenseType)
+  if (orig) f.orig = orig
+  const era = some('era', (v) => ERAS.includes(v))
+  if (era) f.era = era
+  const tokens = (params.get('f') ?? '').split(',').filter(isFilterToken)
+  if (tokens.length) f.f = tokens
   for (const [key, allowed] of Object.entries(ENUMS)) {
     const v = params.get(key)
     if (allowed.includes(v)) f[key] = v
@@ -133,7 +123,8 @@ export function filtersToParams(filters = {}) {
   for (const key of LIST_KEYS) if (filters[key]?.length) params.set(key, filters[key].join(','))
   for (const key of FLAG_KEYS) if (filters[key]) params.set(key, '1')
   for (const key of NUM_KEYS) if (filters[key] != null) params.set(key, String(filters[key]))
-  if (filters.orig) params.set('orig', filters.orig)
+  for (const key of ['orig', 'era']) if (filters[key]?.length) params.set(key, String(filters[key]))
   for (const key of Object.keys(ENUMS)) if (filters[key]) params.set(key, filters[key])
+  if (filters.f?.length) params.set('f', filters.f.join(','))
   return params
 }

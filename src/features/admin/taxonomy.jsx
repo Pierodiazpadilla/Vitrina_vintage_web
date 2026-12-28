@@ -1,4 +1,4 @@
-// Taxonomía del panel (categorías, subcategorías y filtros de la base) compartida por todas las pantallas.
+// Taxonomía del panel (categorías, subcategorías, filtros y sus grupos) compartida por todas las pantallas.
 // Una carga al entrar al panel; el gestor de taxonomía la recarga tras cada cambio.
 // Sin listTaxonomy (pruebas) o si la carga falla, usa las categorías fijas para no bloquear la revisión.
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'

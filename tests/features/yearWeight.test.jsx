@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { renderApp } from './helpers.jsx'
 import { draftRow, fakeApi, renderAdmin } from './adminHelpers.jsx'
 import { PRODUCTS } from '../fixtures/products.js'
-import { availableYears, filterProducts, filtersFromParams, filtersToParams } from '../../src/shared/search.js'
+import { filterProducts, filtersFromParams, filtersToParams } from '../../src/shared/search.js'
 import { activeChips } from '../../src/features/catalog/Filters.jsx'
 import { EDITABLE, toPatch } from '../../src/features/admin/adminApi.js'
 import { PUBLIC_COLUMNS } from '../../src/lib/products.js'
@@ -81,10 +81,6 @@ describe('Peso y año en la ficha', () => {
 })
 
 describe('Filtro por año', () => {
-  it('availableYears: años de los publicados, del más reciente al más antiguo, sin repetir', () => {
-    expect(availableYears(PRODUCTS)).toEqual([2026, 2017, 1999, 1985])
-    expect(availableYears([{ status: 'sold', year: 2001 }, { status: 'draft', year: 2002 }, { status: 'published', year: null }])).toEqual([])
-  })
   it('filterProducts y la URL soportan ?year=', () => {
     const f = filtersFromParams(new URLSearchParams('year=2026'))
     expect(f).toEqual({ year: 2026 })
@@ -93,13 +89,20 @@ describe('Filtro por año', () => {
     expect(filterProducts(PRODUCTS, f).every((p) => p.year === 2026)).toBe(true)
     expect(filterProducts(PRODUCTS, { year: 1999 }).map((p) => p.code)).toEqual(['DB1082'])
   })
-  it('el panel de filtros lista los años y filtra el catálogo', async () => {
+  it('el panel ofrece rangos en vez de años sueltos', async () => {
     renderApp('/')
-    const select = within(aside()).getByRole('combobox', { name: 'Año' })
-    const options = within(select).getAllByRole('option').map((o) => o.value)
-    expect(options).toEqual(['', '2026', '2017', '1999', '1985'])
-    await userEvent.selectOptions(select, '1999')
-    expect(screen.getByTestId('location').textContent).toBe('/?year=1999')
+    const group = within(aside()).getByRole('group', { name: 'Año' })
+    expect(within(aside()).queryByRole('combobox')).toBeNull()
+    expect(within(group).getAllByRole('checkbox').map((c) => c.closest('label').querySelector('span').textContent))
+      .toEqual(['Antes de 1990', '1990–1999', '2000–2009', '2010–2019', '2020+'])
+    await userEvent.click(within(group).getByRole('checkbox', { name: /^1990/ }))
+    expect(screen.getByTestId('location').textContent).toBe('/?f=anio.1990-1999')
+    expect(cardCodes()).toEqual(['DB1082'])
+    await userEvent.click(screen.getByRole('button', { name: 'Quitar filtro 1990–1999' }))
+    expect(screen.getByTestId('location').textContent).toBe('/')
+  })
+  it('un enlace antiguo ?year=1999 sigue filtrando y se puede quitar', async () => {
+    renderApp('/?year=1999')
     expect(cardCodes()).toEqual(['DB1082'])
     await userEvent.click(screen.getByRole('button', { name: 'Quitar filtro Año 1999' }))
     expect(screen.getByTestId('location').textContent).toBe('/')
@@ -112,9 +115,9 @@ describe('Filtro por año', () => {
 
 describe('i18n de la Fase 3', () => {
   it('buscador, año y peso tienen paridad exacta ES/EN', () => {
-    const phase3 = (k) => k.startsWith('search.') || ['filters.year', 'filters.allYears', 'filters.yearChip', 'fact.weight'].includes(k)
+    const phase3 = (k) => k.startsWith('search.') || ['filters.yearChip', 'fact.weight'].includes(k)
     const es = Object.keys(MESSAGES.es).filter(phase3).sort()
-    expect(es).toEqual(expect.arrayContaining(['search.resultsFor', 'search.results', 'search.clear', 'search.back', 'fact.weight', 'filters.year']))
+    expect(es).toEqual(expect.arrayContaining(['search.resultsFor', 'search.results', 'search.clear', 'search.back', 'fact.weight', 'filters.yearChip']))
     expect(Object.keys(MESSAGES.en).filter(phase3).sort()).toEqual(es)
     for (const k of es) expect(typeof MESSAGES.en[k]).toBe(typeof MESSAGES.es[k])
   })

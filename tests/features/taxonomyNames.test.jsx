@@ -4,11 +4,11 @@ import userEvent from '@testing-library/user-event'
 import { renderApp } from './helpers.jsx'
 import { fakeApi, renderAdmin } from './adminHelpers.jsx'
 import { CATEGORIES_CACHE_KEY, CategoriesProvider, useCategoryList } from '../../src/lib/categories.js'
-import { LICENSE_FILTERS_CACHE_KEY, LicenseFiltersProvider, useLicenseFilters } from '../../src/lib/licenseFilters.js'
+import { FILTER_PANEL_CACHE_KEY, FilterPanelProvider, useLicenseFilters } from '../../src/lib/filterPanel.js'
 import { notifyTaxonomyChanged } from '../../src/lib/taxonomyRefresh.js'
 import { PRODUCTS } from '../fixtures/products.js'
 
-const db = vi.hoisted(() => ({ categories: [], catalog_filters: [] }))
+const db = vi.hoisted(() => ({ categories: [], catalog_filters: [], filter_groups: [] }))
 vi.mock('../../src/lib/supabase.js', () => ({
   supabase: {
     from: (table) => {
@@ -24,6 +24,7 @@ const CATEGORIES = [
   cat('dragon-ball', 'DRAGON BALL', 20),
   cat('variado', 'vARIADOS', 30, [{ id: 's1', slug: 'musicales', name_es: 'MUSICALES y más', sort_order: 1, is_active: true }]),
 ]
+const GROUP = { slug: 'licencia', name_es: 'Edición', source: 'license', is_system: true, sort_order: 1, in_panel: true }
 afterEach(() => localStorage.clear())
 
 const categoryGroup = () => within(within(screen.getByRole('complementary')).getByRole('group', { name: 'Categoría' }))
@@ -52,10 +53,15 @@ describe('Nombres del gestor en la tienda', () => {
     renderApp(`/p/${product.code}`, {
       products: [{ ...product, license_type: 'remasterizado' }],
       categories: CATEGORIES,
-      licenseFilters: [{ id: 'l', filter_group: 'licencia', slug: 'remasterizado', name_es: 'REMASTERIZADO hd', sort_order: 1, is_active: true }],
+      // aunque la opción y su grupo estén ocultos en el panel lateral
+      filterPanel: {
+        groups: [{ ...GROUP, name_es: 'eDICIÓN', in_panel: false }],
+        filters: [{ id: 'l', filter_group: 'licencia', slug: 'remasterizado', name_es: 'REMASTERIZADO hd', sort_order: 1, is_active: true, in_panel: false }],
+      },
     })
     expect(screen.getAllByText('DRAGON BALL').length).toBeGreaterThan(0)
     expect(screen.getAllByText('REMASTERIZADO hd').length).toBeGreaterThan(0)
+    expect(screen.getByText('eDICIÓN')).toBeInTheDocument()
     expect(document.body.textContent).not.toContain('valor anterior')
   })
 })
@@ -67,15 +73,15 @@ describe('Cambios del gestor sin recargar', () => {
   const license = (name_es) => [{ id: 'l', filter_group: 'licencia', slug: 'original', name_es, sort_order: 1, is_active: true }]
 
   it('tras guardar se vuelve a leer la base; otra pestaña se entera por el caché', async () => {
-    Object.assign(db, { categories: [cat('digimon', 'Digimon', 1)], catalog_filters: license('Original') })
-    render(<CategoriesProvider><LicenseFiltersProvider><Names /></LicenseFiltersProvider></CategoriesProvider>)
+    Object.assign(db, { categories: [cat('digimon', 'Digimon', 1)], catalog_filters: license('Original'), filter_groups: [GROUP] })
+    render(<CategoriesProvider><FilterPanelProvider><Names /></FilterPanelProvider></CategoriesProvider>)
     await waitFor(() => expect(screen.getByTestId('names')).toHaveTextContent('Digimon|Original'))
 
     Object.assign(db, { categories: [cat('digimon', 'DIGIMON', 1)], catalog_filters: license('ORIGINAL') })
     act(() => notifyTaxonomyChanged())
     await waitFor(() => expect(screen.getByTestId('names')).toHaveTextContent('DIGIMON|ORIGINAL'))
 
-    for (const [key, rows] of [[CATEGORIES_CACHE_KEY, [cat('digimon', 'Digi MON', 1)]], [LICENSE_FILTERS_CACHE_KEY, license('OriginaL')]]) {
+    for (const [key, rows] of [[CATEGORIES_CACHE_KEY, [cat('digimon', 'Digi MON', 1)]], [FILTER_PANEL_CACHE_KEY, { groups: [GROUP], filters: license('OriginaL') }]]) {
       localStorage.setItem(key, JSON.stringify(rows))
       act(() => { window.dispatchEvent(new StorageEvent('storage', { key, newValue: localStorage.getItem(key) })) })
     }

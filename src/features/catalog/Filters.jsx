@@ -1,61 +1,61 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { availableYears, filterProducts } from '../../shared/search.js'
+import { DEFAULT_PANEL, clearOption, matchChild, matchOption, selectionOf, toggleChild, toggleOption } from '../../shared/filterPanel.js'
 import { categoryLabel, tagLabel } from '../../shared/labels.js'
 import { translator } from '../../shared/i18n/index.js'
 import { fromDisplayAmount, toDisplayAmount, toUsd } from '../../shared/currency.js'
 import { useLocale } from '../../lib/locale.jsx'
-import { useCategoryList } from '../../lib/categories.js'
-import { licenseName, publicLicenseOptions, taxonName } from '../../shared/taxonomy.js'
+import { useFilterPanel } from '../../lib/filterPanel.js'
+import { licenseName, taxonName } from '../../shared/taxonomy.js'
 import { promoTitle } from '../../shared/promo.js'
 import { useSettings } from '../../lib/storeSettings.js'
-import { useLicenseFilters } from '../../lib/licenseFilters.js'
-import { LICENSE_FILTER_KEYS } from '../../shared/license.js'
 import { IconClose, IconFilter } from '../layout/icons.jsx'
-
-const STATE_TAGS = ['sellado', 'completo', 'set-a-pegar', 'tapa-dura', 'tapa-blanda', 'combo', 'sobres']
 
 export const SORT_IDS = ['new', 'price-asc', 'price-desc', 'discount']
 
 /** Los límites de precio viven en soles (URL); se muestran en la moneda elegida. */
 const filterPrice = (pen, { currency, rate }) => (currency === 'USD' ? `$ ${toUsd(pen, rate)} USD` : `S/ ${pen}`)
 
-const toggle = (list = [], value) => (list.includes(value) ? list.filter((v) => v !== value) : [...list, value])
+/** Nombre visible de una opción del panel. "Ofertas" lleva el de la campaña (se edita en Promos). */
+const optionLabel = (group, option, lang, promoLabel) =>
+  (group.source === 'purchase' && option.slug === 'ofertas' && promoLabel ? promoLabel : taxonName(option, lang))
+
+/** Una opción de un enlace antiguo que el panel no trae: el mejor nombre disponible. */
+function unknownLabel(t, group, slug, lang) {
+  if (group.source === 'category') return categoryLabel(t, slug, [], lang)
+  if (group.source === 'license') return licenseName(t, slug, [], lang)
+  if (group.source === 'tags') return tagLabel(t, slug)
+  return slug
+}
 
 /**
  * Chips de filtros activos (cada uno se quita con un toque).
  * @param {{ lang?, currency?, rate? }} [locale]  idioma y moneda de las etiquetas (por defecto español y soles)
+ * @param {object[]} [panel]  grupos del panel (useFilterPanel), con las categorías
  * @param {string} [promoLabel]  nombre de la campaña ("Ofertas")
- * @param {object[]} [licenses]  licencias del gestor de filtros
  */
-export function activeChips(filters, { lang = 'es', currency = 'PEN', rate } = {}, categories = [], promoLabel, licenses = []) {
+export function activeChips(filters, { lang = 'es', currency = 'PEN', rate } = {}, panel = DEFAULT_PANEL, promoLabel) {
   const t = translator(lang)
   const price = (pen) => filterPrice(pen, { currency, rate })
   const chips = []
   if (filters.q) chips.push({ key: 'q', label: `“${filters.q}”`, clear: (f) => ({ ...f, q: undefined }) })
-  for (const c of filters.cat ?? []) {
-    chips.push({ key: `cat-${c}`, label: categoryLabel(t, c, categories, lang), clear: (f) => ({ ...f, cat: toggle(f.cat, c) }) })
-  }
-  for (const s of filters.sub ?? []) {
-    const sub = categories.flatMap((c) => c.subcategories ?? []).find((x) => x.slug === s)
-    chips.push({ key: `sub-${s}`, label: sub ? taxonName(sub, lang) : s, clear: (f) => ({ ...f, sub: toggle(f.sub, s) }) })
-  }
-  if (filters.orig) {
-    chips.push({ key: 'orig', label: licenseName(t, filters.orig, licenses, lang, LICENSE_FILTER_KEYS), clear: (f) => ({ ...f, orig: undefined }) })
-  }
-  if (filters.era) {
-    chips.push({ key: 'era', label: t(filters.era === 'retro' ? 'filters.retro' : 'filters.modern'), clear: (f) => ({ ...f, era: undefined }) })
+  for (const group of panel) {
+    const { tops, subs } = selectionOf(group, filters)
+    for (const slug of tops) {
+      const option = group.options.find((o) => o.slug === slug)
+      const label = option ? optionLabel(group, option, lang, promoLabel) : unknownLabel(t, group, slug, lang)
+      chips.push({ key: `${group.slug}-${slug}`, label, clear: (f) => clearOption(f, group, slug) })
+    }
+    for (const slug of subs) {
+      const child = group.options.flatMap((o) => o.children ?? []).find((c) => c.slug === slug)
+      chips.push({ key: `${group.slug}-sub-${slug}`, label: child ? taxonName(child, lang) : slug, clear: (f) => clearOption(f, group, slug, true) })
+    }
   }
   if (filters.year != null) {
     chips.push({ key: 'year', label: t('filters.yearChip', { year: filters.year }), clear: (f) => ({ ...f, year: undefined }) })
   }
-  for (const tag of filters.tags ?? []) {
-    chips.push({ key: `tag-${tag}`, label: tagLabel(t, tag), clear: (f) => ({ ...f, tags: toggle(f.tags, tag) }) })
-  }
   if (filters.type) chips.push({ key: 'type', label: t(`type.${filters.type}`), clear: (f) => ({ ...f, type: undefined }) })
   if (filters.most) chips.push({ key: 'most', label: t('filters.mostRequested'), clear: (f) => ({ ...f, most: undefined }) })
-  if (filters.preorder) chips.push({ key: 'pre', label: t('filters.preorders'), clear: (f) => ({ ...f, preorder: undefined }) })
-  if (filters.discount) chips.push({ key: 'off', label: promoLabel ?? t('nav.ofertas'), clear: (f) => ({ ...f, discount: undefined }) })
   if (filters.min != null) chips.push({ key: 'min', label: t('filters.minChip', { price: price(filters.min) }), clear: (f) => ({ ...f, min: undefined }) })
   if (filters.max != null) chips.push({ key: 'max', label: t('filters.maxChip', { price: price(filters.max) }), clear: (f) => ({ ...f, max: undefined }) })
   return chips
@@ -67,15 +67,6 @@ function Check({ checked, onChange, children, count, className = '' }) {
       <input type="checkbox" checked={checked} onChange={onChange} className="h-5 w-5 accent-[var(--color-primary-dark)]" />
       <span className="flex-1">{children}</span>
       {count != null && <span className="font-mono text-xs text-muted">{count}</span>}
-    </label>
-  )
-}
-
-function Radio({ name, checked, onChange, children }) {
-  return (
-    <label className="flex min-h-[44px] cursor-pointer items-center gap-3 text-[15px]">
-      <input type="radio" name={name} checked={checked} onChange={onChange} className="h-5 w-5 accent-[var(--color-primary-dark)]" />
-      {children}
     </label>
   )
 }
@@ -117,97 +108,87 @@ function PriceInput({ label, value, onCommit }) {
   )
 }
 
-/** Campos de filtro (iguales en la columna de escritorio y en el panel móvil). */
+/** Una opción con sus subopciones anidadas (como VARIADOS). */
+function OptionItem({ group, option, filters, onChange, products, promo, label }) {
+  const { t, lang } = useLocale()
+  const { tops, subs } = selectionOf(group, filters)
+  const children = (option.children ?? []).filter((c) => c.in_panel)
+  const count = (test) => products.filter(test).length
+  return (
+    <div>
+      <Check
+        checked={tops.includes(option.slug)}
+        onChange={() => onChange(toggleOption(filters, group, option))}
+        count={count((p) => matchOption(group.source, option, p, promo))}
+      >
+        {label}
+      </Check>
+      {children.length > 0 && (
+        <ul className="mb-1 ml-2.5 pl-4" style={{ borderLeft: 'var(--border-hard)' }} aria-label={t(group.source === 'category' ? 'filters.subcategoriesOf' : 'filters.subfiltersOf', { name: label })} data-testid={`subcats-${option.slug}`}>
+          {children.map((c) => (
+            <li key={c.slug}>
+              <Check
+                className="text-[14px]"
+                checked={subs.includes(c.slug)}
+                onChange={() => onChange(toggleChild(filters, group, option, c))}
+                count={count((p) => matchChild(group.source, option, c, p, promo))}
+              >
+                {taxonName(c, lang)}
+              </Check>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+/** Campos de filtro (iguales en la columna de escritorio y en el panel móvil): los grupos visibles, en el orden de /admin. */
 export function FilterFields({ filters, onChange, products }) {
-  const base = products.filter((p) => p.status !== 'sold')
-  const count = (f) => filterProducts(base, f).length
-  const categories = useCategoryList()
-  const cats = categories.map((c) => c.slug).filter((c) => count({ cat: [c] }) > 0)
-  const tags = STATE_TAGS.filter((t) => count({ tags: [t] }) > 0)
-  const name = useId()
-  const years = availableYears(products)
-  const { t, currency, lang } = useLocale()
+  const panel = useFilterPanel()
   const settings = useSettings()
-  const licenses = useLicenseFilters()
+  const { currency, lang, t } = useLocale()
   const set = (patch) => onChange({ ...filters, ...patch })
-  const subsOf = Object.fromEntries(categories.map((c) => [c.slug, c.subcategories ?? []]))
-  // La categoría entera y sus subcategorías se excluyen: marcar una subcategoría desmarca la categoría y viceversa.
-  const toggleCat = (c) => {
-    const own = subsOf[c]?.map((s) => s.slug) ?? []
-    set({ cat: toggle(filters.cat, c), sub: (filters.sub ?? []).filter((s) => !own.includes(s)) })
+  const listed = products.filter((p) => p.status === 'published')
+  const promoLabel = promoTitle(settings, lang)
+
+  /** Categorías y estados sin productos no se ofrecen; con la campaña apagada, tampoco "Ofertas". */
+  const shown = (group, option) => {
+    if (!option.in_panel) return false
+    if (group.source === 'purchase' && option.slug === 'ofertas') return !!settings.promo_section_enabled
+    return !['category', 'tags'].includes(group.source) || listed.some((p) => matchOption(group.source, option, p, settings))
   }
-  const toggleSub = (c, s) => set({ sub: toggle(filters.sub, s), cat: (filters.cat ?? []).filter((x) => x !== c) })
 
   return (
     <div>
-      {cats.length > 0 && (
-        <Group title={t('filters.category')}>
-          {cats.map((c) => (
-            <div key={c}>
-              <Check checked={(filters.cat ?? []).includes(c)} onChange={() => toggleCat(c)} count={count({ cat: [c] })}>
-                {categoryLabel(t, c, categories, lang)}
-              </Check>
-              {subsOf[c]?.length > 0 && (
-                <ul className="mb-1 ml-2.5 pl-4" style={{ borderLeft: 'var(--border-hard)' }} aria-label={t('filters.subcategoriesOf', { name: categoryLabel(t, c, categories, lang) })} data-testid={`subcats-${c}`}>
-                  {subsOf[c].map((s) => (
-                    <li key={s.slug}>
-                      <Check className="text-[14px]" checked={(filters.sub ?? []).includes(s.slug)} onChange={() => toggleSub(c, s.slug)} count={count({ sub: [s.slug] })}>
-                        {taxonName(s, lang)}
-                      </Check>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          ))}
-        </Group>
-      )}
-      <Group title={t('filters.license')}>
-        <Radio name={`${name}-orig`} checked={!filters.orig} onChange={() => set({ orig: undefined })}>{t('filters.all')}</Radio>
-        {publicLicenseOptions(licenses).map((type) => (
-          <Radio key={type} name={`${name}-orig`} checked={filters.orig === type} onChange={() => set({ orig: type })}>{licenseName(t, type, licenses, lang, LICENSE_FILTER_KEYS)}</Radio>
-        ))}
-      </Group>
-      <Group title={t('filters.era')}>
-        <Radio name={`${name}-era`} checked={!filters.era} onChange={() => set({ era: undefined })}>{t('filters.allEras')}</Radio>
-        <Radio name={`${name}-era`} checked={filters.era === 'retro'} onChange={() => set({ era: 'retro' })}>{t('filters.retro')}</Radio>
-        <Radio name={`${name}-era`} checked={filters.era === 'moderna'} onChange={() => set({ era: 'moderna' })}>{t('filters.modern')}</Radio>
-      </Group>
-      {years.length > 0 && (
-        <Group title={t('filters.year')}>
-          <label htmlFor={`${name}-year`} className="sr-only">{t('filters.year')}</label>
-          <select
-            id={`${name}-year`}
-            value={filters.year ?? ''}
-            onChange={(e) => set({ year: e.target.value ? Number(e.target.value) : undefined })}
-            className="vv-input min-h-[44px] font-mono"
-          >
-            <option value="">{t('filters.allYears')}</option>
-            {years.map((y) => <option key={y} value={y}>{y} ({count({ year: y })})</option>)}
-          </select>
-        </Group>
-      )}
-      {tags.length > 0 && (
-        <Group title={t('filters.state')}>
-          {tags.map((tag) => (
-            <Check key={tag} checked={(filters.tags ?? []).includes(tag)} onChange={() => set({ tags: toggle(filters.tags, tag) })}>
-              {tagLabel(t, tag)}
-            </Check>
-          ))}
-        </Group>
-      )}
-      <Group title={t('filters.purchase')}>
-        <Check checked={!!filters.preorder} onChange={() => set({ preorder: filters.preorder ? undefined : true })}>{t('filters.onlyPreorders')}</Check>
-        {settings.promo_section_enabled && (
-          <Check checked={!!filters.discount} onChange={() => set({ discount: filters.discount ? undefined : true })}>{promoTitle(settings, lang)}</Check>
-        )}
-      </Group>
-      <Group title={t('filters.price', { symbol: currency === 'USD' ? 'USD' : 'S/' })}>
-        <div className="flex gap-3">
-          <PriceInput label={t('filters.minLabel')} value={filters.min} onCommit={(min) => set({ min })} />
-          <PriceInput label={t('filters.maxLabel')} value={filters.max} onCommit={(max) => set({ max })} />
-        </div>
-      </Group>
+      {panel.filter((g) => g.in_panel).map((group) => {
+        const options = group.options.filter((o) => shown(group, o))
+        const priceBox = group.source === 'price' && group.is_system
+        if (!options.length && !priceBox) return null
+        const name = taxonName(group, lang)
+        return (
+          <Group key={group.slug} title={priceBox ? `${name} (${currency === 'USD' ? 'USD' : 'S/'})` : name}>
+            {options.map((option) => (
+              <OptionItem
+                key={option.slug}
+                group={group}
+                option={option}
+                filters={filters}
+                onChange={onChange}
+                products={listed}
+                promo={settings}
+                label={optionLabel(group, option, lang, promoLabel)}
+              />
+            ))}
+            {priceBox && (
+              <div className="flex gap-3">
+                <PriceInput label={t('filters.minLabel')} value={filters.min} onCommit={(min) => set({ min })} />
+                <PriceInput label={t('filters.maxLabel')} value={filters.max} onCommit={(max) => set({ max })} />
+              </div>
+            )}
+          </Group>
+        )
+      })}
     </div>
   )
 }
@@ -281,7 +262,7 @@ export function FilterAsideHeader({ buttonId, asideId, onHide }) {
  */
 export function FilterToolbar({ filters, onChange, resultCount, onOpenSheet, asideOpen, onShowAside, showButtonId }) {
   const { t, options } = useLocale()
-  const chips = activeChips(filters, options, useCategoryList(), promoTitle(useSettings(), options.lang), useLicenseFilters())
+  const chips = activeChips(filters, options, useFilterPanel(), promoTitle(useSettings(), options.lang))
   const sortId = useId()
   return (
     <div className="space-y-3">

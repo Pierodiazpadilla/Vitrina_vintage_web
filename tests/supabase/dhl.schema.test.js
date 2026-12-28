@@ -75,7 +75,7 @@ describe('margen de envío: privado', () => {
 
   it('las dos migraciones están en schema.sql, en orden', () => {
     expect(flat).toContain(step1)
-    expect(flat.trim().endsWith(step2)).toBe(true)
+    expect(flat.indexOf(step2)).toBeGreaterThan(flat.indexOf(step1))
   })
   it('margin_pct arranca en 0 y va de 0 a 200; los recargos se copian de la fila viva', () => {
     expect(step1).toContain('margin_pct numeric(6,2) not null default 0 check (margin_pct >= 0 and margin_pct <= 200)')

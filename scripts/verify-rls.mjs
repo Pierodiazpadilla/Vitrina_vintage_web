@@ -157,19 +157,23 @@ async function checkDhlWrites(client, who) {
 await checkDhlWrites(supabase, 'anon')
 
 // ─────────────── Fase 1: taxonomía (categories, subcategories, catalog_filters) y apariencia ───────────────
-const TAXONOMY_TABLES = ['categories', 'subcategories', 'catalog_filters']
+const TAXONOMY_TABLES = ['categories', 'subcategories', 'catalog_filters', 'filter_groups']
 const taxonomyRows = {
   categories: { name_es: 'rls', slug: 'rls-test' },
   subcategories: { category_id: '00000000-0000-0000-0000-000000000000', name_es: 'rls', slug: 'rls-test' },
-  catalog_filters: { name_es: 'rls', slug: 'rls-test', filter_group: 'rls' },
+  // un grupo que existe: con uno inventado fallaría la clave foránea y taparía un hueco en la RLS
+  catalog_filters: { name_es: 'rls', slug: 'rls-test', filter_group: 'estado' },
+  filter_groups: { name_es: 'rls', slug: 'rls-test' },
 }
 /** Lectura pública solo de activos; insertar, editar y borrar exclusivo de is_admin(). */
 async function checkTaxonomy(client, who) {
   for (const table of TAXONOMY_TABLES) {
-    const hidden = await client.from(table).select('id').eq('is_active', false)
-    if (!blocked(hidden)) failures.push(`${who} ve ${hidden.data.length} registros inactivos de ${table}`)
+    if (table !== 'filter_groups') { // los grupos no tienen is_active: los ocultos se leen (nombres de la ficha)
+      const hidden = await client.from(table).select('id').eq('is_active', false)
+      if (!blocked(hidden)) failures.push(`${who} ve ${hidden.data.length} registros inactivos de ${table}`)
+    }
     const insert = await client.from(table).insert(taxonomyRows[table])
-    if (!insert.error) failures.push(`${who} pudo insertar en ${table}`)
+    if (insert.error?.code !== '42501') failures.push(`${who} pudo insertar en ${table} (o no lo frenó la RLS): ${insert.error?.message ?? 'sin error'}`)
     const sample = await client.from(table).select('id, sort_order').limit(1).maybeSingle()
     if (sample.data) {
       // mismo valor: si la RLS fallara, el registro real no cambia
@@ -186,6 +190,22 @@ if (publicCategories.error) failures.push(`select de categories devolvió error:
 else if (!publicCategories.data.length) failures.push('anon no ve ninguna categoría activa')
 else if (publicCategories.data.some((c) => c.slug === 'anime')) failures.push('la categoría "anime" sigue existiendo')
 await checkTaxonomy(supabase, 'anon')
+
+// Panel de filtros: la tienda lee grupos y opciones; ningún subfiltro cuelga de otro ni de un grupo distinto
+const panelGroups = await supabase.from('filter_groups').select('slug, in_panel')
+const panelFilters = await supabase.from('catalog_filters').select('id, filter_group, parent_id, range_min, range_max, in_panel')
+if (panelGroups.error || panelFilters.error) failures.push(`la tienda no puede leer el panel de filtros: ${(panelGroups.error ?? panelFilters.error).message}`)
+else {
+  for (const slug of ['categoria', 'licencia', 'epoca', 'anio', 'estado', 'compra', 'precio']) {
+    if (!panelGroups.data.some((g) => g.slug === slug)) failures.push(`falta el grupo de filtros "${slug}"`)
+  }
+  const byId = new Map(panelFilters.data.map((f) => [f.id, f]))
+  if (panelFilters.data.some((f) => f.parent_id && (byId.get(f.parent_id)?.parent_id || byId.get(f.parent_id)?.filter_group !== f.filter_group))) {
+    failures.push('hay subfiltros fuera de los 3 niveles o en otro grupo')
+  }
+}
+const usageRpc = await supabase.rpc('catalog_filter_usage', { p_filter: null })
+if (!usageRpc.error) failures.push('anon pudo ejecutar catalog_filter_usage')
 
 const appearance = await supabase.from('store_settings').select('mascot_variant, background_image_url').eq('id', 1).maybeSingle()
 if (appearance.error) failures.push(`select de la apariencia devolvió error: ${appearance.error.message}`)

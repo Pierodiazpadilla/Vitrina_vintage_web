@@ -1,7 +1,7 @@
-// Gestor de taxonomía: categorías, subcategorías (por categoría padre) y filtros de búsqueda.
+// Gestor de taxonomía, en dos pestañas: Categorías (con sus subcategorías) y Panel de filtros (FilterPanelAdmin.jsx).
 // Crear, editar (ES/EN, slug y orden), activar/desactivar y eliminar. Cada cambio recarga la taxonomía del panel.
 // Categorías: imagen de portada WebP (agregar, reemplazar, quitar) con la especificación de "Explora tu vitrina".
-import { useId, useState } from 'react'
+import { useState } from 'react'
 import { useLocale } from '../../lib/locale.jsx'
 import LoadingFace from '../catalog/LoadingFace.jsx'
 import { useAdminApi } from './adminApi.js'
@@ -9,17 +9,17 @@ import { useTaxonomy } from './taxonomy.jsx'
 import { notifyTaxonomyChanged } from '../../lib/taxonomyRefresh.js'
 import { parseTaxonForm, taxonName } from '../../shared/taxonomy.js'
 import CategoryImageField from './CategoryImageField.jsx'
+import FilterPanelAdmin from './FilterPanelAdmin.jsx'
 
 const NO_IMAGE = { file: null, error: null, warnings: [] }
 
-const KINDS = ['category', 'subcategory', 'filter']
+const TABS = ['category', 'panel']
 const small = 'vv-btn vv-btn-ghost min-h-[44px] px-3 text-sm'
 
 const emptyForm = (kind, extra = {}) => ({
   name_es: '', name_en: '', slug: '', sort_order: '', is_active: true,
   ...(kind === 'category' ? { image_url: '' } : {}),
   ...(kind === 'subcategory' ? { category_id: '' } : {}),
-  ...(kind === 'filter' ? { filter_group: '' } : {}),
   ...extra,
 })
 
@@ -40,10 +40,9 @@ function Field({ label, hint, children, className = '' }) {
   )
 }
 
-/** Formulario de alta o edición (mismo para los tres tipos; cambian los campos extra). */
-function TaxonForm({ kind, existing = false, initial, categories, groups, onSubmit, onCancel, submitLabel, label, onRemoveImage }) {
+/** Formulario de alta o edición (categorías y subcategorías; cambian los campos extra). */
+function TaxonForm({ kind, existing = false, initial, categories, onSubmit, onCancel, submitLabel, label, onRemoveImage }) {
   const { t } = useLocale()
-  const listId = useId()
   const [form, setForm] = useState(initial)
   const [image, setImage] = useState(NO_IMAGE)
   const [errors, setErrors] = useState([])
@@ -93,12 +92,6 @@ function TaxonForm({ kind, existing = false, initial, categories, groups, onSubm
         <Field label={t('admin.taxonomy.field.order')}>
           <input className="vv-input font-mono" type="number" min="0" inputMode="numeric" value={form.sort_order} onChange={set('sort_order')} />
         </Field>
-        {kind === 'filter' && (
-          <Field label={t('admin.taxonomy.field.group')} hint={t('admin.taxonomy.field.groupHint')} className="sm:col-span-2">
-            <input className="vv-input font-mono" list={listId} maxLength={40} autoComplete="off" value={form.filter_group} onChange={set('filter_group')} />
-            <datalist id={listId}>{groups.map((g) => <option key={g} value={g} />)}</datalist>
-          </Field>
-        )}
         <label className="flex min-h-[44px] items-center gap-3 self-end font-bold">
           <input type="checkbox" checked={!!form.is_active} onChange={set('is_active')} className="h-5 w-5 accent-[var(--color-primary-dark)]" />
           {t('admin.taxonomy.field.active')}
@@ -128,7 +121,7 @@ function TaxonForm({ kind, existing = false, initial, categories, groups, onSubm
   )
 }
 
-function TaxonRow({ kind, row, parentName, categories, groups, onSaved, onNotice }) {
+function TaxonRow({ kind, row, parentName, categories, onSaved, onNotice }) {
   const api = useAdminApi()
   const { t } = useLocale()
   const [editing, setEditing] = useState(false)
@@ -167,7 +160,6 @@ function TaxonRow({ kind, row, parentName, categories, groups, onSaved, onNotice
           <p className="font-mono text-xs text-muted">
             {row.slug}
             {kind === 'subcategory' && parentName && <> · {parentName}</>}
-            {kind === 'filter' && <> · {t(`admin.filterGroup.${row.filter_group}`, null, row.filter_group)}</>}
           </p>
         </div>
         {!row.is_active && <span className="vv-sticker">{t('admin.taxonomy.inactive')}</span>}
@@ -191,7 +183,6 @@ function TaxonRow({ kind, row, parentName, categories, groups, onSaved, onNotice
             existing
             initial={formOf(kind, row)}
             categories={categories}
-            groups={groups}
             label={`${t('admin.taxonomy.edit')} ${row.name_es}`}
             submitLabel={t('admin.taxonomy.save')}
             onCancel={() => setEditing(false)}
@@ -214,66 +205,21 @@ function TaxonRow({ kind, row, parentName, categories, groups, onSaved, onNotice
   )
 }
 
-export default function TaxonomyAdmin() {
+/** Alta y lista de un tipo: categorías, o subcategorías (con su filtro por categoría padre). */
+function TaxonSection({ kind, rows, categories, parent = '', onParent, reload, onNotice }) {
   const api = useAdminApi()
   const { t } = useLocale()
-  const taxonomy = useTaxonomy()
-  // el panel y la tienda (menú, filtros, tarjetas) vuelven a leer la base tras cada cambio
-  const reload = async () => {
-    await taxonomy.reload()
-    notifyTaxonomyChanged()
-  }
-  const [kind, setKind] = useState('category')
-  const [parent, setParent] = useState('')
-  const [notice, setNotice] = useState(null)
   const [formKey, setFormKey] = useState(0)
-
-  if (taxonomy.loading) return <LoadingFace label={t('admin.taxonomy.loading')} />
-  if (taxonomy.error && !taxonomy.live) {
-    return <p role="alert" className="p-6 font-bold">{t('admin.taxonomy.loadError', { message: taxonomy.error })}</p>
-  }
-
-  const { categories, subcategories, filters } = taxonomy
-  const groups = [...new Set(filters.map((f) => f.filter_group))].sort()
   const nameOfCategory = (id) => taxonName(categories.find((c) => c.id === id) ?? {})
-  const rows = {
-    category: categories,
-    subcategory: parent ? subcategories.filter((s) => s.category_id === parent) : subcategories,
-    filter: [...filters].sort((a, b) => a.filter_group.localeCompare(b.filter_group) || a.sort_order - b.sort_order),
-  }[kind]
-
   return (
-    <main className="mx-auto max-w-5xl space-y-6 px-4 py-6">
-      <div>
-        <h1 className="font-display text-2xl">{t('admin.taxonomy.title')}</h1>
-        <p className="text-sm text-muted">{t('admin.taxonomy.intro')}</p>
-      </div>
-
-      <div role="group" aria-label={t('admin.taxonomy.tabs')} className="flex flex-wrap gap-2">
-        {KINDS.map((k) => (
-          <button
-            key={k}
-            type="button"
-            aria-pressed={kind === k}
-            onClick={() => { setKind(k); setNotice(null) }}
-            className={`inline-flex min-h-[44px] items-center rounded-brand px-3 text-sm font-bold ${kind === k ? 'bg-navy text-card' : 'bg-card'}`}
-            style={{ border: 'var(--border-hard)' }}
-          >
-            {t(`admin.taxonomy.tab.${k}`)}
-          </button>
-        ))}
-      </div>
-
-      {notice && <p role="status" className="text-sm font-bold text-primary-dark">{notice}</p>}
-
+    <>
       <section className="vv-box space-y-3 p-4" aria-label={t(`admin.taxonomy.new.${kind}`)}>
         <h2 className="font-title text-lg font-bold">{t(`admin.taxonomy.new.${kind}`)}</h2>
         <TaxonForm
-          key={`${kind}-${kind === 'subcategory' ? parent : ''}-${formKey}`}
+          key={`${parent}-${formKey}`}
           kind={kind}
           initial={emptyForm(kind, kind === 'subcategory' ? { category_id: parent } : {})}
           categories={categories}
-          groups={groups}
           label={t(`admin.taxonomy.new.${kind}`)}
           submitLabel={t('admin.taxonomy.create')}
           onSubmit={async (form, file) => {
@@ -290,7 +236,7 @@ export default function TaxonomyAdmin() {
             }
             await reload()
             setFormKey((n) => n + 1)
-            setNotice(t('admin.taxonomy.created', { name: created?.name_es ?? form.name_es }))
+            onNotice(t('admin.taxonomy.created', { name: created?.name_es ?? form.name_es }))
           }}
         />
       </section>
@@ -298,7 +244,7 @@ export default function TaxonomyAdmin() {
       {kind === 'subcategory' && (
         <label className="block max-w-sm">
           <span className="mb-1 block text-sm font-bold">{t('admin.taxonomy.filterByParent')}</span>
-          <select className="vv-input" value={parent} onChange={(e) => setParent(e.target.value)}>
+          <select className="vv-input" value={parent} onChange={(e) => onParent(e.target.value)}>
             <option value="">{t('admin.taxonomy.allParents')}</option>
             {categories.map((c) => <option key={c.id} value={c.id}>{taxonName(c)}</option>)}
           </select>
@@ -311,7 +257,7 @@ export default function TaxonomyAdmin() {
           <p className="mt-2 text-muted">{t('admin.taxonomy.empty')}</p>
         </div>
       ) : (
-        <ul className="space-y-2" aria-label={t(`admin.taxonomy.tab.${kind}`)}>
+        <ul className="space-y-2" aria-label={t(`admin.taxonomy.list.${kind}`)}>
           {rows.map((row) => (
             <TaxonRow
               key={row.id}
@@ -319,12 +265,74 @@ export default function TaxonomyAdmin() {
               row={row}
               parentName={kind === 'subcategory' ? nameOfCategory(row.category_id) : null}
               categories={categories}
-              groups={groups}
               onSaved={reload}
-              onNotice={setNotice}
+              onNotice={onNotice}
             />
           ))}
         </ul>
+      )}
+    </>
+  )
+}
+
+export default function TaxonomyAdmin() {
+  const { t } = useLocale()
+  const taxonomy = useTaxonomy()
+  // el panel y la tienda (menú, filtros, tarjetas) vuelven a leer la base tras cada cambio
+  const reload = async () => {
+    await taxonomy.reload()
+    notifyTaxonomyChanged()
+  }
+  const [tab, setTab] = useState('category')
+  const [parent, setParent] = useState('')
+  const [notice, setNotice] = useState(null)
+
+  if (taxonomy.loading) return <LoadingFace label={t('admin.taxonomy.loading')} />
+  if (taxonomy.error && !taxonomy.live) {
+    return <p role="alert" className="p-6 font-bold">{t('admin.taxonomy.loadError', { message: taxonomy.error })}</p>
+  }
+
+  const { categories, subcategories } = taxonomy
+  const section = { categories, reload, onNotice: setNotice }
+
+  return (
+    <main className="mx-auto max-w-5xl space-y-6 px-4 py-6">
+      <div>
+        <h1 className="font-display text-2xl">{t('admin.taxonomy.title')}</h1>
+        <p className="text-sm text-muted">{t('admin.taxonomy.intro')}</p>
+      </div>
+
+      <div role="group" aria-label={t('admin.taxonomy.tabs')} className="flex flex-wrap gap-2">
+        {TABS.map((k) => (
+          <button
+            key={k}
+            type="button"
+            aria-pressed={tab === k}
+            onClick={() => { setTab(k); setNotice(null) }}
+            className={`inline-flex min-h-[44px] items-center rounded-brand px-3 text-sm font-bold ${tab === k ? 'bg-navy text-card' : 'bg-card'}`}
+            style={{ border: 'var(--border-hard)' }}
+          >
+            {t(`admin.taxonomy.tab.${k}`)}
+          </button>
+        ))}
+      </div>
+
+      {notice && <p role="status" className="text-sm font-bold text-primary-dark">{notice}</p>}
+
+      {tab === 'panel' ? (
+        <FilterPanelAdmin taxonomy={taxonomy} reload={reload} onNotice={setNotice} />
+      ) : (
+        <>
+          <TaxonSection kind="category" rows={categories} {...section} />
+          <hr className="vv-divider" />
+          <TaxonSection
+            kind="subcategory"
+            rows={parent ? subcategories.filter((s) => s.category_id === parent) : subcategories}
+            parent={parent}
+            onParent={setParent}
+            {...section}
+          />
+        </>
       )}
     </main>
   )

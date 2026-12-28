@@ -1,14 +1,13 @@
 // Etiquetas tipo sticker. El ámbar se reserva para "Completo"
 // y "Últimas unidades" (CLAUDE.md): si aparece en todo deja de comunicar.
 import { useLocale } from '../../lib/locale.jsx'
-import { useLicenseFilters } from '../../lib/licenseFilters.js'
+import { useLicenseFilters, useTagFilters } from '../../lib/filterPanel.js'
 import { licenseOf } from '../../shared/license.js'
 import { licenseName } from '../../shared/taxonomy.js'
 import { tagLabel } from '../../shared/labels.js'
 import { autoBadge, priceBadges } from '../../shared/priceBadge.js'
 
-export { TAG_LABELS } from '../../shared/labels.js'
-
+/** Orden de respaldo, si el gestor no trae alguna. */
 const TAG_ORDER = ['sellado', 'completo', 'set-a-pegar', 'incompleto', 'tapa-dura', 'tapa-blanda', 'vacio', 'combo', 'sobres']
 const TILTS = ['-1.5deg', '1deg', '-0.5deg', '1.5deg', '-1deg', '0.5deg']
 
@@ -76,7 +75,10 @@ export function OverlayBadges({ product }) {
 export default function Badges({ product, limit = 3, withMeta = true }) {
   const { t, lang } = useLocale()
   const licenses = useLicenseFilters()
-  const tags = TAG_ORDER.filter((tag) => (product.tags ?? []).includes(tag)).slice(0, limit)
+  const tagRows = useTagFilters()
+  // en el orden del gestor; las que ya no estén ahí, al final
+  const order = [...new Set([...tagRows.map((r) => r.slug), ...TAG_ORDER])]
+  const tags = order.filter((tag) => (product.tags ?? []).includes(tag)).slice(0, limit)
   const license = licenseOf(product)
   let i = 0
   return (
@@ -85,7 +87,7 @@ export default function Badges({ product, limit = 3, withMeta = true }) {
         <li><Sticker tilt={i++} className={license === 'remasterizado' ? 'border-dashed' : ''}>{licenseName(t, license, licenses, lang)}</Sticker></li>
       )}
       {tags.map((tag) => (
-        <li key={tag}><Sticker tilt={i++} tone={tag === 'completo' ? 'warm' : 'plain'}>{tagLabel(t, tag)}</Sticker></li>
+        <li key={tag}><Sticker tilt={i++} tone={tag === 'completo' ? 'warm' : 'plain'}>{tagLabel(t, tag, tagRows, lang)}</Sticker></li>
       ))}
       {product.era === 'retro' && !tags.length && <li><Sticker tilt={i++}>{t('product.retro')}</Sticker></li>}
       {withMeta && product.editorial && <li><Sticker tilt={i++} mono>{product.editorial}</Sticker></li>}

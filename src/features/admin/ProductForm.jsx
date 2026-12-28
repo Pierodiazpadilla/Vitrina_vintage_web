@@ -2,9 +2,10 @@
 // Arriba, en 4 filas, lo que se revisa siempre; abajo, barras plegables (cerradas por defecto) con un resumen.
 // compact: versión apretada para la revisión rápida (campos más bajos).
 // Etiquetas, licencia y época sincronizan en segundo plano sus filtros de catalog_filters (grupos estado,
-// licencia y epoca); en "Filtros adicionales" solo se eligen los demás.
+// licencia y epoca); en "Filtros adicionales" solo se eligen los de grupos propios. Al elegir una opción con subfiltros
+// (Licenciado → Navarrete…) aparece debajo su selector; al quitarla, sus subfiltros se limpian solos.
 import { createContext, useContext, useEffect, useState } from 'react'
-import { TAG_LABELS } from '../catalog/Badges.jsx'
+import { TAG_LABELS, tagLabel } from '../../shared/labels.js'
 import { isOriginalFor, licenseOf } from '../../shared/license.js'
 import { useLocale } from '../../lib/locale.jsx'
 import ComplementarySelector from './ComplementarySelector.jsx'
@@ -13,7 +14,7 @@ import BadgeBuilder from './BadgeBuilder.jsx'
 import { isBadVideoUrl } from '../../shared/video.js'
 import { isProductCode } from '../../shared/productCode.js'
 import {
-  DEFAULT_PRODUCT_TYPE, PRODUCT_TYPES, PRODUCT_TYPE_KEYS, categoryOptions, groupFilters, isBuiltinFilter,
+  DEFAULT_PRODUCT_TYPE, PRODUCT_TYPES, PRODUCT_TYPE_KEYS, categoryOptions, childFilters, groupFilters, isExtraFilter,
   licenseFilters, licenseName, licenseOptions, subcategoryOptions, syncBuiltinFilters, taxonName,
 } from '../../shared/taxonomy.js'
 
@@ -121,10 +122,29 @@ function Chip({ on, onToggle, children, dim = false }) {
   )
 }
 
-/** Filtros adicionales (los creados en el panel), agrupados; sin los que reflejan etiquetas/licencia/época. */
-function FilterPicker({ value = [], onChange, extra }) {
+/** Subfiltros de una opción elegida ("Licenciado" → Navarrete, Panini…). Sin subfiltros no ocupa lugar. */
+function SubfilterPicker({ parent, filters, value = [], onChange }) {
   const { t } = useLocale()
-  const groups = groupFilters(extra, value)
+  const children = childFilters(filters, parent?.id, value)
+  if (!children.length) return null
+  const toggle = (id) => onChange(value.includes(id) ? value.filter((x) => x !== id) : [...value, id])
+  return (
+    <fieldset className="w-full pl-3" style={{ borderLeft: 'var(--border-hard)' }} data-testid={`subfilters-${parent.slug}`}>
+      <legend className="float-left mb-1 w-full text-xs font-bold">{t('admin.form.subfilters', { name: parent.name_es })}</legend>
+      <div className="clear-both flex flex-wrap gap-1.5">
+        {children.map((c) => <Chip key={c.id} on={value.includes(c.id)} onToggle={() => toggle(c.id)}>{hiddenMark(t, c)}</Chip>)}
+      </div>
+    </fieldset>
+  )
+}
+
+/** Nombre del gestor; si la opción está oculta en la tienda, se avisa. */
+const hiddenMark = (t, f) => `${f.name_es}${f.in_panel === false ? ` ${t('admin.panel.hiddenMark')}` : ''}`
+
+/** Filtros adicionales (los de grupos propios), agrupados; sin los que reflejan etiquetas/licencia/época. */
+function FilterPicker({ value = [], onChange, extra, groupNames }) {
+  const { t } = useLocale()
+  const groups = groupFilters(extra.filter((f) => !f.parent_id), value)
   const toggle = (id) => onChange(value.includes(id) ? value.filter((x) => x !== id) : [...value, id])
   if (groups.length === 0) return <p className="text-xs text-muted">{t('admin.filters.empty')}</p>
   return (
@@ -132,9 +152,12 @@ function FilterPicker({ value = [], onChange, extra }) {
       <legend className="sr-only">{t('admin.form.extraFilters')}</legend>
       {groups.map(({ group, filters: list }) => (
         <div key={group} className="flex flex-wrap items-center gap-1.5">
-          <span className="w-full font-mono text-[11px] uppercase text-muted sm:w-20">{t(`admin.filterGroup.${group}`, null, group)}</span>
+          <span className="w-full text-xs font-bold text-muted sm:w-20">{groupNames.get(group) ?? group}</span>
           {list.map((f) => (
-            <Chip key={f.id} on={value.includes(f.id)} onToggle={() => toggle(f.id)} dim={f.is_active === false}>{f.name_es}</Chip>
+            <Chip key={f.id} on={value.includes(f.id)} onToggle={() => toggle(f.id)} dim={f.is_active === false}>{hiddenMark(t, f)}</Chip>
+          ))}
+          {list.filter((f) => value.includes(f.id)).map((f) => (
+            <SubfilterPicker key={f.id} parent={f} filters={extra} value={value} onChange={onChange} />
           ))}
         </div>
       ))}
@@ -248,7 +271,8 @@ export default function ProductForm({ value, onChange, errors = [], compact = fa
 
   const categories = categoryOptions(taxonomy.categories, value.category)
   const subcategories = subcategoryOptions(taxonomy.categories, taxonomy.subcategories, value.category, value.subcategory_id)
-  const extraFilters = filters.filter((f) => !isBuiltinFilter(f))
+  const extraFilters = filters.filter(isExtraFilter)
+  const groupNames = new Map((taxonomy.groups ?? []).map((g) => [g.slug, taxonName(g, lang)]))
   const filterIds = value.filter_ids ?? []
   const chosenExtra = extraFilters.filter((f) => filterIds.includes(f.id))
 
@@ -262,14 +286,21 @@ export default function ProductForm({ value, onChange, errors = [], compact = fa
     />
   )
   const tags = value.tags ?? []
+  // Etiquetas de Estado: las del gestor, en su orden, más las que el producto ya tenga (sin gestor, las de siempre)
+  const tagRows = filters.filter((f) => f.filter_group === 'estado' && !f.parent_id).sort((a, b) => a.sort_order - b.sort_order)
+  const activeTags = tagRows.filter((f) => f.is_active !== false).map((f) => f.slug)
+  const tagOptions = [...new Set([...(activeTags.length ? activeTags : Object.keys(TAG_LABELS)), ...tags])]
+  const tagText = (tag) => tagLabel(t, tag, tagRows, lang)
   const variants = value.variants ?? []
   const badVideo = isBadVideoUrl(value.video_url)
   const license = licenseOf(value) ?? ''
+  const licenseRow = filters.find((f) => f.filter_group === 'licencia' && !f.parent_id && f.slug === license)
+  const eraName = (slug, fallback) => taxonName(filters.find((f) => f.filter_group === 'epoca' && f.slug === slug), lang) || fallback
   const activeLicenses = licenseFilters(filters)
   const retiredLicense = activeLicenses.length && !activeLicenses.some((f) => f.slug === license) ? license : null
   const gap = compact ? 'gap-2' : 'gap-3'
 
-  const tagSummary = [String(value.condition ?? '').trim(), ...tags.map((tag) => TAG_LABELS[tag] ?? tag)].filter(Boolean).join(' · ')
+  const tagSummary = [String(value.condition ?? '').trim(), ...tags.map(tagText)].filter(Boolean).join(' · ')
   const moreSummary = [
     String(value.extras ?? '').trim() && t('admin.form.hasExtras'),
     (value.complementary_product_ids ?? []).length > 0 && t('admin.form.complementsCount', { n: value.complementary_product_ids.length }),
@@ -332,7 +363,7 @@ export default function ProductForm({ value, onChange, errors = [], compact = fa
         <Field label="Peso" span={3}>{input('weight', { type: 'text', placeholder: '350 g', className: 'font-mono' })}</Field>
 
         {/* Fila 4: licencia, época, editorial */}
-        <Field label={t('admin.license.label')} span={4}>
+        <Field label={groupNames.get('licencia') ?? t('admin.license.label')} span={4}>
           <select
             value={license}
             onChange={(e) => {
@@ -350,14 +381,17 @@ export default function ProductForm({ value, onChange, errors = [], compact = fa
             ))}
           </select>
         </Field>
-        <Field label="Época" span={4}>
+        <Field label={groupNames.get('epoca') ?? 'Época'} span={4}>
           <select value={value.era ?? ''} onChange={(e) => set({ era: e.target.value || null })} className={inputClass}>
             <option value="">Sin definir</option>
-            <option value="retro">Retro</option>
-            <option value="moderna">Moderna</option>
+            <option value="retro">{eraName('retro', 'Retro')}</option>
+            <option value="moderna">{eraName('moderna', 'Moderna')}</option>
           </select>
         </Field>
         <Field label="Editorial" span={4}>{input('editorial', { type: 'text' })}</Field>
+        <div className="empty:hidden sm:col-span-12">
+          <SubfilterPicker parent={licenseRow} filters={filters} value={filterIds} onChange={(ids) => set({ filter_ids: ids })} />
+        </div>
 
         <Field
           label={t('admin.video.label')}
@@ -386,14 +420,17 @@ export default function ProductForm({ value, onChange, errors = [], compact = fa
         <fieldset>
           <legend className="mb-1 text-xs font-bold">Etiquetas</legend>
           <div className="flex flex-wrap gap-1.5">
-            {Object.entries(TAG_LABELS).map(([tag, label]) => {
+            {tagOptions.map((tag) => {
               const on = tags.includes(tag)
               return (
-                <Chip key={tag} on={on} onToggle={() => set({ tags: on ? tags.filter((x) => x !== tag) : [...tags, tag] })}>{label}</Chip>
+                <Chip key={tag} on={on} onToggle={() => set({ tags: on ? tags.filter((x) => x !== tag) : [...tags, tag] })}>{tagText(tag)}</Chip>
               )
             })}
           </div>
         </fieldset>
+        {tagRows.filter((f) => tags.includes(f.slug)).map((f) => (
+          <SubfilterPicker key={f.id} parent={f} filters={filters} value={filterIds} onChange={(ids) => set({ filter_ids: ids })} />
+        ))}
       </Accordion>
 
       <Accordion
@@ -401,7 +438,7 @@ export default function ProductForm({ value, onChange, errors = [], compact = fa
         summary={chosenExtra.length ? t('admin.filters.count', { n: chosenExtra.length }) : t('admin.form.none')}
         testId="filters-accordion"
       >
-        <FilterPicker value={filterIds} extra={extraFilters} onChange={(ids) => set({ filter_ids: ids })} />
+        <FilterPicker value={filterIds} extra={extraFilters} groupNames={groupNames} onChange={(ids) => set({ filter_ids: ids })} />
       </Accordion>
 
       <Accordion

@@ -96,7 +96,7 @@ describe('Campaña en la tienda', () => {
     expect(within(screen.getByRole('banner')).getAllByRole('link', { name: title })).toHaveLength(1)
     await userEvent.click(screen.getByRole('button', { name: lang === 'es' ? 'Abrir menú' : 'Open menu' }))
     expect(within(screen.getByRole('banner')).getAllByRole('link', { name: title })).toHaveLength(2)
-    expect(within(screen.getByRole('complementary')).getByRole('checkbox', { name: title })).not.toBeChecked()
+    expect(within(screen.getByRole('complementary')).getByRole('checkbox', { name: new RegExp(`^${title}`) })).not.toBeChecked()
     home.unmount()
 
     renderApp('/?discount=1', { settings: NAVIDAD })

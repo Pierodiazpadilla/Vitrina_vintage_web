@@ -18,8 +18,11 @@ export const PRODUCT_TYPE_KEYS = {
 export const MASCOT_VARIANTS = ['christmas', 'normal']
 export const DEFAULT_MASCOT_VARIANT = 'christmas'
 
+/** Tipos que se pueden elegir al crear un grupo de filtros; los demás son del sistema (uno de cada uno). */
+export const NEW_GROUP_SOURCES = ['custom', 'year', 'price']
+
 /** Tablas por tipo de registro del gestor de taxonomía. */
-export const TAXON_TABLES = { category: 'categories', subcategory: 'subcategories', filter: 'catalog_filters' }
+export const TAXON_TABLES = { category: 'categories', subcategory: 'subcategories', filter: 'catalog_filters', group: 'filter_groups' }
 
 const SLUG_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/
 
@@ -31,15 +34,19 @@ export function slugify(value) {
 export const isSlug = (s) => SLUG_RE.test(String(s ?? ''))
 
 /**
- * Valida el formulario de una categoría, subcategoría o filtro.
- * @param {'category'|'subcategory'|'filter'} kind
+ * Valida el formulario de una categoría, subcategoría, filtro o grupo de filtros.
+ * Filtro: `parent_id` + `parent_slug` lo hacen subfiltro (su slug automático lleva el del padre, para poder repetir
+ * "Otros" en varias opciones); con `ranged`, range_min / range_max (vacío = extremo abierto).
+ * @param {'category'|'subcategory'|'filter'|'group'} kind
  * @returns {{ ok: true, value: object } | { ok: false, errors: string[] }}  (errores: claves de i18n)
  */
 export function parseTaxonForm(kind, form = {}) {
   const errors = []
   const name_es = String(form.name_es ?? '').trim()
   const name_en = String(form.name_en ?? '').trim() || null
-  const slug = String(form.slug ?? '').trim() ? slugify(form.slug) : slugify(name_es)
+  const own = slugify(name_es)
+  const auto = kind === 'filter' && form.parent_slug && own ? `${form.parent_slug}-${own}` : own
+  const slug = String(form.slug ?? '').trim() ? slugify(form.slug) : auto
   if (!name_es) errors.push('admin.taxonomy.errors.nameRequired')
   else if (name_es.length > 80) errors.push('admin.taxonomy.errors.nameTooLong')
   if (name_en && name_en.length > 80) errors.push('admin.taxonomy.errors.nameTooLong')
@@ -61,8 +68,29 @@ export function parseTaxonForm(kind, form = {}) {
     const group = slugify(form.filter_group || 'general')
     if (!isSlug(group)) errors.push('admin.taxonomy.errors.groupInvalid')
     value.filter_group = group
+    if ('in_panel' in form) value.in_panel = !!form.in_panel
+    if ('parent_id' in form) value.parent_id = form.parent_id || null
+    if (form.ranged) {
+      const [min, max] = [form.range_min, form.range_max].map(parseBound)
+      if (Number.isNaN(min) || Number.isNaN(max)) errors.push('admin.taxonomy.errors.rangeInvalid')
+      else if (min == null && max == null) errors.push('admin.taxonomy.errors.rangeRequired')
+      else if (min != null && max != null && min > max) errors.push('admin.taxonomy.errors.rangeOrder')
+      Object.assign(value, { range_min: min, range_max: max })
+    }
+  }
+  if (kind === 'group') {
+    delete value.is_active
+    value.source = NEW_GROUP_SOURCES.includes(form.source) ? form.source : 'custom'
+    value.in_panel = form.in_panel === undefined ? true : !!form.in_panel
   }
   return errors.length ? { ok: false, errors: [...new Set(errors)] } : { ok: true, value }
+}
+
+/** Extremo de un rango: entero ≥ 0, null si está vacío (abierto) o NaN si no es válido. */
+function parseBound(v) {
+  if (v == null || String(v).trim() === '') return null
+  const n = Number(v)
+  return Number.isInteger(n) && n >= 0 && n <= 1000000 ? n : NaN
 }
 
 const byOrder = (a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0) || String(a.name_es).localeCompare(String(b.name_es), 'es')
@@ -108,6 +136,7 @@ export function fallbackTaxonomy() {
     })),
     subcategories: [],
     filters: [],
+    groups: [],
   }
 }
 
@@ -118,9 +147,20 @@ export function fallbackTaxonomy() {
 export const BUILTIN_FILTER_GROUPS = ['estado', 'licencia', 'epoca']
 export const isBuiltinFilter = (f) => BUILTIN_FILTER_GROUPS.includes(f?.filter_group)
 
-/** Licencias del gestor (grupo "licencia") activas, en su orden. */
+/** Grupos del sistema que no se asignan a mano: rangos, preventa y campaña salen de otros campos. */
+const DERIVED_FILTER_GROUPS = ['categoria', 'anio', 'precio', 'compra']
+const isDerivedFilter = (f) => DERIVED_FILTER_GROUPS.includes(f?.filter_group) || f?.range_min != null || f?.range_max != null
+/** Filtros de grupos propios: los que se eligen a mano en "Filtros adicionales". */
+export const isExtraFilter = (f) => !isBuiltinFilter(f) && !isDerivedFilter(f)
+
+/** Subfiltros activos de una opción (o los ya elegidos), en orden. */
+export const childFilters = (filters = [], parentId, selected = []) => filters
+  .filter((f) => parentId != null && f.parent_id === parentId && (f.is_active !== false || selected.includes(f.id)))
+  .sort(byOrder)
+
+/** Licencias del gestor (grupo "licencia") activas, en su orden, sin sus subfiltros. */
 export const licenseFilters = (filters) => (Array.isArray(filters) ? filters : [])
-  .filter((f) => f?.filter_group === 'licencia' && f.is_active !== false && isSlug(f.slug))
+  .filter((f) => f?.filter_group === 'licencia' && !f.parent_id && f.is_active !== false && isSlug(f.slug))
   .sort(byOrder)
 
 /**
@@ -131,12 +171,6 @@ export function licenseOptions(filters, current) {
   const active = licenseFilters(filters).map((f) => f.slug)
   const slugs = active.length ? active : LICENSE_TYPES
   return current && !slugs.includes(current) ? [...slugs, current] : [...slugs]
-}
-
-/** Slugs para el filtro público: solo los activos del gestor (los de respaldo si no se pudo leer). */
-export function publicLicenseOptions(filters) {
-  const active = licenseFilters(filters).map((f) => f.slug)
-  return active.length ? active : [...LICENSE_TYPES]
 }
 
 /** Nombre de una licencia: el del gestor; si no está, el texto de respaldo (`keys`); si no, su slug. */
@@ -160,6 +194,8 @@ function builtinSlugs(product) {
  * filter_ids sincronizado con etiquetas, licencia y época: quita los incorporados que ya no aplican y agrega
  * los que sí (si existen en catalog_filters). Si la licencia del producto ya no tiene filtro (se renombró en el
  * gestor), conserva el que tenía: abrir y guardar no debe borrar ese vínculo. Los filtros adicionales elegidos a mano se conservan.
+ * Un subfiltro ("Navarrete") solo se conserva mientras el producto tenga su opción padre ("Licenciado"); los rangos y
+ * los de Compra nunca se guardan en el producto.
  * Devuelve la misma lista (mismo orden) si no cambia nada.
  */
 export function syncBuiltinFilters(product = {}, filters = []) {
@@ -168,13 +204,16 @@ export function syncBuiltinFilters(product = {}, filters = []) {
   const byId = new Map(filters.map((f) => [f.id, f]))
   const wanted = builtinSlugs(product)
   const license = licenseOf(product)
-  const orphan = license != null && !filters.some((f) => f.filter_group === 'licencia' && f.slug === license)
+  const orphan = license != null && !filters.some((f) => f.filter_group === 'licencia' && !f.parent_id && f.slug === license)
+  const hasParent = (parent) => (isBuiltinFilter(parent) ? wanted[parent.filter_group].has(parent.slug) : current.includes(parent?.id))
   const kept = current.filter((id) => {
     const f = byId.get(id)
+    if (f?.parent_id) return hasParent(byId.get(f.parent_id))
+    if (f && isDerivedFilter(f)) return false
     return !isBuiltinFilter(f) || (orphan && f.filter_group === 'licencia')
   })
   const builtin = filters
-    .filter((f) => isBuiltinFilter(f) && wanted[f.filter_group].has(f.slug))
+    .filter((f) => isBuiltinFilter(f) && !f.parent_id && wanted[f.filter_group].has(f.slug))
     .sort((a, b) => a.filter_group.localeCompare(b.filter_group) || (a.sort_order ?? 0) - (b.sort_order ?? 0))
     .map((f) => f.id)
   const next = [...kept, ...builtin]

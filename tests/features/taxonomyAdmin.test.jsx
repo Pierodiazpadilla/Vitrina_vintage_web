@@ -71,10 +71,9 @@ describe('/admin/catalogo/categorias', () => {
 
   it('subcategorías: se filtran por categoría padre y se crean dentro de ella', async () => {
     const api = await setup()
-    await userEvent.click(tab('Subcategorías'))
     expect(within(screen.getByRole('list', { name: 'Subcategorías' })).getAllByRole('listitem')).toHaveLength(2)
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Ver subcategorías de' }), 'c-ft')
-    expect(screen.getByText('No hay registros todavía.')).toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Subcategorías' })).toBeNull()
 
     const f = newForm('Nueva subcategoría')
     expect(f.getByRole('combobox', { name: 'Categoría padre' })).toHaveValue('c-ft')
@@ -83,14 +82,4 @@ describe('/admin/catalogo/categorias', () => {
     await waitFor(() => expect(api.createTaxon).toHaveBeenCalledWith('subcategory', expect.objectContaining({ name_es: 'Mundiales', category_id: 'c-ft' })))
   })
 
-  it('filtros: muestran su grupo y se crean con grupo', async () => {
-    const api = await setup()
-    await userEvent.click(tab('Filtros'))
-    expect(within(screen.getByTestId('taxon-sellado')).getByText(/Estado/)).toBeInTheDocument()
-    const f = newForm('Nuevo filtro')
-    await userEvent.type(f.getByRole('textbox', { name: 'Nombre (ES)' }), 'Holográfico')
-    await userEvent.type(f.getByRole('combobox', { name: /^Grupo/ }), 'tipo')
-    await userEvent.click(f.getByRole('button', { name: 'Crear' }))
-    await waitFor(() => expect(api.createTaxon).toHaveBeenCalledWith('filter', expect.objectContaining({ name_es: 'Holográfico', filter_group: 'tipo' })))
-  })
 })

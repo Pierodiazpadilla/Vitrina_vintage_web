@@ -12,6 +12,7 @@ import { useSearchParams } from 'react-router-dom'
 import { useCatalog } from '../lib/catalogContext.jsx'
 import { subcategoryIndex, useCategoryList, withSubcategorySlugs } from '../lib/categories.js'
 import { useBannerList } from '../lib/banners.js'
+import { useFilterPanel } from '../lib/filterPanel.js'
 import { filterProducts, filtersFromParams, filtersToParams, sortProducts } from '../shared/search.js'
 import { featuredShelf, homeShelves, paginate, promoShelf } from '../shared/homeSections.js'
 import { promoTitle } from '../shared/promo.js'
@@ -65,8 +66,8 @@ const ASIDE_ID = 'filtros-catalogo'
 const ASIDE_TOGGLE_ID = 'filtros-catalogo-boton'
 
 /** Con búsqueda y sin orden elegido se respeta la relevancia (código exacto primero). */
-export function visibleProducts(products, filters, promo) {
-  const filtered = filterProducts(products, filters, promo)
+export function visibleProducts(products, filters, promo, panel) {
+  const filtered = filterProducts(products, filters, promo, panel)
   if (filters.q && !filters.sort) {
     return [...filtered].sort((a, b) => (a.status === 'sold') - (b.status === 'sold'))
   }
@@ -122,6 +123,7 @@ export default function Home() {
   const banners = useBannerList()
   const { t, lang } = useLocale()
   const settings = useSettings()
+  const panel = useFilterPanel()
   const promoOn = settings.promo_section_enabled
   const [params, setParams] = useSearchParams()
   const [sheetOpen, setSheetOpen] = useState(false)
@@ -143,7 +145,7 @@ export default function Home() {
     const { discount, ...rest } = filtersFromParams(params)
     return discount && promoOn ? { ...rest, discount } : rest
   }, [params, promoOn])
-  const results = useMemo(() => visibleProducts(products, filters, settings), [products, filters, settings])
+  const results = useMemo(() => visibleProducts(products, filters, settings, panel), [products, filters, settings, panel])
   const { page, pages, items } = paginate(results, params.get('page'))
   const featured = useMemo(() => featuredShelf(products), [products])
   const shelves = useMemo(

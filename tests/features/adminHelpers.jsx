@@ -67,6 +67,16 @@ export const TAXONOMY = {
     { id: 's-ella', category_id: 'c-va', slug: 'para-ella', name_es: 'Para ella', name_en: 'For her', sort_order: 10, is_active: true },
     { id: 's-mus', category_id: 'c-va', slug: 'musical', name_es: 'Musical', name_en: 'Music', sort_order: 20, is_active: true },
   ],
+  groups: [
+    { id: 'g-cat', slug: 'categoria', name_es: 'Categoría', name_en: 'Category', source: 'category', is_system: true, sort_order: 10, in_panel: true },
+    { id: 'g-lic', slug: 'licencia', name_es: 'Licencia (¿Original?)', name_en: 'License', source: 'license', is_system: true, sort_order: 20, in_panel: true },
+    { id: 'g-era', slug: 'epoca', name_es: 'Época', name_en: 'Era', source: 'era', is_system: true, sort_order: 30, in_panel: false },
+    { id: 'g-anio', slug: 'anio', name_es: 'Año', name_en: 'Year', source: 'year', is_system: true, sort_order: 40, in_panel: true },
+    { id: 'g-est', slug: 'estado', name_es: 'Estado', name_en: 'Condition', source: 'tags', is_system: true, sort_order: 50, in_panel: true },
+    { id: 'g-com', slug: 'compra', name_es: 'Compra', name_en: 'Purchase', source: 'purchase', is_system: true, sort_order: 60, in_panel: true },
+    { id: 'g-pre', slug: 'precio', name_es: 'Precio', name_en: 'Price', source: 'price', is_system: true, sort_order: 70, in_panel: true },
+    { id: 'g-tipo', slug: 'tipo', name_es: 'Tipo', name_en: 'Type', source: 'custom', is_system: false, sort_order: 80, in_panel: true },
+  ],
   filters: [
     { id: 'f-sellado', filter_group: 'estado', slug: 'sellado', name_es: 'Sellado', name_en: 'Sealed', sort_order: 10, is_active: true },
     { id: 'f-completo', filter_group: 'estado', slug: 'completo', name_es: 'Completo', name_en: 'Complete', sort_order: 20, is_active: true },
@@ -77,6 +87,22 @@ export const TAXONOMY = {
     { id: 'f-remaster', filter_group: 'licencia', slug: 'remasterizado', name_es: 'Remasterizado', name_en: 'Remastered', sort_order: 20, is_active: true },
     { id: 'f-oculta', filter_group: 'licencia', slug: 'oculta', name_es: 'Oculta', name_en: null, sort_order: 5, is_active: false },
     { id: 'f-holo', filter_group: 'tipo', slug: 'holografico', name_es: 'Holográfico', name_en: 'Holographic', sort_order: 10, is_active: true },
+  ],
+}
+
+/** TAXONOMY con las editoriales de "Licenciado", rangos, Compra y un grupo propio con subfiltros. */
+export const PANEL_TAXONOMY = {
+  ...TAXONOMY,
+  filters: [
+    ...TAXONOMY.filters,
+    { id: 'f-lic', filter_group: 'licencia', slug: 'licenciado', name_es: 'Licenciado', name_en: 'Licensed', sort_order: 40, is_active: true },
+    { id: 'f-nav', filter_group: 'licencia', parent_id: 'f-lic', slug: 'licenciado-navarrete', name_es: 'Navarrete', name_en: null, sort_order: 10, is_active: true, in_panel: true },
+    { id: 'f-pan', filter_group: 'licencia', parent_id: 'f-lic', slug: 'licenciado-panini', name_es: 'Panini', name_en: null, sort_order: 20, is_active: true, in_panel: true },
+    { id: 'f-90', filter_group: 'anio', slug: '1990-1999', name_es: '1990–1999', name_en: null, sort_order: 10, is_active: true, range_min: 1990, range_max: 1999, in_panel: true },
+    { id: 'f-2020', filter_group: 'anio', slug: '2020', name_es: '2020+', name_en: null, sort_order: 20, is_active: true, range_min: 2020, range_max: null, in_panel: true },
+    { id: 'f-pre', filter_group: 'compra', slug: 'preventas', name_es: 'Solo preventas', name_en: null, sort_order: 10, is_active: true, in_panel: true },
+    { id: 'f-ofe', filter_group: 'compra', slug: 'ofertas', name_es: 'Ofertas', name_en: null, sort_order: 20, is_active: true, in_panel: true },
+    { id: 'f-holo-oro', filter_group: 'tipo', parent_id: 'f-holo', slug: 'holografico-oro', name_es: 'Oro', name_en: null, sort_order: 10, is_active: true, in_panel: true },
   ],
 }
 
@@ -125,6 +151,7 @@ export function fakeApi(overrides = {}) {
     updatePolicyImage: vi.fn(async (row, form, file) => ({ ...row, ...form, ...(file ? { image_url: 'https://cdn.test/politicas/new.webp', is_preset: false } : {}) })),
     deletePolicyImage: vi.fn(async () => undefined),
     reorderPolicyImages: vi.fn(async () => undefined),
+    listFilterUsage: vi.fn(async () => []),
     listTaxonomy: vi.fn(async () => structuredClone(TAXONOMY)),
     createTaxon: vi.fn(async (kind, form) => ({ id: `new-${kind}`, ...form })),
     updateTaxon: vi.fn(async (kind, id, form) => ({ id, ...form })),

@@ -25,6 +25,5 @@ export function isOriginalFor(type) {
 /** Licencia sugerida desde el booleano legado (OCR, importador). */
 export const licenseFromBool = (b) => (b === true ? 'original' : b === false ? 'remasterizado' : null)
 
-/** Textos de respaldo, por si no hay un filtro con ese slug: en la ficha y en el filtro público. */
+/** Textos de respaldo, por si no hay un filtro con ese slug. */
 export const LICENSE_LABEL_KEYS = { original: 'product.original', remasterizado: 'product.remastered', licenciado: 'product.licensed' }
-export const LICENSE_FILTER_KEYS = { original: 'filters.originals', remasterizado: 'filters.remastered', licenciado: 'filters.licensed' }
