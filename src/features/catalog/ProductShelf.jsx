@@ -1,6 +1,7 @@
 // Estante de la portada (Destacados, la campaña, Los más solicitados, Álbumes, Tazos, Cartas, Otros, Colecciones licenciadas):
-// título + "Ver todos" (si tiene un filtro equivalente) al catálogo filtrado y una fila que se desliza de lado (con flechas desde tablet).
-import { useCallback, useEffect, useRef, useState } from 'react'
+// título + "Ver todos" (si tiene un filtro equivalente) al catálogo filtrado y una fila de tarjetas completas, sin deslizar
+// de lado. Si hay más productos, las flechas cambian la fila.
+import { useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import ProductGrid from './ProductGrid.jsx'
 import { IconArrow } from '../layout/icons.jsx'
@@ -9,42 +10,33 @@ import { useLocale } from '../../lib/locale.jsx'
 
 export const shelfHref = (filters) => `/?${filtersToParams(filters).toString()}#catalogo`
 
-/** Desplaza la fila de a tarjetas enteras y dice hacia qué lados queda algo por ver. */
-function useRowScroll(count) {
+/** Tarjetas a la vez: una fila (--cols de .vv-cards); con 2 columnas (celular), dos filas. */
+function useRowSize() {
   const ref = useRef(null)
-  const [more, setMore] = useState({ prev: false, next: false })
-  const update = useCallback(() => {
-    const el = ref.current
-    if (!el) return
-    const prev = el.scrollLeft > 1
-    const next = el.scrollLeft + el.clientWidth < el.scrollWidth - 1
-    setMore((m) => (m.prev === prev && m.next === next ? m : { prev, next }))
-  }, [])
-  useEffect(() => {
-    const el = ref.current
-    update()
-    el.addEventListener('scroll', update, { passive: true })
-    window.addEventListener('resize', update)
-    return () => {
-      el.removeEventListener('scroll', update)
-      window.removeEventListener('resize', update)
+  const [size, setSize] = useState(5)
+  useLayoutEffect(() => {
+    const update = () => {
+      const cols = Number(getComputedStyle(ref.current).getPropertyValue('--cols')) || 5
+      setSize(cols === 2 ? 4 : cols)
     }
-  }, [update, count])
-  const move = (dir) => {
-    const el = ref.current
-    const [a, b] = el.children
-    const step = b ? b.offsetLeft - a.offsetLeft : el.clientWidth
-    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    el.scrollBy({ left: dir * step * Math.max(1, Math.floor(el.clientWidth / step)), behavior: still ? 'auto' : 'smooth' })
-  }
-  return { ref, more, move }
+    update()
+    window.addEventListener('resize', update)
+    return () => window.removeEventListener('resize', update)
+  }, [])
+  return { ref, size }
 }
 
 export default function ProductShelf({ shelf }) {
   const { t } = useLocale()
   const title = shelf.title ?? t(shelf.titleKey)
   const titleId = `estante-${shelf.id}`
-  const { ref, more, move } = useRowScroll(shelf.products.length)
+  const { products } = shelf
+  const { ref, size } = useRowSize()
+  const [from, setFrom] = useState(0)
+  // filas de `size` sin repetir productos: la última puede quedar incompleta. Al cambiar el ancho, se reajusta a su fila
+  const last = Math.floor(Math.max(0, products.length - 1) / size) * size
+  const start = Math.min(Math.floor(from / size) * size, last)
+  const move = (dir) => setFrom(start + dir * size)
   const arrow = (dir, enabled) => (
     <button
       type="button"
@@ -66,16 +58,16 @@ export default function ProductShelf({ shelf }) {
               {t('shelf.seeAll', { n: shelf.total })}
             </Link>
           )}
-          {(more.prev || more.next) && (
-            <div className="hidden gap-2 sm:flex" data-testid="shelf-arrows">
-              {arrow('left', more.prev)}
-              {arrow('right', more.next)}
+          {last > 0 && (
+            <div className="flex gap-2" data-testid="row-arrows">
+              {arrow('left', start > 0)}
+              {arrow('right', start < last)}
             </div>
           )}
         </div>
       </div>
-      <hr className="vv-divider mb-2 mt-2" />
-      <ProductGrid products={shelf.products} carousel testIdPrefix="shelf-card" listRef={ref} />
+      <hr className="vv-divider mb-4 mt-2" />
+      <ProductGrid products={products.slice(start, start + size)} testIdPrefix="shelf-card" listRef={ref} />
     </section>
   )
 }

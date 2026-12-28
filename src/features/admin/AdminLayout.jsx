@@ -3,7 +3,7 @@ import { Link, Outlet, useLocation } from 'react-router-dom'
 import { useAdminSession } from './auth.js'
 import { useAdminApi } from './adminApi.js'
 import { SECTIONS, sectionOf, tabActive } from './navigation.js'
-import BrandLogo from '../layout/BrandLogo.jsx'
+import AdminLogo from './AdminLogo.jsx'
 import { TaxonomyProvider } from './taxonomy.jsx'
 import { useLocale } from '../../lib/locale.jsx'
 
@@ -35,7 +35,7 @@ export default function AdminLayout() {
       <header className="sticky top-0 z-30 bg-surface" style={{ borderBottom: 'var(--divider)' }}>
         {/* Escritorio: todo en una fila. Celular: logo y cuenta arriba, secciones debajo (se deslizan) */}
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2 lg:flex-nowrap">
-          <BrandLogo className="h-9 w-auto shrink-0" />
+          <AdminLogo className="shrink-0" />
           <nav aria-label="Panel" className="vv-scroll-x order-last flex w-full gap-2 overflow-x-auto lg:order-none lg:w-auto">
             {SECTIONS.map((s) => {
               const on = s === section

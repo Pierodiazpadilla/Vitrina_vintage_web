@@ -9,7 +9,7 @@ export default function Price({ product, variant = null, size = 'md' }) {
     sm: 'text-lg',
     md: 'text-xl sm:text-2xl',
     lg: 'text-3xl sm:text-4xl',
-    card: 'text-xl sm:text-2xl lg:text-xl xl:text-2xl', // a 1024 px (4 columnas + filtros) vuelve al de celular para no salirse
+    card: 'text-xl sm:text-2xl',
   }[size]
   if (p.onRequest) {
     return <p className={`font-mono font-bold leading-tight text-navy ${size === 'lg' ? 'text-2xl' : 'text-base'}`}>{t('product.priceOnRequest')}</p>

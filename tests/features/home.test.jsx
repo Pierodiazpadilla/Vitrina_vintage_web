@@ -57,12 +57,12 @@ describe('Home', () => {
     expect(within(dialog).getByRole('button', { name: /Ver 2 resultados/ })).toBeInTheDocument()
   })
 
-  it('pagina el catálogo de a 16 y cambiar un filtro vuelve a la página 1', async () => {
-    const many = Array.from({ length: 20 }, (_, i) => ({
+  it('pagina el catálogo de a 20 y cambiar un filtro vuelve a la página 1', async () => {
+    const many = Array.from({ length: 24 }, (_, i) => ({
       ...PRODUCTS[0], id: `id-X${i}`, code: `X${String(i).padStart(3, '0')}`, published_at: `2026-11-${String(10 + (i % 18)).padStart(2, '0')}T10:00:00Z`,
     }))
     renderApp('/', { products: many })
-    expect(cardCodes()).toHaveLength(16)
+    expect(cardCodes()).toHaveLength(20)
     const pager = within(grid()).getByRole('navigation', { name: 'Páginas del catálogo' })
     expect(within(pager).getByRole('button', { name: 'Página 1' })).toHaveAttribute('aria-current', 'page')
     await userEvent.click(within(pager).getByRole('button', { name: 'Página siguiente' }))
@@ -94,7 +94,7 @@ describe('Ocultar y mostrar filtros (PC)', () => {
 
   it('oculto: "Mostrar filtros" es lo primero de la barra; recuerda la preferencia y mueve el foco', async () => {
     const { unmount } = renderApp('/')
-    expect(list()).toHaveClass('vv-cards', 'vv-cards-grid', 'vv-cards-beside')
+    expect(list()).toHaveClass('vv-cards', 'vv-cards-beside')
     await userEvent.click(screen.getByRole('button', { name: 'Ocultar filtros' }))
     expect(aside()).toBeNull()
     const show = screen.getByRole('button', { name: 'Mostrar filtros' })
@@ -103,7 +103,7 @@ describe('Ocultar y mostrar filtros (PC)', () => {
     expect(show.parentElement.firstElementChild).toBe(show)
     expect(show.nextElementSibling).toHaveTextContent(/productos/)
     expect(show.parentElement.lastElementChild).toBe(within(grid()).getByRole('combobox', { name: 'Ordenar' }))
-    expect(list()).toHaveClass('vv-cards', 'vv-cards-grid')
+    expect(list()).toHaveClass('vv-cards')
     expect(list()).not.toHaveClass('vv-cards-beside')
     expect(JSON.parse(sessionStorage.getItem(FILTERS_HIDDEN_KEY))).toBe(true)
     unmount()
@@ -140,7 +140,7 @@ describe('Misma tarjeta en el catálogo y la portada', () => {
     const inCatalog = within(grid()).getAllByTestId(/^card-/)[0]
     for (const id of ['most-requested', 'albums', 'tazos', 'cards', 'others', 'licensed']) {
       const shelf = screen.getByTestId(`shelf-${id}`)
-      expect(within(shelf).getByTestId('product-grid')).toHaveClass('vv-cards', 'vv-cards-row')
+      expect(within(shelf).getByTestId('product-grid')).toHaveClass('vv-cards', { exact: true })
       for (const card of within(shelf).getAllByTestId(/^shelf-card-/)) {
         expect(card.className).toBe(inCatalog.className)
         expect(card.querySelector('.aspect-square').className).toBe(inCatalog.querySelector('.aspect-square').className)
@@ -148,28 +148,47 @@ describe('Misma tarjeta en el catálogo y la portada', () => {
     }
   })
 
-  it('CSS: 2 columnas, 3 desde 768 px y 4 desde 1024 px (nunca más); grilla y estantes miden --card-w', () => {
-    const block = css.slice(css.indexOf('  .vv-cards {'), css.indexOf('  .vv-scroll-x {'))
-    expect([...block.matchAll(/--cols: (\d+)/g)].map((m) => m[1])).toEqual(['2', '3', '4'])
-    expect(block.match(/--card-w: /g)).toHaveLength(1)
-    expect(block).toContain('grid-template-columns: repeat(var(--cols), var(--card-w))')
-    expect(block).toContain('.vv-cards-row > li { flex: 0 0 var(--card-w); }')
-    expect(block).toContain('.vv-cards > li { min-width: 0; }')
+  it('CSS: 2, 3 (768 px), 4 (1024 px) y 5 columnas (1280 px); el panel de filtros ocupa exactamente una', () => {
+    const block = css.slice(css.indexOf('  .vv-cards, .vv-catalog {'), css.indexOf('  .vv-scroll-x {'))
+    const cols = (min) => {
+      const media = block.split('@media (min-width: ').find((part) => part.startsWith(`${min}px`))
+      return {
+        page: Number(media.match(/\.vv-cards(?:, \.vv-catalog)? \{ --cols: (\d)/)[1]),
+        beside: Number(media.match(/\.vv-cards-beside \{ --cols: (\d)/)?.[1]),
+      }
+    }
+    expect(cols(768).page).toBe(3)
+    expect(cols(1024)).toEqual({ page: 4, beside: 3 })
+    expect(cols(1280)).toEqual({ page: 5, beside: 4 })
+    // panel y tarjetas salen de la misma rejilla, con la misma separación
+    expect(block.match(/grid-template-columns: repeat\(var\(--cols\), minmax\(0, 1fr\)\)/g)).toHaveLength(2)
+    expect(block).toContain('column-gap: var(--gap)')
+    expect(block).toContain('.vv-catalog > :last-child { grid-column: 2 / -1; }')
+    expect(block).not.toMatch(/overflow-x|flex/)
   })
 
-  it('las flechas del estante aparecen solo si hay más por ver y avanzan tarjetas enteras', async () => {
-    renderApp('/')
+  it('estante: 5 tarjetas completas; las flechas cambian la fila y la última no repite productos', async () => {
+    const many = Array.from({ length: 12 }, (_, i) => ({ ...PRODUCTS[0], id: `s${i}`, code: `S${i}`, product_type: 'album', published_at: `2026-11-${30 - i}T10:00:00Z` }))
+    renderApp('/', { products: many })
     const shelf = screen.getByTestId('shelf-albums')
-    expect(within(shelf).queryByTestId('shelf-arrows')).toBeNull()
-    const row = within(shelf).getByTestId('product-grid')
-    Object.defineProperty(row, 'scrollWidth', { value: 2000 })
-    Object.defineProperty(row, 'clientWidth', { value: 900 })
-    ;[...row.children].forEach((li, i) => Object.defineProperty(li, 'offsetLeft', { value: i * 200 }))
-    row.scrollBy = vi.fn()
-    fireEvent(window, new Event('resize'))
-    expect(within(shelf).getByRole('button', { name: 'Ver anteriores de ÁLBUMES' })).toHaveAttribute('aria-disabled', 'true')
-    await userEvent.click(within(shelf).getByRole('button', { name: 'Ver más de ÁLBUMES' }))
-    expect(row.scrollBy).toHaveBeenCalledWith(expect.objectContaining({ left: 800 }))
+    const codes = () => within(shelf).getAllByTestId(/^shelf-card-/).map((el) => Number(el.dataset.testid.slice(12)))
+    const prev = within(shelf).getByRole('button', { name: 'Ver anteriores de ÁLBUMES' })
+    const next = within(shelf).getByRole('button', { name: 'Ver más de ÁLBUMES' })
+    expect(codes()).toEqual([0, 1, 2, 3, 4])
+    expect(prev).toHaveAttribute('aria-disabled', 'true')
+    await userEvent.click(next)
+    expect(codes()).toEqual([5, 6, 7, 8, 9])
+    await userEvent.click(next)
+    expect(codes()).toEqual([10, 11])
+    expect(next).toHaveAttribute('aria-disabled', 'true')
+    await userEvent.click(prev)
+    expect(codes()).toEqual([5, 6, 7, 8, 9])
+    expect(within(shelf).getByRole('link', { name: 'Ver todos (12)' })).toBeInTheDocument()
+  })
+
+  it('un estante que cabe en una fila no lleva flechas', () => {
+    renderApp('/', { products: PRODUCTS.slice(0, 3) })
+    expect(screen.queryByTestId('row-arrows')).toBeNull()
   })
 })
 

@@ -4,7 +4,8 @@ import { filterProducts, sortProducts } from './search.js'
 
 export const NEW_ARRIVALS_MAX = 8
 export const SHELF_MAX = 12
-export const CATALOG_PAGE_SIZE = 16
+/** Filas completas en PC: 5 × 4 con los filtros a la vista y 4 × 5 con ellos ocultos. */
+export const CATALOG_PAGE_SIZE = 20
 
 /** "Nuevos ingresos": los últimos publicados con stock, sin preventas (esas van en los banners). */
 export function newArrivals(products, max = NEW_ARRIVALS_MAX) {

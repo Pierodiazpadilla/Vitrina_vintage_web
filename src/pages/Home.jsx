@@ -1,7 +1,7 @@
 // Portada, de arriba abajo:
 //  1. Header (Layout)  2. Banner principal de preventas/campañas y, a su derecha en PC, la consola JUGAR (mismo alto;
 //  en celular, apilados)  3. "Explora tu vitrina" (título, barra de cortesías y 6 tarjetas verticales)  · Destacados (featured_rank)
-//  4. Catálogo (16 por página, con filtros)  · la campaña
+//  4. Catálogo (20 por página, con filtros)  · la campaña
 //  ("Ofertas" o su nombre)  5. Los más solicitados  6. Álbumes  7. Tazos  8. Cartas  9. Otros productos
 //  10. Colecciones licenciadas. Los estantes vacíos no se muestran.
 // Todo a ancho completo con margen lateral chico (px-4 · md:px-6 · lg:px-8).

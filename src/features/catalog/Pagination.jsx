@@ -1,4 +1,4 @@
-// Paginación del catálogo (16 por página): anterior · números · siguiente, con áreas táctiles de 44 px.
+// Paginación del catálogo (20 por página): anterior · números · siguiente, con áreas táctiles de 44 px.
 import { useLocale } from '../../lib/locale.jsx'
 import { IconArrow } from '../layout/icons.jsx'
 

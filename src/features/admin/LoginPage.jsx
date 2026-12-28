@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Navigate, useSearchParams } from 'react-router-dom'
 import { useAdminSession } from './auth.js'
-import BrandLogo from '../layout/BrandLogo.jsx'
+import AdminLogo from './AdminLogo.jsx'
 import DeniedRedirect from './DeniedRedirect.jsx'
 import { ADMIN_HOME } from './navigation.js'
 
@@ -27,7 +27,7 @@ export default function LoginPage() {
 
   return (
     <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center px-4 py-10">
-      <BrandLogo className="mx-auto h-16 w-auto" />
+      <AdminLogo className="mx-auto" size={64} />
       <form onSubmit={onSubmit} className="vv-box mt-8 space-y-4 p-6">
         <h1 className="font-display text-xl">PANEL</h1>
         <label className="block">

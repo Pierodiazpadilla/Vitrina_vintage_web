@@ -19,10 +19,10 @@ describe('portada', () => {
     ])
   })
 
-  it('paginate: 16 por página y página fuera de rango ajustada', () => {
-    const list = Array.from({ length: 33 }, (_, i) => i)
+  it('paginate: 20 por página y página fuera de rango ajustada', () => {
+    const list = Array.from({ length: 41 }, (_, i) => i)
     expect(paginate(list, '2')).toMatchObject({ page: 2, pages: 3 })
-    expect(paginate(list, '2').items).toHaveLength(16)
+    expect(paginate(list, '2').items).toHaveLength(20)
     expect(paginate(list, '9').page).toBe(3)
     expect(paginate(list, 'x').page).toBe(1)
     expect(paginate([], 1)).toEqual({ page: 1, pages: 1, items: [] })

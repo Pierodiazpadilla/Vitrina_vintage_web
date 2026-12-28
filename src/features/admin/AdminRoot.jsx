@@ -4,6 +4,7 @@ import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { AdminSessionProvider } from './auth.js'
 import AdminGuard from './AdminGuard.jsx'
 import AdminLayout from './AdminLayout.jsx'
+import { ADMIN_ICON } from './AdminLogo.jsx'
 import LoginPage from './LoginPage.jsx'
 import { ADMIN_HOME, REDIRECTS } from './navigation.js'
 import LoadingFace from '../catalog/LoadingFace.jsx'
@@ -23,17 +24,24 @@ const AppearanceAdmin = lazy(() => import('./AppearanceAdmin.jsx'))
 const PoliciesAdmin = lazy(() => import('./PoliciesAdmin.jsx'))
 const OrdersAdmin = lazy(() => import('./OrdersAdmin.jsx'))
 
-function useNoIndex() {
+const ICON_ATTRS = { href: ADMIN_ICON, type: 'image/svg+xml', sizes: 'any' }
+
+/** Pestaña del panel: noindex, título y favicon propios; al salir vuelven los de la tienda. */
+function useAdminHead() {
   useEffect(() => {
     const meta = document.createElement('meta')
     meta.name = 'robots'
     meta.content = 'noindex, nofollow'
     document.head.appendChild(meta)
-    const prev = document.title
-    document.title = 'Panel — Vitrina Vintage'
+    const title = document.title
+    document.title = 'Admin · Vitrina Vintage'
+    const icon = document.head.querySelector('link[rel="icon"]')
+    const store = Object.keys(ICON_ATTRS).map((k) => [k, icon?.getAttribute(k)])
+    for (const [k, v] of Object.entries(ICON_ATTRS)) icon?.setAttribute(k, v)
     return () => {
       meta.remove()
-      document.title = prev
+      document.title = title
+      for (const [k, v] of store) if (v != null) icon.setAttribute(k, v)
     }
   }, [])
 }
@@ -46,7 +54,7 @@ function Redirect({ to }) {
 
 /** `session` permite inyectar el estado de sesión en pruebas. */
 export default function AdminRoot({ session }) {
-  useNoIndex()
+  useAdminHead()
   return (
     <AdminSessionProvider value={session}>
       <Routes>

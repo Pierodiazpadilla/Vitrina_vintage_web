@@ -98,7 +98,7 @@ export default function ProductCard({ product, priority = false, testIdPrefix = 
           <ProductImage
             image={image}
             alt=""
-            sizes="(min-width: 1024px) 20vw, (min-width: 768px) 33vw, 50vw"
+            sizes="(min-width: 1280px) 20vw, (min-width: 1024px) 25vw, (min-width: 768px) 33vw, 50vw"
             priority={priority}
             className={`h-full w-full object-contain ${sold ? 'grayscale' : ''}`}
           />
@@ -131,7 +131,7 @@ export default function ProductCard({ product, priority = false, testIdPrefix = 
 
       <div className="flex flex-1 flex-col p-2.5 sm:p-3">
         {/* Nombre → precio → etiquetas, juntos: lo que sobre en la fila queda debajo, antes del botón */}
-        <h3 className="line-clamp-3 break-words sm:line-clamp-2 lg:line-clamp-3 xl:line-clamp-2 font-title text-[15px] font-semibold leading-snug text-navy">
+        <h3 className="line-clamp-3 break-words sm:line-clamp-2 font-title text-[15px] font-semibold leading-snug text-navy">
           <Link to={href} {...quickView(product.code)} title={title} className="after:absolute after:inset-0 after:content-['']">
             {title}
           </Link>
