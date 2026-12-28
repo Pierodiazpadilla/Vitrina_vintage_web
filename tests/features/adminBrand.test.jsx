@@ -5,7 +5,9 @@ import { Link, MemoryRouter, Route, Routes } from 'react-router-dom'
 import { render } from '@testing-library/react'
 import AdminRoot from '../../src/features/admin/AdminRoot.jsx'
 import { AdminApiContext } from '../../src/features/admin/adminApi.js'
-import { ADMIN_ICON } from '../../src/features/admin/AdminLogo.jsx'
+import AdminLogo from '../../src/features/admin/AdminLogo.jsx'
+import { SETTINGS_CACHE_KEY, StoreSettingsProvider } from '../../src/lib/storeSettings.js'
+import { BRAND } from '../../src/shared/brand.js'
 import { adminSession, fakeApi, renderAdmin } from './adminHelpers.jsx'
 
 // El <link> real de la tienda, tal como está en index.html
@@ -21,7 +23,7 @@ beforeEach(() => {
 afterEach(() => icons().forEach((el) => el.remove()))
 
 describe('marca del panel /admin', () => {
-  it('al entrar cambia favicon y título, se mantiene entre subrutas y al salir vuelven los de la tienda', async () => {
+  it('al entrar cambia el título y al salir vuelve el de la tienda; el favicon (la mascota real) no se toca', async () => {
     const before = icons()[0].outerHTML
     render(
       <MemoryRouter initialEntries={['/']}>
@@ -37,21 +39,24 @@ describe('marca del panel /admin', () => {
     for (const to of ['panel', 'ajustes']) {
       await userEvent.click(screen.getByRole('link', { name: to }))
       expect(document.title).toBe('Admin · Vitrina Vintage')
-      expect(icons()).toHaveLength(1)
-      expect(icons()[0]).toHaveAttribute('href', ADMIN_ICON)
-      expect(icons()[0]).toHaveAttribute('type', 'image/svg+xml')
+      expect(icons().map((el) => el.outerHTML)).toEqual([before])
     }
     await userEvent.click(screen.getByRole('link', { name: 'tienda' }))
     expect(document.title).toBe(STORE_TITLE)
     expect(icons().map((el) => el.outerHTML)).toEqual([before])
   })
 
-  it('cabecera y login llevan a Vin con "Admin", no el logo completo', async () => {
+  it('cabecera y login llevan la mascota real con "Admin", no el dibujo simplificado ni el logo completo', async () => {
     const { unmount } = renderAdmin('/admin/pedidos')
     const check = () => {
       const logo = screen.getByTestId('admin-logo')
       expect(logo).toHaveTextContent('Admin')
-      expect(logo.querySelector('img')).toHaveAttribute('src', ADMIN_ICON)
+      const img = logo.querySelector('img')
+      expect(img).toHaveAttribute('src', '/images/MASCOTA%20normal.webp')
+      expect(img).toHaveAttribute('alt', 'Mascota de Vitrina Vintage')
+      expect(img).toHaveAttribute('draggable', 'false')
+      expect(img).toHaveClass('object-contain', 'shrink-0')
+      expect(logo.querySelectorAll('a, button, svg')).toHaveLength(0) // ni WhatsApp ni ×
       expect(document.querySelector('img[src*="logo"]')).toBeNull()
     }
     check()
@@ -60,9 +65,28 @@ describe('marca del panel /admin', () => {
     check()
   })
 
-  it('el SVG existe y la tienda conserva su favicon', () => {
-    expect(existsSync(`public${ADMIN_ICON}`)).toBe(true)
+  it('sigue la variante activa de la tienda, con la misma imagen', () => {
+    for (const variant of ['christmas', 'normal']) {
+      const { unmount } = render(<StoreSettingsProvider value={{ mascot_variant: variant }}><AdminLogo /></StoreSettingsProvider>)
+      expect(screen.getByRole('img')).toHaveAttribute('src', BRAND.mascots[variant])
+      expect(existsSync(`public${decodeURIComponent(BRAND.mascots[variant])}`)).toBe(true)
+      unmount()
+    }
+  })
+
+  it('sin respuesta de los ajustes sale la normal; con caché, la guardada desde el primer dibujo', () => {
+    localStorage.removeItem(SETTINGS_CACHE_KEY)
+    const first = render(<StoreSettingsProvider><AdminLogo /></StoreSettingsProvider>)
+    expect(screen.getByRole('img')).toHaveAttribute('src', BRAND.mascots.normal)
+    first.unmount()
+    localStorage.setItem(SETTINGS_CACHE_KEY, JSON.stringify({ mascot_variant: 'christmas' }))
+    render(<StoreSettingsProvider><AdminLogo /></StoreSettingsProvider>)
+    expect(screen.getByRole('img')).toHaveAttribute('src', BRAND.mascots.christmas)
+    localStorage.removeItem(SETTINGS_CACHE_KEY)
+  })
+
+  it('la tienda conserva su favicon', () => {
     expect(storeIcon).toContain('/images/favicon-mascota.png')
-    expect(html).not.toContain(ADMIN_ICON)
+    expect(existsSync('public/images/favicon-mascota.png')).toBe(true)
   })
 })

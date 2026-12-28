@@ -4,7 +4,6 @@ import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { AdminSessionProvider } from './auth.js'
 import AdminGuard from './AdminGuard.jsx'
 import AdminLayout from './AdminLayout.jsx'
-import { ADMIN_ICON } from './AdminLogo.jsx'
 import LoginPage from './LoginPage.jsx'
 import { ADMIN_HOME, REDIRECTS } from './navigation.js'
 import LoadingFace from '../catalog/LoadingFace.jsx'
@@ -24,9 +23,7 @@ const AppearanceAdmin = lazy(() => import('./AppearanceAdmin.jsx'))
 const PoliciesAdmin = lazy(() => import('./PoliciesAdmin.jsx'))
 const OrdersAdmin = lazy(() => import('./OrdersAdmin.jsx'))
 
-const ICON_ATTRS = { href: ADMIN_ICON, type: 'image/svg+xml', sizes: 'any' }
-
-/** Pestaña del panel: noindex, título y favicon propios; al salir vuelven los de la tienda. */
+/** Pestaña del panel: noindex y título propio; al salir vuelve el de la tienda. El favicon ya es la mascota real. */
 function useAdminHead() {
   useEffect(() => {
     const meta = document.createElement('meta')
@@ -35,13 +32,9 @@ function useAdminHead() {
     document.head.appendChild(meta)
     const title = document.title
     document.title = 'Admin · Vitrina Vintage'
-    const icon = document.head.querySelector('link[rel="icon"]')
-    const store = Object.keys(ICON_ATTRS).map((k) => [k, icon?.getAttribute(k)])
-    for (const [k, v] of Object.entries(ICON_ATTRS)) icon?.setAttribute(k, v)
     return () => {
       meta.remove()
       document.title = title
-      for (const [k, v] of store) if (v != null) icon.setAttribute(k, v)
     }
   }, [])
 }

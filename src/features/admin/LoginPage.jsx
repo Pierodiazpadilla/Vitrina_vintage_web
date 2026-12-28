@@ -27,7 +27,7 @@ export default function LoginPage() {
 
   return (
     <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center px-4 py-10">
-      <AdminLogo className="mx-auto" size={64} />
+      <AdminLogo className="mx-auto" large />
       <form onSubmit={onSubmit} className="vv-box mt-8 space-y-4 p-6">
         <h1 className="font-display text-xl">PANEL</h1>
         <label className="block">

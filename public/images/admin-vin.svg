@@ -1,9 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <!-- Solo /admin: favicon y logo del panel. Vin recto sobre azul marino, para no confundirlo con el de la tienda -->
-  <rect width="64" height="64" rx="12" fill="#1D2B58"/>
-  <rect x="14" y="4" width="36" height="56" rx="5" fill="#17A3C0"/>
-  <rect x="18" y="8" width="28" height="28" rx="2" fill="#FFFFFF"/>
-  <path fill="#1D2B58" d="M20 20h3v-3h5v3h3v4h-4v-3h-3v3h-4zM33 20h3v-3h5v3h3v4h-4v-3h-3v3h-4z"/>
-  <circle cx="24" cy="48" r="5" fill="#1D2B58"/>
-  <path fill="#1D2B58" d="M37 41h5v4.5h4.5v5h-4.5v4.5h-5v-4.5h-4.5v-5h4.5z"/>
-</svg>

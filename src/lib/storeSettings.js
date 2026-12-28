@@ -50,7 +50,11 @@ export async function fetchStoreSettings(client) {
 }
 
 export function useStoreSettings({ client } = {}) {
-  const [settings, setSettings] = useState(() => normalizeSettings(safeStorage.get(SETTINGS_CACHE_KEY, DEFAULT_SETTINGS)))
+  // Sin caché es DEFAULT_SETTINGS tal cual: así se distingue "aún sin respuesta" (AdminLogo)
+  const [settings, setSettings] = useState(() => {
+    const cached = safeStorage.get(SETTINGS_CACHE_KEY, null)
+    return cached ? normalizeSettings(cached) : DEFAULT_SETTINGS
+  })
 
   useEffect(() => {
     let cancelled = false
