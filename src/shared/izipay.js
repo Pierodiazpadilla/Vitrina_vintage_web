@@ -136,9 +136,10 @@ export function priceLines(lines, products) {
 
 /**
  * Montos finales del pedido: mismas reglas que el carrito (cupón sobre el subtotal, envío DHL Emprende por peso y
- * zona con Fuel + IGV, y la comisión de Izipay sobre todo eso) y el total convertido a la moneda que se cobra.
+ * zona, y la comisión de Izipay sobre todo eso) y el total convertido a la moneda que se cobra.
  * Si el paquete pasa de 25 kg, `shipping.exceedsMaxWeight` es true: la Edge Function no cobra (carga pesada).
  * Las cortesías adicionales pagadas (courtesyExtraPen, ya validadas con courtesyQuote) se suman a la base antes de la comisión.
+ * `zoneRateRows` son las tarifas FINALES en USD (finalZoneRates en dhlMargin.js), no las de la tabla base.
  * @param {{ lines, checkout, rateRows, zoneRateRows, settings, usdRate, coupon: {code, discountPen}|null, currency, courtesyExtraPen? }} input
  */
 export function orderAmounts({ lines, checkout, rateRows = [], zoneRateRows = [], settings = {}, usdRate, coupon = null, currency = 'PEN', courtesyExtraPen = 0 }) {
@@ -194,15 +195,13 @@ export function deliveryDetails(checkout, shipping, weightKg = null) {
   if (doc.documentNumber) out.document_number = doc.documentNumber
   if (weightKg > 0) out.weight_kg = weightKg
   if (shipping && !shipping.exceedsMaxWeight) {
+    // el comprador puede leer su pedido (RLS orders_own_read): solo el total, nunca tarifa base, recargos ni margen
     out.dhl = {
       country: shipping.code,
       name_es: shipping.name_es,
       zone: shipping.zone,
       total_weight_kg: shipping.totalWeightKg,
       billed_weight_kg: shipping.billedWeightKg,
-      base_usd: shipping.baseUsd,
-      fuel_pct: shipping.fuelPct,
-      igv_pct: shipping.igvPct,
       total_usd: shipping.totalUsd,
       price_pen: shipping.pricePen,
       exchange_rate: shipping.exchangeRate,

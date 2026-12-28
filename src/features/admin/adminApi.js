@@ -5,7 +5,8 @@ import { validateForPublish } from '../../shared/validation.js'
 import { removedImages, storagePathsOf } from '../../shared/imageList.js'
 import { BANNER_EDGE_STYLES, DEFAULT_EDGE_STYLE, normalizeLink, storagePathFromUrl } from '../../shared/banners.js'
 import { parseRate } from '../../shared/currency.js'
-import { parseDhlForm, parseDhlParams, parseUsd } from '../../shared/dhl.js'
+import { parseDhlForm, parseUsd } from '../../shared/dhl.js'
+import { parseDhlParams } from '../../shared/dhlMargin.js'
 import { DHL_ZONES } from '../../shared/orderTotals.js'
 import { categoryImageError, categoryImagePath } from '../../shared/categoryImage.js'
 import { readHead } from './imageProbe.js'
@@ -844,11 +845,19 @@ export function createAdminApi(client = supabase, deps = {}) {
       return must(await client.from('dhl_zone_rates').update({ [`zone_${zone}_usd`]: parsed.value }).eq('weight_kg', weightKg).select('*').single())
     },
 
-    /** Fuel %, IGV % y peso por defecto (kg) del tarifario DHL. */
+    /** Recargos y margen (public.dhl_settings, legible solo por el administrador). */
+    getDhlSettings() {
+      return client.from('dhl_settings').select('*').eq('id', 1).single().then(must)
+    },
+
+    /** Margen (dhl_settings) y peso por defecto (store_settings, lo usa el carrito). Devuelve las dos filas. */
     async updateDhlParams(form) {
       const parsed = parseDhlParams(form)
       if (!parsed.ok) throw new ValidationError(parsed.errors)
-      return must(await client.from('store_settings').update(parsed.value).eq('id', 1).select('*').single())
+      const { margin_pct, dhl_default_item_weight_kg } = parsed.value
+      const settings = must(await client.from('store_settings').update({ dhl_default_item_weight_kg }).eq('id', 1).select('*').single())
+      const dhl = must(await client.from('dhl_settings').update({ margin_pct }).eq('id', 1).select('*').single())
+      return { dhl, settings }
     },
 
     async deleteDhlRate(id) {

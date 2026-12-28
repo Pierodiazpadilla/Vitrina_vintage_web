@@ -5,8 +5,8 @@ const migration = read('supabase/migrations/20261228120000_license_fk_editable_c
 const schema = read('supabase/schema.sql')
 
 describe('licencia dinámica y código editable', () => {
-  it('schema.sql termina con la migración completa', () => {
-    expect(schema.trimEnd().endsWith(migration.trim())).toBe(true)
+  it('schema.sql incluye la migración completa', () => {
+    expect(schema).toContain(migration.trim())
   })
   it('la licencia se valida contra el gestor, no contra una lista fija', () => {
     expect(migration).toContain('drop constraint if exists products_license_type_check')

@@ -38,16 +38,17 @@ export function orderTotals(items, paymentId, country, coupon = null, shippingPe
   }
 }
 
-// ───────────── Envío DHL Emprende: peso × zona + Fuel + IGV ─────────────
-// Tarifario oficial DHL Express Perú (public.dhl_zone_rates): tramos de 0.5 kg hasta 25 kg, 4 zonas, en USD.
+// ───────────── Envío DHL Emprende: peso × zona ─────────────
+// Tarifas FINALES en USD por tramo de 0.5 kg (hasta 25 kg) y zona: la tienda las recibe así de la RPC
+// get_dhl_zone_rates() y la Edge Function las arma con finalZoneRates (dhlMargin.js), al mismo céntimo.
 // Esta función es la ÚNICA fuente del cálculo: la usan el carrito, el mensaje de WhatsApp y la Edge Function
 // izipay-create-payment (que cobra con lo mismo que el cliente ve).
 
 export const DHL_MIN_KG = 0.5
 export const DHL_MAX_KG = 25
 export const DHL_ZONES = [1, 2, 3, 4]
-/** Mismos defaults que las columnas de store_settings. */
-export const DHL_DEFAULTS = Object.freeze({ dhl_fuel_surcharge_pct: 43, dhl_igv_pct: 18, dhl_default_item_weight_kg: 0.35 })
+/** Mismo default que la columna de store_settings. */
+export const DHL_DEFAULTS = Object.freeze({ dhl_default_item_weight_kg: 0.35 })
 
 const UNIT_KG = { kg: 1, kgs: 1, kilo: 1, kilos: 1, g: 0.001, gr: 0.001, grs: 0.001, gramos: 0.001, lb: 0.45359237, lbs: 0.45359237, oz: 0.028349523125 }
 
@@ -87,17 +88,10 @@ export function billedWeight(totalWeightKg) {
   return Math.max(DHL_MIN_KG, Math.ceil(kg * 2) / 2)
 }
 
-const pct = (v, fallback) => {
-  const n = Number(v)
-  return v == null || v === '' || !Number.isFinite(n) || n < 0 ? fallback : n
-}
-
-/** Parámetros de store_settings con sus defaults (un valor inválido nunca deja el envío en 0). */
+/** Peso por defecto de store_settings; un valor inválido usa el default. */
 export function dhlParams(settings = {}) {
   const w = Number(settings?.dhl_default_item_weight_kg)
   return {
-    fuelPct: pct(settings?.dhl_fuel_surcharge_pct, DHL_DEFAULTS.dhl_fuel_surcharge_pct),
-    igvPct: pct(settings?.dhl_igv_pct, DHL_DEFAULTS.dhl_igv_pct),
     defaultItemKg: w > 0 && w <= DHL_MAX_KG ? w : DHL_DEFAULTS.dhl_default_item_weight_kg,
   }
 }
@@ -108,33 +102,25 @@ export function dhlParams(settings = {}) {
  *           settings?: object, exchangeRate: number }} input
  * @returns {null  — sin país/zona o sin tramo publicado (se cotiza por WhatsApp)
  *   | { exceedsMaxWeight: true, totalWeightKg }  — más de 25 kg: carga pesada, se coordina por WhatsApp
- *   | { exceedsMaxWeight: false, zone, totalWeightKg, billedWeightKg, baseUsd, fuelPct, igvPct, fuelUsd, igvUsd,
- *       totalUsd, totalPen, exchangeRate }}
+ *   | { exceedsMaxWeight: false, zone, totalWeightKg, billedWeightKg, totalUsd, totalPen, exchangeRate }}
  */
 export function calculateDhlShipping({ items, country, zoneRates, settings, exchangeRate }) {
-  const { fuelPct, igvPct } = dhlParams(settings)
   const totalWeightKg = packageWeightKg(items, settings)
   if (totalWeightKg > DHL_MAX_KG) return { exceedsMaxWeight: true, totalWeightKg }
   const zone = Number(country?.zone)
   if (!DHL_ZONES.includes(zone)) return null
   const billedWeightKg = billedWeight(totalWeightKg)
   const row = (zoneRates ?? []).find((r) => Math.abs(Number(r.weight_kg) - billedWeightKg) < 1e-9)
-  const baseUsd = Number(row?.[`zone_${zone}_usd`])
-  if (!row || !Number.isFinite(baseUsd) || baseUsd < 0) return null
+  const usd = Number(row?.[`zone_${zone}_usd`])
+  if (!row || !Number.isFinite(usd) || usd < 0) return null
   const rate = Number(exchangeRate)
   if (!(rate > 0)) return null
-  const totalUsd = round2(baseUsd * (1 + fuelPct / 100) * (1 + igvPct / 100))
-  const fuelUsd = round2(baseUsd * fuelPct / 100)
+  const totalUsd = round2(usd)
   return {
     exceedsMaxWeight: false,
     zone,
     totalWeightKg,
     billedWeightKg,
-    baseUsd: round2(baseUsd),
-    fuelPct,
-    igvPct,
-    fuelUsd,
-    igvUsd: round2(totalUsd - round2(baseUsd) - fuelUsd),
     totalUsd,
     totalPen: round2(totalUsd * rate),
     exchangeRate: rate,

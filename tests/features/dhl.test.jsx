@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import App from '../../src/App.jsx'
 import { PRODUCTS } from '../fixtures/products.js'
+import { finalZoneRates } from '../../src/shared/dhlMargin.js'
 import { CART_KEY } from '../../src/features/cart/cartStore.js'
 import { CURRENCY_KEY, LANG_KEY } from '../../src/lib/locale.jsx'
 import { fakeApi, renderAdmin } from './adminHelpers.jsx'
@@ -17,16 +18,18 @@ const ZONE_RATES = [
   { weight_kg: '1.0', zone_1_usd: '49.88', zone_2_usd: '58.20', zone_3_usd: '67.01', zone_4_usd: '77.37' },
   { weight_kg: '25.0', zone_1_usd: '281.02', zone_2_usd: '276.51', zone_3_usd: '286.00', zone_4_usd: '332.54' },
 ]
-const TARIFF = { rates: RATES, zoneRates: ZONE_RATES }
+const DHL_SETTINGS = { id: 1, fuel_pct: '43.00', igv_pct: '18.00', margin_pct: '0.00' }
+// la tienda recibe las tarifas ya finales (RPC get_dhl_zone_rates)
+const TARIFF = { rates: RATES, zoneRates: finalZoneRates(ZONE_RATES, DHL_SETTINGS) }
 
 beforeEach(() => localStorage.clear())
 
 // VR1111 (S/ 50, sin peso cargado) × 2 = 0.70 kg → tramo 1.0 kg. Zona 1: 49.88 × 1.43 × 1.18 = $84.17 → × 4 = S/ 336.68
-async function cart(cartName = /Mis colecciones,/, abroad = 'Extranjero', { qty = 2, settings = { usd_exchange_rate: 4 } } = {}) {
+async function cart(cartName = /Mis colecciones,/, abroad = 'Extranjero', { qty = 2, settings = { usd_exchange_rate: 4 }, tariff = TARIFF } = {}) {
   localStorage.setItem(CART_KEY, JSON.stringify([{ code: 'VR1111', variant: null, qty }]))
   render(
     <MemoryRouter>
-      <App catalog={{ products: PRODUCTS, loading: false, error: null }} dhlRates={TARIFF} settings={settings} />
+      <App catalog={{ products: PRODUCTS, loading: false, error: null }} dhlRates={tariff} settings={settings} />
     </MemoryRouter>,
   )
   await userEvent.click(screen.getByRole('button', { name: cartName }))
@@ -79,11 +82,11 @@ describe('DHL en Mi lista', () => {
     expect(within(d).getByTestId('order-total')).toHaveTextContent('$ 114.63 USD')
   })
 
-  it('usa Fuel, IGV y peso por defecto de la configuración de la tienda', async () => {
-    const d = await cart(undefined, undefined, { qty: 1, settings: { usd_exchange_rate: 4, dhl_fuel_surcharge_pct: 0, dhl_igv_pct: 0, dhl_default_item_weight_kg: 0.8 } })
+  it('usa el peso por defecto de la configuración de la tienda', async () => {
+    const d = await cart(undefined, undefined, { qty: 1, settings: { usd_exchange_rate: 4, dhl_default_item_weight_kg: 0.8 } })
     await userEvent.selectOptions(within(d).getByRole('combobox', { name: 'País' }), 'MX')
-    // 0.80 kg → tramo 1.0 kg, sin recargos: 49.88 USD × 4 = S/ 199.52
-    expect(within(d).getByTestId('summary-dhl')).toHaveTextContent('S/ 199.52')
+    // 0.80 kg → tramo 1.0 kg: 84.17 USD × 4
+    expect(within(d).getByTestId('summary-dhl')).toHaveTextContent('S/ 336.68')
     expect(within(d).getByTestId('dhl-help')).toHaveTextContent(/^Peso estimado: 0\.80 kg$/)
   })
 
@@ -97,6 +100,15 @@ describe('DHL en Mi lista', () => {
     await userEvent.click(within(d).getByRole('radio', { name: /Izipay/ }))
     expect(within(d).getByTestId('izipay-heavy-note')).toBeInTheDocument()
     expect(within(d).getByText(/Falta: .*coordinar por WhatsApp el envío de más de 25 kg/)).toBeInTheDocument()
+  })
+
+  it('con margen, el comprador solo ve el total final: ni porcentaje, ni monto, ni recargos', async () => {
+    const d = await cart(undefined, undefined, { tariff: { rates: RATES, zoneRates: finalZoneRates(ZONE_RATES, { ...DHL_SETTINGS, margin_pct: 12.5 }) } })
+    await userEvent.selectOptions(within(d).getByRole('combobox', { name: 'País' }), 'MX')
+    // 49.88 × 1.43 × 1.18 × 1.125 = 94.69 USD × 4
+    expect(within(d).getByTestId('summary-dhl')).toHaveTextContent('S/ 378.76')
+    expect(document.body.textContent).not.toMatch(/margen|margin|12\.5|Fuel|IGV|336\.68|42\.08/i)
+    expect(JSON.stringify({ ...localStorage })).not.toMatch(/margin|fuel|igv|49\.88/)
   })
 
   it('"Otro país" queda a cotizar y no suma', async () => {
@@ -115,12 +127,16 @@ describe('DHL en Mi lista', () => {
 })
 
 describe('/admin/ajustes/envios', () => {
-  const SETTINGS = { id: 1, usd_exchange_rate: '3.7500', dhl_fuel_surcharge_pct: '43.00', dhl_igv_pct: '18.00', dhl_default_item_weight_kg: '0.350' }
+  const SETTINGS = { id: 1, usd_exchange_rate: '3.7500', dhl_default_item_weight_kg: '0.350' }
   const api = (over = {}) => fakeApi({
     listDhlRates: vi.fn(async () => RATES),
     listZoneRates: vi.fn(async () => ZONE_RATES),
     getSettings: vi.fn(async () => SETTINGS),
-    updateDhlParams: vi.fn(async (f) => ({ ...SETTINGS, ...Object.fromEntries(Object.entries(f).map(([k, v]) => [k, Number(v)])) })),
+    getDhlSettings: vi.fn(async () => DHL_SETTINGS),
+    updateDhlParams: vi.fn(async (f) => ({
+      dhl: { ...DHL_SETTINGS, margin_pct: Number(f.margin_pct) },
+      settings: { ...SETTINGS, dhl_default_item_weight_kg: Number(f.dhl_default_item_weight_kg) },
+    })),
     updateZoneRate: vi.fn(async (kg, zone, v) => ({ ...ZONE_RATES.find((r) => Number(r.weight_kg) === Number(kg)), [`zone_${zone}_usd`]: Number(String(v).replace(',', '.')) })),
     createDhlRate: vi.fn(async (f) => ({ ...f, id: 'new', is_active: true })),
     updateDhlRate: vi.fn(async (id, patch) => ({ ...RATES.find((r) => r.id === id), ...patch })),
@@ -132,43 +148,58 @@ describe('/admin/ajustes/envios', () => {
     return screen.findByRole('tab', { name: 'Parámetros y calculadora' }, { timeout: 5000 })
   }
 
-  it('calculadora en vivo: país + peso → base, Fuel, IGV, total USD y soles', async () => {
+  const type = async (input, value) => {
+    await userEvent.clear(input)
+    await userEvent.type(input, value)
+  }
+
+  it('calculadora: subtotal, margen y total; sin Fuel, IGV ni tarifa base', async () => {
     await open(api())
     expect(screen.getByRole('link', { name: 'Envíos DHL' })).toHaveAttribute('href', '/admin/ajustes/envios')
     const calc = screen.getByTestId('dhl-calculator')
     await userEvent.selectOptions(within(calc).getByLabelText('País de destino'), 'MX')
     const weight = within(calc).getByLabelText('Peso del paquete (kg)')
-    await userEvent.clear(weight)
-    await userEvent.type(weight, '0.7')
-    const result = within(calc).getByTestId('dhl-calc-result')
-    expect(result).toHaveTextContent('1.0 kg · Zona 1')
-    expect(result).toHaveTextContent('$ 49.88 USD')
-    expect(result).toHaveTextContent('$ 21.45 USD')
-    expect(within(calc).getByTestId('dhl-calc-usd')).toHaveTextContent('$ 84.17 USD')
-    expect(within(calc).getByTestId('dhl-calc-pen')).toHaveTextContent('S/ 315.64')
-    // cambiar Fuel antes de guardar ya se ve en la calculadora
-    const fuel = screen.getByLabelText('Fuel (%)')
-    await userEvent.clear(fuel)
-    await userEvent.type(fuel, '0')
-    expect(within(calc).getByTestId('dhl-calc-usd')).toHaveTextContent('$ 58.86 USD') // 49.88 × 1.18
-    await userEvent.clear(weight)
-    await userEvent.type(weight, '26')
+    await type(weight, '0.7')
+    expect(within(calc).getByTestId('dhl-calc-result')).toHaveTextContent('Zona 1 · 1.0 kg')
+    expect(within(calc).getByTestId('dhl-calc-subtotal')).toHaveTextContent('$ 84.17 USDS/ 315.64')
+    expect(within(calc).getByTestId('dhl-calc-margin')).toHaveTextContent('Margen adicional (+0 %)Solo admin+$ 0.00 USD+S/ 0.00')
+    expect(within(calc).getByTestId('dhl-calc-total')).toHaveTextContent('$ 84.17 USDS/ 315.64')
+    // el margen escrito se ve antes de guardar: 49.88 × 1.43 × 1.18 × 1.125
+    await type(screen.getByLabelText('Margen adicional (%)'), '12,5')
+    expect(within(calc).getByTestId('dhl-calc-subtotal')).toHaveTextContent('$ 84.17 USD')
+    expect(within(calc).getByTestId('dhl-calc-margin')).toHaveTextContent('(+12.5 %)Solo admin+$ 10.52 USD')
+    expect(within(calc).getByTestId('dhl-calc-total')).toHaveTextContent('$ 94.69 USD')
+    expect(screen.getByRole('main')).not.toHaveTextContent(/fuel|igv|49\.88/i)
+    expect(screen.queryByLabelText(/fuel|igv/i)).toBeNull()
+    await type(weight, '26')
     expect(within(calc).queryByTestId('dhl-calc-result')).toBeNull()
   })
 
-  it('guarda los parámetros globales y rechaza valores inválidos', async () => {
+  it.each([['20', '+$ 60.00 USD', '$ 360.00 USD'], ['25', '+$ 75.00 USD', '$ 375.00 USD']])('subtotal $ 300 con margen %s %%', async (pct, margin, total) => {
+    const flat = { weight_kg: '0.5', zone_1_usd: '300.00', zone_2_usd: '1', zone_3_usd: '1', zone_4_usd: '1' }
+    await open(api({ listZoneRates: vi.fn(async () => [flat]), getDhlSettings: vi.fn(async () => ({ ...DHL_SETTINGS, fuel_pct: '0', igv_pct: '0' })) }))
+    const calc = screen.getByTestId('dhl-calculator')
+    await userEvent.selectOptions(within(calc).getByLabelText('País de destino'), 'MX')
+    await type(within(calc).getByLabelText('Peso del paquete (kg)'), '0.5')
+    await type(screen.getByLabelText('Margen adicional (%)'), pct)
+    expect(within(calc).getByTestId('dhl-calc-subtotal')).toHaveTextContent('$ 300.00 USD')
+    expect(within(calc).getByTestId('dhl-calc-margin')).toHaveTextContent(margin)
+    expect(within(calc).getByTestId('dhl-calc-total')).toHaveTextContent(total)
+  })
+
+  it('guarda margen y peso por defecto, y rechaza valores inválidos', async () => {
     const a = api()
     await open(a)
-    const igv = screen.getByLabelText('IGV (%)')
-    await userEvent.clear(igv)
-    await userEvent.type(igv, '150')
+    expect(screen.getByText(/^El porcentaje se aplica sobre el envío completo en todas las zonas y pesos\. Solo visible en \/admin;/)).toBeInTheDocument()
+    const margin = screen.getByLabelText('Margen adicional (%)')
+    expect(margin).toHaveValue('0')
+    await type(margin, '201')
     await userEvent.click(screen.getByRole('button', { name: 'Guardar parámetros' }))
-    expect(screen.getByRole('alert')).toHaveTextContent('IGV')
+    expect(screen.getByRole('alert')).toHaveTextContent('Margen adicional')
     expect(a.updateDhlParams).not.toHaveBeenCalled()
-    await userEvent.clear(igv)
-    await userEvent.type(igv, '18')
+    await type(margin, '12.5')
     await userEvent.click(screen.getByRole('button', { name: 'Guardar parámetros' }))
-    await waitFor(() => expect(a.updateDhlParams).toHaveBeenCalledWith({ dhl_fuel_surcharge_pct: '43', dhl_igv_pct: '18', dhl_default_item_weight_kg: '0.35' }))
+    await waitFor(() => expect(a.updateDhlParams).toHaveBeenCalledWith({ margin_pct: '12.5', dhl_default_item_weight_kg: '0.35' }))
     expect(await screen.findByText('Parámetros guardados.')).toHaveAttribute('role', 'status')
   })
 
@@ -176,6 +207,7 @@ describe('/admin/ajustes/envios', () => {
     const a = api()
     await open(a)
     await userEvent.click(screen.getByRole('tab', { name: 'Tarifas por zona (USD)' }))
+    expect(screen.getByText(/^Tarifas base de DHL en USD, antes de los recargos de DHL y del margen adicional/)).toBeInTheDocument()
     const table = screen.getByTestId('dhl-zone-table')
     expect(within(table).getAllByRole('row')).toHaveLength(ZONE_RATES.length + 1)
     const cell = within(table).getByLabelText('Zona 2, 1.0 kg (USD)')

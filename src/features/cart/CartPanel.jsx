@@ -210,7 +210,7 @@ export default function CartPanel() {
   const missing = items.length ? missingFields(form, t) : [t('missing.items')]
   if (items.length && couponState.status === 'checking') missing.push(t('missing.coupon'))
   if (items.length && form.location === 'extranjero' && ratesLoading) missing.push(t('missing.dhl'))
-  // DHL Emprende: peso del paquete × zona del país + Fuel + IGV (misma función que cobra la Edge Function)
+  // DHL Emprende: peso del paquete × zona del país (misma función que cobra la Edge Function)
   const shipping = dhlQuote({ rates, zoneRates, settings, exchangeRate: options.rate, lines: items, ...form })
   // más de 25 kg: carga pesada, se coordina por WhatsApp (sin cobro automático)
   if (items.length && shipping?.exceedsMaxWeight && isOnlinePayment(form.paymentId)) missing.push(t('missing.dhlHeavy'))

@@ -66,3 +66,35 @@ describe('DHL Emprende: tarifas por peso y zona', () => {
     expect(verify).toContain("from('dhl_zone_rates')")
   })
 })
+
+describe('margen de envío: privado', () => {
+  const read = (f) => flatten(readFileSync(f, 'utf8')).trim()
+  const step1 = read('supabase/migrations/20261228150000_dhl_settings_margin.sql')
+  const step2 = read('supabase/migrations/20261228160000_dhl_private_rates.sql')
+  const fn = readFileSync('supabase/functions/izipay-create-payment/index.ts', 'utf8')
+
+  it('las dos migraciones están en schema.sql, en orden', () => {
+    expect(flat).toContain(step1)
+    expect(flat.trim().endsWith(step2)).toBe(true)
+  })
+  it('margin_pct arranca en 0 y va de 0 a 200; los recargos se copian de la fila viva', () => {
+    expect(step1).toContain('margin_pct numeric(6,2) not null default 0 check (margin_pct >= 0 and margin_pct <= 200)')
+    expect(step1).toContain('select 1, dhl_fuel_surcharge_pct, dhl_igv_pct from public.store_settings where id = 1')
+  })
+  it('dhl_settings: solo is_admin() lee y edita; anon no tiene permisos', () => {
+    expect(step1).toContain('alter table public.dhl_settings enable row level security')
+    expect(step1).toContain('revoke all on public.dhl_settings from anon, authenticated')
+    expect(step1).toMatch(/on public\.dhl_settings for select to authenticated using \(public\.is_admin\(\)\)/)
+    expect(step1).not.toMatch(/on public\.dhl_settings (for|to) [^;]*anon/)
+  })
+  it('el paso 1 no quita nada de lo que usa la web publicada; el paso 2 cierra la lectura pública', () => {
+    expect(step1).not.toMatch(/drop column|dhl_zone_rates_public_read/)
+    expect(step2).toContain('drop policy if exists "dhl_zone_rates_public_read" on public.dhl_zone_rates')
+    for (const c of ['dhl_fuel_surcharge_pct', 'dhl_igv_pct']) expect(step2).toContain(`drop column if exists ${c}`)
+  })
+  it('la Edge Function calcula con dhl_settings y no cobra DHL sin tarifas', () => {
+    expect(fn).toContain("from('dhl_settings').select('fuel_pct, igv_pct, margin_pct')")
+    expect(fn).toContain('finalZoneRates(zonesRes.data, dhlRes.data)')
+    expect(fn).toContain("checkout.deliveryId === 'dhl' && !zoneRateRows.length")
+  })
+})

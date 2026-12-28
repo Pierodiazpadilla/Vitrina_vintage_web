@@ -136,17 +136,21 @@ async function checkDhlWrites(client, who) {
   const del = await client.from('dhl_shipping_rates').delete().eq('country_code', 'RLS-TEST').select('id')
   if (who === 'anon' ? !del.error : del.data?.length) failures.push(`${who} pudo borrar en dhl_shipping_rates`)
 
-  // dhl_zone_rates: lectura pública, escritura solo admin (mismo valor: si la RLS fallara, la tarifa no cambia)
-  const zones = await client.from('dhl_zone_rates').select('weight_kg, zone_1_usd')
-  if (zones.error) failures.push(`${who}: select de dhl_zone_rates devolvió error: ${zones.error.message}`)
-  else if (zones.data.length !== 50) failures.push(`${who} ve ${zones.data.length} tramos de dhl_zone_rates (se esperaban 50)`)
+  // La tienda solo recibe tarifas finales por RPC; la tabla base, los recargos y el margen son del administrador
+  const finals = await client.rpc('get_dhl_zone_rates')
+  if (finals.error) failures.push(`${who}: get_dhl_zone_rates devolvió error: ${finals.error.message}`)
+  else if (finals.data.length !== 50) failures.push(`${who} recibe ${finals.data.length} tramos de get_dhl_zone_rates (se esperaban 50)`)
+  const hidden = (r) => (r.error ? ['42501', '42703', 'PGRST205'].includes(r.error.code) : !r.data?.length)
+  if (!hidden(await client.from('dhl_zone_rates').select('weight_kg').limit(1))) failures.push(`${who} ve las tarifas base (dhl_zone_rates)`)
+  if (!hidden(await client.from('dhl_settings').select('margin_pct').limit(1))) failures.push(`${who} ve los recargos y el margen (dhl_settings)`)
+  if (!hidden(await client.from('store_settings').select('dhl_fuel_surcharge_pct, dhl_igv_pct').limit(1))) failures.push(`${who} ve los recargos de DHL en store_settings`)
+  const mUpdate = await client.from('dhl_settings').update({ id: 1 }).eq('id', 1).select('id')
+  if (!mUpdate.error && mUpdate.data?.length) failures.push(`${who} pudo editar dhl_settings`)
   const zInsert = await client.from('dhl_zone_rates').insert({ weight_kg: 25.5, zone_1_usd: 1, zone_2_usd: 1, zone_3_usd: 1, zone_4_usd: 1 })
   if (!zInsert.error) failures.push(`${who} pudo insertar en dhl_zone_rates`)
-  const first = zones.data?.[0]
-  if (first) {
-    const zUpdate = await client.from('dhl_zone_rates').update({ zone_1_usd: first.zone_1_usd }).eq('weight_kg', first.weight_kg).select('weight_kg')
-    if (!zUpdate.error && zUpdate.data?.length) failures.push(`${who} pudo editar dhl_zone_rates`)
-  }
+  // sin lectura no hay filas que editar; `updated_at` no toca la tarifa si la RLS fallara
+  const zUpdate = await client.from('dhl_zone_rates').update({ updated_at: new Date().toISOString() }).eq('weight_kg', 0.5).select('weight_kg')
+  if (!zUpdate.error && zUpdate.data?.length) failures.push(`${who} pudo editar dhl_zone_rates`)
   const zDelete = await client.from('dhl_zone_rates').delete().eq('weight_kg', 25.5).select('weight_kg')
   if (who === 'anon' ? !zDelete.error : zDelete.data?.length) failures.push(`${who} pudo borrar en dhl_zone_rates`)
 }

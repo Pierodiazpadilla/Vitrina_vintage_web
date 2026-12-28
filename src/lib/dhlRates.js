@@ -1,12 +1,11 @@
-// Tarifario DHL Emprende: destinos activos con su zona y tramos de peso por zona (USD).
+// Tarifario DHL Emprende: destinos activos con su zona y tarifas finales por peso y zona (USD).
 // Se piden al abrir "Mi lista" (no en cada visita), con caché en localStorage.
 import { createContext, createElement, useContext, useEffect, useState } from 'react'
 import { safeStorage } from './storage.js'
 import { normalizeRates, normalizeZoneRates } from '../shared/dhl.js'
 
-export const DHL_CACHE_KEY = 'vv:dhl:v2'
+export const DHL_CACHE_KEY = 'vv:dhl:v3'
 export const DHL_COLUMNS = 'id,country_code,country_name_es,country_name_en,zone,is_active'
-export const DHL_ZONE_COLUMNS = 'weight_kg,zone_1_usd,zone_2_usd,zone_3_usd,zone_4_usd'
 
 const EMPTY = { rates: [], zoneRates: [] }
 
@@ -23,7 +22,7 @@ export async function fetchDhlRates(client) {
   if (!client) return EMPTY
   const [rates, zones] = await Promise.all([
     client.from('dhl_shipping_rates').select(DHL_COLUMNS).eq('is_active', true),
-    client.from('dhl_zone_rates').select(DHL_ZONE_COLUMNS).order('weight_kg', { ascending: true }),
+    client.rpc('get_dhl_zone_rates'), // la tabla base solo la lee el panel
   ])
   if (rates.error) throw new Error(rates.error.message)
   if (zones.error) throw new Error(zones.error.message)
@@ -53,6 +52,7 @@ export function useDhlRates() {
       (tariff) => {
         if (cancelled) return
         safeStorage.set(DHL_CACHE_KEY, tariff)
+        safeStorage.remove('vv:dhl:v2') // guardaba las tarifas base
         setState({ ...tariff, loading: false })
       },
       () => !cancelled && setState((s) => ({ ...s, loading: false })),

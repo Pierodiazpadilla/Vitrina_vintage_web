@@ -1,5 +1,5 @@
-// Envíos DHL Emprende: países con su zona (public.dhl_shipping_rates), tarifas por peso y zona en USD
-// (public.dhl_zone_rates) y parámetros Fuel / IGV / peso por defecto (store_settings).
+// Envíos DHL Emprende: países con su zona (public.dhl_shipping_rates), tarifas finales por peso y zona en USD
+// (RPC get_dhl_zone_rates) y peso por defecto (store_settings).
 // El cálculo vive en orderTotals.js (calculateDhlShipping); aquí se normalizan los datos y se arma el envío.
 import { round2 } from './pricing.js'
 import { normalizeText } from './text.js'
@@ -29,7 +29,7 @@ export function normalizeRates(rows) {
     .sort((a, b) => a.country_name_es.localeCompare(b.country_name_es, 'es'))
 }
 
-/** Filas de dhl_zone_rates (numeric llega como texto) → tramos válidos ordenados por peso. */
+/** Filas de tarifas por peso y zona (numeric llega como texto) → tramos válidos ordenados por peso. */
 export function normalizeZoneRates(rows) {
   if (!Array.isArray(rows)) return []
   return rows
@@ -63,7 +63,7 @@ export function dhlDestination(rates, { location, deliveryId, country }) {
  * Envío DHL del pedido (mismo objeto en carrito, WhatsApp, orden y Edge Function):
  *   null → no es DHL, o el destino/tramo no tiene tarifa (se cotiza)
  *   { exceedsMaxWeight: true, totalWeightKg, pricePen: null, … } → más de 25 kg (carga pesada, por WhatsApp)
- *   { code, name_es, name_en, zone, totalWeightKg, billedWeightKg, baseUsd, fuelUsd, igvUsd, totalUsd, pricePen, … }
+ *   { code, name_es, name_en, zone, totalWeightKg, billedWeightKg, totalUsd, pricePen, … }
  */
 export function dhlQuote({ rates, zoneRates, settings, exchangeRate, lines, location, deliveryId, country }) {
   if (location !== 'extranjero' || deliveryId !== 'dhl') return null
@@ -102,22 +102,6 @@ export function parseKg(input) {
   const value = /^\d+(\.\d+)?$/.test(raw) ? Math.round(Number(raw) * 1000) / 1000 : NaN
   if (!(value > 0) || value > DHL_MAX_KG) return { ok: false, error: `Escribe un peso entre 0.001 y ${DHL_MAX_KG} kg.` }
   return { ok: true, value }
-}
-
-/** Formulario de parámetros globales (Fuel %, IGV %, peso por defecto). */
-export function parseDhlParams(form) {
-  const errors = []
-  const value = {}
-  const fuel = parsePercent(form.dhl_fuel_surcharge_pct, 300)
-  if (fuel.ok) value.dhl_fuel_surcharge_pct = fuel.value
-  else errors.push(`Fuel: ${fuel.error}`)
-  const igv = parsePercent(form.dhl_igv_pct, 100)
-  if (igv.ok) value.dhl_igv_pct = igv.value
-  else errors.push(`IGV: ${igv.error}`)
-  const kg = parseKg(form.dhl_default_item_weight_kg)
-  if (kg.ok) value.dhl_default_item_weight_kg = kg.value
-  else errors.push(`Peso por defecto: ${kg.error}`)
-  return errors.length ? { ok: false, errors } : { ok: true, value }
 }
 
 const clean = (s) => String(s ?? '').replace(/\s+/g, ' ').trim()

@@ -1,10 +1,11 @@
 import {
   DHL_WEIGHT_STEPS, OTHER_COUNTRY, dhlCountryOptions, dhlQuote, filterRates, normalizeRates, normalizeZoneRates,
-  parseDhlForm, parseDhlParams, parseKg, parseUsd, rateName,
+  parseDhlForm, parseKg, parseUsd, rateName,
 } from '../../src/shared/dhl.js'
 import {
   DHL_DEFAULTS, billedWeight, calculateDhlShipping, dhlItems, dhlParams, parseWeightKg,
 } from '../../src/shared/orderTotals.js'
+import { finalZoneRates, parseDhlParams } from '../../src/shared/dhlMargin.js'
 import { orderTotals } from '../../src/features/cart/OrderSummary.jsx'
 import { buildOrderMessage } from '../../src/shared/whatsapp.js'
 import { MESSAGES } from '../../src/shared/i18n/index.js'
@@ -24,8 +25,10 @@ const ZONE_ROWS = [
   { weight_kg: '2.0', zone_1_usd: '50.39', zone_2_usd: '58.20', zone_3_usd: '67.01', zone_4_usd: '78.91' },
   { weight_kg: '25.0', zone_1_usd: '281.02', zone_2_usd: '276.51', zone_3_usd: '286.00', zone_4_usd: '332.54' },
 ]
-const ZONES = normalizeZoneRates(ZONE_ROWS)
-const SETTINGS = { dhl_fuel_surcharge_pct: 43, dhl_igv_pct: 18, dhl_default_item_weight_kg: 0.35 }
+const DHL = { fuel_pct: '43.00', igv_pct: '18.00', margin_pct: '0.00' }
+// lo que recibe la tienda: tarifas finales
+const ZONES = normalizeZoneRates(finalZoneRates(ZONE_ROWS, DHL))
+const SETTINGS = { dhl_default_item_weight_kg: 0.35 }
 const calc = (kg, zone = 1, extra = {}) => calculateDhlShipping({
   items: [{ weight_kg: kg, qty: 1 }], country: { zone }, zoneRates: ZONES, settings: SETTINGS, exchangeRate: 3.75, ...extra,
 })
@@ -80,22 +83,14 @@ describe('calculateDhlShipping', () => {
     const r = calculateDhlShipping({
       items: [{ weight_kg: null, qty: 2 }, { weight_kg: 0.5, qty: 1 }], country: { zone: 1 }, zoneRates: ZONES, settings: SETTINGS, exchangeRate: 3.75,
     })
-    expect(r).toMatchObject({ totalWeightKg: 1.2, billedWeightKg: 1.5, baseUsd: 50.14 })
+    expect(r).toMatchObject({ totalWeightKg: 1.2, billedWeightKg: 1.5, totalUsd: 84.61 })
   })
   it('elige la columna de la zona del país', () => {
-    expect(calc(1, 1).baseUsd).toBe(49.88)
-    expect(calc(1, 2).baseUsd).toBe(58.2)
-    expect(calc(1, 3).baseUsd).toBe(67.01)
-    expect(calc(1, 4).baseUsd).toBe(77.37)
+    expect([1, 2, 3, 4].map((z) => calc(1, z).totalUsd)).toEqual([84.17, 98.21, 113.07, 130.55])
   })
-  it('Fuel e IGV en cascada: base × (1 + fuel) × (1 + IGV), redondeado a 2 decimales', () => {
-    // 49.88 × 1.43 × 1.18 = 84.168... → 84.17
-    expect(calc(1, 1)).toMatchObject({ baseUsd: 49.88, fuelPct: 43, igvPct: 18, fuelUsd: 21.45, totalUsd: 84.17 })
-    const r = calc(1, 1)
-    expect(Math.round((r.baseUsd + r.fuelUsd + r.igvUsd) * 100) / 100).toBe(r.totalUsd)
-    // 332.54 × 1.43 × 1.18 = 561.13
-    expect(calc(25, 4).totalUsd).toBe(561.13)
-    expect(calc(1, 1, { settings: { dhl_fuel_surcharge_pct: 0, dhl_igv_pct: 0 } }).totalUsd).toBe(49.88)
+  it('usa la tarifa final tal cual y no devuelve recargos ni tarifa base', () => {
+    expect(calc(25, 4).totalUsd).toBe(561.13) // 332.54 × 1.43 × 1.18
+    expect(Object.keys(calc(1, 1)).sort()).toEqual(['billedWeightKg', 'exceedsMaxWeight', 'exchangeRate', 'totalPen', 'totalUsd', 'totalWeightKg', 'zone'])
   })
   it('convierte a soles con el tipo de cambio de la tienda', () => {
     expect(calc(1, 1).totalPen).toBe(315.64) // 84.17 × 3.75
@@ -116,11 +111,11 @@ describe('calculateDhlShipping', () => {
     expect(calc(1, 1, { zoneRates: [] })).toBe(null)
     expect(calc(1, 1, { exchangeRate: 0 })).toBe(null)
   })
-  it('parámetros inválidos o ausentes usan los defaults (43 / 18 / 0.35), nunca un envío más barato', () => {
-    expect(dhlParams({})).toEqual({ fuelPct: 43, igvPct: 18, defaultItemKg: 0.35 })
-    expect(dhlParams({ dhl_fuel_surcharge_pct: -5, dhl_igv_pct: 'abc', dhl_default_item_weight_kg: 0 })).toEqual({ fuelPct: 43, igvPct: 18, defaultItemKg: 0.35 })
-    expect(dhlParams({ dhl_fuel_surcharge_pct: '40.5', dhl_igv_pct: '0', dhl_default_item_weight_kg: '0.5' })).toEqual({ fuelPct: 40.5, igvPct: 0, defaultItemKg: 0.5 })
-    expect(DHL_DEFAULTS).toEqual({ dhl_fuel_surcharge_pct: 43, dhl_igv_pct: 18, dhl_default_item_weight_kg: 0.35 })
+  it('peso por defecto inválido o ausente → 0.35 kg', () => {
+    expect(dhlParams({})).toEqual({ defaultItemKg: 0.35 })
+    expect(dhlParams({ dhl_default_item_weight_kg: 0 })).toEqual({ defaultItemKg: 0.35 })
+    expect(dhlParams({ dhl_default_item_weight_kg: '0.5' })).toEqual({ defaultItemKg: 0.5 })
+    expect(DHL_DEFAULTS).toEqual({ dhl_default_item_weight_kg: 0.35 })
   })
 })
 
@@ -132,7 +127,7 @@ describe('normalización de tablas', () => {
     expect(normalizeRates('basura')).toEqual([])
   })
   it('tramos: números, ordenados, sin filas incompletas', () => {
-    expect(ZONES[0]).toEqual({ weight_kg: 0.5, zone_1_usd: 49.63, zone_2_usd: 58.2, zone_3_usd: 67.01, zone_4_usd: 76.6 })
+    expect(ZONES[0]).toEqual({ weight_kg: 0.5, zone_1_usd: 83.75, zone_2_usd: 98.21, zone_3_usd: 113.07, zone_4_usd: 129.25 })
     expect(normalizeZoneRates([{ weight_kg: '1.0', zone_1_usd: 'x' }, { weight_kg: '30', zone_1_usd: 1, zone_2_usd: 1, zone_3_usd: 1, zone_4_usd: 1 }])).toEqual([])
     expect(normalizeZoneRates(null)).toEqual([])
   })
@@ -223,12 +218,12 @@ describe('admin: formularios y búsqueda', () => {
     expect(r.errors).toHaveLength(4)
     expect(parseDhlForm({ country_code: 'OTRO', country_name_es: 'a', country_name_en: 'a', zone: 1 }).ok).toBe(false)
   })
-  it('parámetros: Fuel 0–300, IGV 0–100, peso por defecto (0, 25]', () => {
-    expect(parseDhlParams({ dhl_fuel_surcharge_pct: '43', dhl_igv_pct: '18,5', dhl_default_item_weight_kg: '0.35' }))
-      .toEqual({ ok: true, value: { dhl_fuel_surcharge_pct: 43, dhl_igv_pct: 18.5, dhl_default_item_weight_kg: 0.35 } })
-    const bad = parseDhlParams({ dhl_fuel_surcharge_pct: '-1', dhl_igv_pct: '101', dhl_default_item_weight_kg: '0' })
-    expect(bad.ok).toBe(false)
-    expect(bad.errors).toHaveLength(3)
+  it('parámetros: margen 0–200 con decimales y peso por defecto (0, 25]', () => {
+    expect(parseDhlParams({ margin_pct: '12,5', dhl_default_item_weight_kg: '0.35' }))
+      .toEqual({ ok: true, value: { margin_pct: 12.5, dhl_default_item_weight_kg: 0.35 } })
+    expect(parseDhlParams({ margin_pct: '0', dhl_default_item_weight_kg: '1' }).value.margin_pct).toBe(0)
+    expect(parseDhlParams({ margin_pct: '200', dhl_default_item_weight_kg: '1' }).ok).toBe(true)
+    for (const margin_pct of ['-1', '200.01', '', 'abc']) expect(parseDhlParams({ margin_pct, dhl_default_item_weight_kg: '0' }).errors).toHaveLength(2)
     expect(parseKg('26').ok).toBe(false)
   })
   it('tarifa en USD', () => {
@@ -256,7 +251,7 @@ describe('i18n', () => {
   })
   it('todas las claves nuevas de DHL Emprende existen en ambos idiomas', () => {
     for (const k of ['dhl.estimate', 'dhl.heavy', 'dhl.zoneShort', 'missing.dhlHeavy', 'izipay.heavy', 'izipay.error.dhl_too_heavy',
-      'wa.dhlWeight', 'wa.dhlHeavy', 'admin.dhl.title', 'admin.dhl.calcTotalPen', 'admin.dhl.cellLabel', 'admin.dhl.zoneFilter']) {
+      'wa.dhlWeight', 'wa.dhlHeavy', 'admin.dhl.title', 'admin.dhl.cellLabel', 'admin.dhl.zoneFilter']) {
       expect(MESSAGES.es[k], k).toBeDefined()
       expect(MESSAGES.en[k], k).toBeDefined()
     }

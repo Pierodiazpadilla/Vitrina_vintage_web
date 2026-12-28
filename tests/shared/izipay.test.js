@@ -44,8 +44,8 @@ const RATES = [
   { country_code: 'US', country_name_es: 'Estados Unidos', country_name_en: 'United States', zone: 1, is_active: true },
   { country_code: 'CL', country_name_es: 'Chile', country_name_en: 'Chile', zone: 1, is_active: false },
 ]
-// tramo 1.0 kg del tarifario oficial (numeric llega como texto)
-const ZONE_RATES = [{ weight_kg: '1.0', zone_1_usd: '49.88', zone_2_usd: '58.20', zone_3_usd: '67.01', zone_4_usd: '77.37' }]
+// tarifa final del tramo 1.0 kg (numeric llega como texto)
+const ZONE_RATES = [{ weight_kg: '1.0', zone_1_usd: '84.17', zone_2_usd: '98.21', zone_3_usd: '113.07', zone_4_usd: '130.55' }]
 
 describe('montos para Izipay', () => {
   it('toCents redondea a céntimos enteros sin errores de coma flotante', () => {
@@ -168,7 +168,7 @@ describe('orderAmounts: mismas reglas que el carrito', () => {
     expect(a).toMatchObject({ subtotal_pen: 350, shipping_pen: 0, discount_pen: 0, payment_fee: 17.5, payment_fee_pct: 5, total_pen: 367.5, total_charged: 367.5, amount_cents: 36750, currency: 'PEN', coupon_code: null })
   })
 
-  it('cupón y DHL Emprende (peso × zona + Fuel + IGV): igual que orderTotals del carrito', () => {
+  it('cupón y DHL Emprende (peso × zona): igual que orderTotals del carrito', () => {
     const checkout = { ...CHECKOUT, location: 'extranjero', country: 'US', deliveryId: 'dhl', pickupPoint: '', city: 'Miami' }
     const coupon = { code: 'FIJO20', discountPen: 20 }
     // 3 álbumes sin peso cargado × 0.35 kg = 1.05 kg → tramo 1.5 kg; solo hay tramo 1.0 → sin tarifa

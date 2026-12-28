@@ -21,12 +21,13 @@ import {
   priceLines,
   sanitizePaymentRequest,
 } from '../../../src/shared/izipay.js'
+import { finalZoneRates } from '../../../src/shared/dhlMargin.js'
 import { normalizeValidation } from '../../../src/shared/coupons.js'
 import { courtesyDetails, courtesyMinPen, courtesyQuote } from '../../../src/shared/courtesies.js'
 import { cancelTokenFor, safeEqual } from '../../../src/shared/izipayHash.js'
 
 const PRODUCT_COLUMNS = 'id, code, title, price, discount_percent, variants, stock, is_preorder, status, weight'
-const SETTINGS_COLUMNS = 'usd_exchange_rate, dhl_fuel_surcharge_pct, dhl_igv_pct, dhl_default_item_weight_kg, courtesy_min_purchase_pen'
+const SETTINGS_COLUMNS = 'usd_exchange_rate, dhl_default_item_weight_kg, courtesy_min_purchase_pen'
 const COURTESY_COLUMNS = 'id, title_es, title_en, extra_price_pen, max_free_qty, is_active'
 
 /**
@@ -90,10 +91,12 @@ Deno.serve(async (req: Request) => {
 
   const codes = [...new Set(lines.map((l) => l.code))]
   const courtesyIds = courtesyPicks.map((p) => p.id)
-  const [productsRes, ratesRes, zonesRes, settingsRes, courtesiesRes] = await Promise.all([
+  const [productsRes, ratesRes, zonesRes, dhlRes, settingsRes, courtesiesRes] = await Promise.all([
     admin.from('products').select(PRODUCT_COLUMNS).in('code', codes),
     admin.from('dhl_shipping_rates').select('country_code, country_name_es, country_name_en, zone, is_active').eq('is_active', true),
     admin.from('dhl_zone_rates').select('weight_kg, zone_1_usd, zone_2_usd, zone_3_usd, zone_4_usd'),
+    // recargos y margen: solo para calcular; no se guardan en el pedido ni se devuelven
+    admin.from('dhl_settings').select('fuel_pct, igv_pct, margin_pct').eq('id', 1).maybeSingle(),
     admin.from('store_settings').select(SETTINGS_COLUMNS).eq('id', 1).maybeSingle(),
     // solo las activas: una desactivada (o un id inventado) se rechaza como no disponible
     courtesyIds.length
@@ -102,6 +105,13 @@ Deno.serve(async (req: Request) => {
   ])
   if (productsRes.error || ratesRes.error || zonesRes.error || settingsRes.error || courtesiesRes.error) {
     console.error('izipay-create-payment: lectura', productsRes.error ?? ratesRes.error ?? zonesRes.error ?? settingsRes.error ?? courtesiesRes.error)
+    return json({ error: 'server_error' }, 500)
+  }
+
+  const zoneRateRows = finalZoneRates(zonesRes.data, dhlRes.data)
+  // sin tarifas no se cobra un pedido DHL (saldría sin envío); los demás destinos no dependen de esto
+  if (checkout.deliveryId === 'dhl' && !zoneRateRows.length) {
+    console.error('izipay-create-payment: dhl_settings', dhlRes.error)
     return json({ error: 'server_error' }, 500)
   }
 
@@ -141,7 +151,7 @@ Deno.serve(async (req: Request) => {
     lines: priced.lines,
     checkout,
     rateRows: ratesRes.data,
-    zoneRateRows: zonesRes.data,
+    zoneRateRows,
     settings: settingsRes.data ?? {},
     usdRate: settingsRes.data?.usd_exchange_rate,
     coupon,
