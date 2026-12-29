@@ -9,6 +9,7 @@ import { fetchLeaderboard, fetchMyScores, submitScore } from '../../src/features
 import { RECORD_KIND, SCORE_LIMITS, forgetRecords, readRecord } from '../../src/features/arcade/records.js'
 import { CustomerProvider } from '../../src/lib/customer.jsx'
 import { LocaleProvider } from '../../src/lib/locale.jsx'
+import { renderOn } from './arcadeHelpers.jsx'
 
 const ANA = { status: 'signed-in', user: { id: 'ana', user_metadata: {} }, profile: { full_name: 'Ana Soto' }, profileReady: true }
 const GUEST = { status: 'anon', user: null, profile: null, profileReady: true }
@@ -87,7 +88,7 @@ describe('Al terminar una partida', () => {
   const open = async (id, customer, wrap = (x) => x) => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date', 'performance', 'requestAnimationFrame', 'cancelAnimationFrame'] })
     vi.spyOn(Math, 'random').mockReturnValue(0.999) // siempre la misma partida
-    render(wrap(ui(customer, <Arcade products={[]} />)))
+    renderOn(wrap(ui(customer, <Arcade products={[]} />)))
     await flush()
     fireEvent.click(screen.getByTestId(`arcade-game-${id}`))
     press()
@@ -217,7 +218,7 @@ describe('Al terminar una partida', () => {
 
   it('en el menú, el trofeo abre el juego elegido', async () => {
     fetchLeaderboard.mockResolvedValue(board())
-    render(ui(GUEST, <Arcade products={[]} />))
+    renderOn(ui(GUEST, <Arcade products={[]} />))
     fireEvent.focus(screen.getByTestId('arcade-game-duel'))
     fireEvent.click(screen.getByTestId('arcade-trophy'))
     expect(await screen.findByTestId('arcade-ranking-overlay')).toHaveTextContent('Rebote vs Vin')
@@ -230,7 +231,7 @@ describe('Récords de la cuenta en los juegos', () => {
     const scores = Object.fromEntries(Object.keys(RECORD_KIND).map((g, i) => [g, 21 + i]))
     fetchMyScores.mockResolvedValue(scores)
     localStorage.setItem('vv:arcade:snake', '0')
-    render(ui(ANA, <Arcade products={[]} />))
+    renderOn(ui(ANA, <Arcade products={[]} />))
     await flush()
     for (const [game, n] of Object.entries(scores)) {
       expect(n).toBeLessThanOrEqual(SCORE_LIMITS[game])

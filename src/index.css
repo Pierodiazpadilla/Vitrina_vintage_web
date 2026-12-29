@@ -566,7 +566,7 @@ body {
 }
 .vv-float { animation: vv-float 3.6s ease-in-out infinite; }
 .vv-mascot-img { filter: drop-shadow(5px 6px 0 color-mix(in srgb, var(--color-shadow) 40%, transparent)); }
-.vv-mascot { transition: transform 200ms steps(6, end); }
+.vv-mascot { transition: transform 320ms ease-in-out; }
 @media (prefers-reduced-motion: reduce) { .vv-mascot { transition: none; } }
 .vv-mascot-tilt { transform: rotate(-3deg); transition: transform 120ms ease-out; }
 .vv-mascot-close { opacity: 0; transition: opacity 120ms ease-out; }
@@ -898,8 +898,8 @@ body {
 @media (min-width: 1024px) {
   body:has(.vv-quicknav) footer.vv-anchor { padding-bottom: 4.5rem; }
 }
-/* Con un juego abierto en la consola (se marca con data-mascot-avoid) no tapa la cruceta */
-body:has(.vv-arcade[data-mascot-avoid]) .vv-quicknav { visibility: hidden; }
+/* Con un juego abierto en la consola (data-in-game) no tapa la cruceta */
+body:has(.vv-arcade[data-in-game]) .vv-quicknav { visibility: hidden; }
 
 /* ───────── Traducción automática (Google Translate Element, solo si se eligió un idioma con "+") ─────────
    Sin barra superior, sin desplazar el body, sin globos ni resaltado al pasar el mouse. */

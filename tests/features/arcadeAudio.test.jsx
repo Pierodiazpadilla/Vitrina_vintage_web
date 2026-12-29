@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { MESSAGES } from '../../src/shared/i18n/index.js'
+import { renderOn, turnOn } from './arcadeHelpers.jsx'
 
 let audio, vin, Arcade, contexts
 
@@ -186,9 +187,10 @@ describe('Vin', () => {
     vi.spyOn(Math, 'random').mockReturnValue(0) // la comida, lejos de su camino
     vi.useFakeTimers()
     render(<Arcade />)
+    expect(contexts).toHaveLength(0) // cargar no suena
+    turnOn()
     expect(screen.queryByTestId('vin-name-label')).toBeNull() // en el menú Vin ya se presenta: sin la etiqueta VIN
     expect([mood(), line()]).toEqual(['hello', '¡Hola! Soy Vin'])
-    expect(contexts).toHaveLength(0) // cargar no suena
     fireEvent.click(screen.getByTestId('arcade-game-snake'))
     expect(contexts[0].oscillators.map((o) => o.frequency.value)).toEqual(audio.SOUNDS.boot.notes.map(([f]) => f).filter(Boolean))
     tick(900)
@@ -207,7 +209,7 @@ describe('Vin', () => {
   it('el último par no tapa la victoria y el récord tiene su fanfarria', async () => {
     await load()
     vi.spyOn(Math, 'random').mockReturnValue(0.999) // sin barajar: 0…7, 0…7
-    render(<Arcade />)
+    renderOn(<Arcade />)
     fireEvent.click(screen.getByTestId('arcade-game-memory'))
     contexts[0].currentTime = 10
     vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 900) // el saludo ya terminó
@@ -239,7 +241,7 @@ describe('Vin', () => {
 
   it('reacciona también en silencio y los toques de la cruceta no lo distraen', async () => {
     await load({ context: undefined })
-    render(<Arcade />)
+    renderOn(<Arcade />)
     fireEvent.click(screen.getByTestId('arcade-mute'))
     vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 900)
     act(() => vin.cue('move'))
@@ -250,7 +252,7 @@ describe('Vin', () => {
 
   it('control: el botón silencia, la barra baja a 0 y moverla reactiva; luego las flechas vuelven al juego', async () => {
     await load()
-    render(<Arcade />)
+    renderOn(<Arcade />)
     const mute = screen.getByRole('button', { name: 'Silenciar' })
     const slider = screen.getByRole('slider', { name: 'Volumen' })
     expect(slider).toHaveValue('50')

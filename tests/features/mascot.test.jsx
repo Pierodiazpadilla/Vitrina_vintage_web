@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderApp } from './helpers.jsx'
-import { dodgeOffset } from '../../src/features/layout/FloatingMascot.jsx'
+import { dodgeOffset, liftOffset } from '../../src/features/layout/FloatingMascot.jsx'
 
 beforeEach(() => {
   localStorage.clear()
@@ -195,12 +195,94 @@ describe('dodgeOffset: la mascota no tapa «Ver condiciones»', () => {
   it('se corre justo lo necesario cuando el botón pasa por su sitio', () => {
     const cta = { left: 1250, right: 1400, top: 640, bottom: 684 }
     const shift = dodgeOffset(mascot, [cta])
-    expect(mascot.right - shift).toBeLessThanOrEqual(cta.left - 16)
+    expect(mascot.right - shift).toBeLessThanOrEqual(cta.left - 28)
   })
   it('se queda quieta si no se cruzan, si no hay botón o si está oculto', () => {
     expect(dodgeOffset(mascot, [{ left: 1250, right: 1400, top: 200, bottom: 244 }])).toBe(0)
     expect(dodgeOffset(mascot, [{ left: 100, right: 300, top: 640, bottom: 684 }])).toBe(0)
     expect(dodgeOffset(mascot, [])).toBe(0)
     expect(dodgeOffset(mascot, [{ left: 0, right: 0, top: 0, bottom: 0 }])).toBe(0)
+  })
+})
+
+describe('La consola queda libre', () => {
+  const rect = (left, top, right, bottom) => ({ left, top, right, bottom, width: right - left, height: bottom - top, x: left, y: top })
+  /** Coloca la consola y mide los botones flotantes como en el navegador (jsdom no hace el layout). */
+  function layout({ width, height, console3d, mascot }) {
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((fn) => { fn(); return 0 })
+    vi.stubGlobal('innerWidth', width)
+    vi.stubGlobal('innerHeight', height)
+    vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(width)
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function box() {
+      if (this.dataset?.testid === 'hero') return console3d.rect
+      if (this.dataset?.testid === 'mascot-desktop') return mascot
+      if (this.classList?.contains('vv-header')) return rect(0, 0, width, 112)
+      return rect(0, 0, 0, 0)
+    })
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function h() { return 'mobileFab' in this.dataset ? 56 : 0 })
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function w() { return 'mobileFab' in this.dataset ? 56 : this.dataset.testid === 'mascot-desktop' ? 128 : 0 })
+    const real = window.getComputedStyle
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((el, pseudo) => {
+      if ('mobileFab' in (el.dataset ?? {})) return { bottom: el.dataset.testid === 'mascot-top' ? '88px' : '20px', right: '16px' }
+      if (el.dataset?.testid === 'mascot-desktop') return { right: '24px' }
+      return real(el, pseudo)
+    })
+  }
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  })
+
+  it('PC: Vin se corre a la izquierda de la consola y al bajar al catálogo vuelve a su esquina', () => {
+    const console3d = { rect: rect(853, 84, 1233, 652) }
+    layout({ width: 1265, height: 800, console3d, mascot: rect(1113, 616, 1241, 744) })
+    renderApp('/')
+    const vin = screen.getByTestId('mascot-desktop')
+    scrollTo(1)
+    const shift = -parseFloat(vin.style.transform.match(/translateX\((-\d+)px\)/)[1])
+    expect(1241 - shift).toBeLessThanOrEqual(853 - 28)
+    expect(vin).toHaveClass('pointer-events-none')
+    console3d.rect = rect(853, -816, 1233, -248)
+    scrollTo(900)
+    expect(vin.style.transform).toBe('')
+  })
+
+  it('PC con la mascota cerrada: el WhatsApp suelto también se corre', async () => {
+    layout({ width: 1265, height: 700, console3d: { rect: rect(853, 84, 1233, 652) }, mascot: rect(0, 0, 0, 0) })
+    renderApp('/')
+    await userEvent.click(screen.getByRole('button', { name: 'Ocultar mascota' }))
+    scrollTo(1)
+    const shift = -parseFloat(screen.getByTestId('whatsapp-fab').style.translate)
+    expect(1265 - 16 - shift).toBeLessThanOrEqual(853 - 28)
+  })
+
+  it('celular: sube sobre la consola, se esconde si no cabe y vuelve a su sitio al pasarla', () => {
+    const console3d = { rect: rect(16, 396, 344, 970) }
+    layout({ width: 360, height: 740, console3d, mascot: rect(0, 0, 0, 0) })
+    renderApp('/')
+    const wa = screen.getByTestId('whatsapp-fab')
+    scrollTo(1)
+    expect(740 - 20 + -(-parseFloat(wa.style.translate.split(' ')[1]))).toBeLessThanOrEqual(396 - 8)
+    console3d.rect = rect(16, 120, 344, 694)
+    scrollTo(300)
+    expect(wa.style.visibility).toBe('hidden')
+    expect(screen.getByTestId('mascot-top').style.visibility).toBe('hidden')
+    console3d.rect = rect(16, -400, 344, 174)
+    scrollTo(800)
+    for (const el of [wa, screen.getByTestId('mascot-top')]) {
+      expect(el.style.translate).toBe('')
+      expect(el.style.visibility).toBe('')
+    }
+  })
+
+  it('liftOffset: los dos botones suben juntos y no se enciman', () => {
+    const target = { left: 16, right: 344, top: 396, bottom: 970 }
+    const wa = { left: 288, right: 344, top: 664, bottom: 720 }
+    const vin = { left: 288, right: 344, top: 572, bottom: 652 }
+    const up = liftOffset(wa, target, 112)
+    expect(wa.bottom - up).toBe(388)
+    expect(vin.bottom - liftOffset(vin, target, 112, up)).toBeLessThanOrEqual(wa.top - up)
+    expect(liftOffset(wa, { ...target, top: 150 }, 112)).toBeNull()
+    expect(liftOffset(wa, { ...target, top: -300, bottom: 300 }, 112)).toBe(0)
   })
 })

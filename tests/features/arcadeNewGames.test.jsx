@@ -7,6 +7,7 @@ import * as bricks from '../../src/features/arcade/logic/bricks.js'
 import * as road from '../../src/features/arcade/logic/road.js'
 import * as defense from '../../src/features/arcade/logic/defense.js'
 import * as duel from '../../src/features/arcade/logic/duel.js'
+import { renderOn } from './arcadeHelpers.jsx'
 
 const run = (step, state, n, held, rng) => {
   let s = state
@@ -201,7 +202,7 @@ describe('Los cuatro en la consola', () => {
   const tick = (ms) => act(() => vi.advanceTimersByTime(ms))
   const left = (id) => parseFloat(screen.getByTestId(id).style.left)
   const open = (id) => {
-    render(<Arcade />)
+    renderOn(<Arcade />)
     fireEvent.click(screen.getByTestId(`arcade-game-${id}`))
     key('Enter')
     keyUp('Enter')

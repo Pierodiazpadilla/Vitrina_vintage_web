@@ -143,6 +143,6 @@ describe('Con sesión', () => {
 })
 
 it('los topes del navegador son los de la base', () => {
-  const sql = readFileSync('supabase/migrations/20261224140000_arcade_maze_boom.sql', 'utf8')
+  const sql = readFileSync('supabase/migrations/20261228190000_arcade_echo.sql', 'utf8')
   expect(Object.fromEntries([...sql.matchAll(/when '([a-z]+)' then (\d+)/g)].map((m) => [m[1], Number(m[2])]))).toEqual(SCORE_LIMITS)
 })

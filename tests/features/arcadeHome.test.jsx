@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Arcade from '../../src/features/arcade/Arcade.jsx'
 import { forgetRecords } from '../../src/features/arcade/records.js'
+import { renderOn } from './arcadeHelpers.jsx'
 
 const status = () => screen.getByTestId('arcade-screen').dataset.status
 const home = () => screen.getByRole('button', { name: 'Volver al menú de juegos' })
@@ -40,7 +41,7 @@ afterEach(() => {
 
 describe.each(['playing', 'paused', 'over', 'won'])('casita desde %s', (state) => {
   const reach = () => {
-    render(<Arcade />)
+    renderOn(<Arcade />)
     fireEvent.click(screen.getByTestId(`arcade-game-${state === 'won' ? 'memory' : 'snake'}`))
     REACH[state]()
     expect(status()).toBe(state)

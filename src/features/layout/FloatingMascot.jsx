@@ -9,12 +9,12 @@
 //   queda el botón circular de WhatsApp en la esquina (y "↑ Subir" sobre él tras bajar), para no perder el contacto.
 //   El contenedor no recibe clics (pointer-events-none): nunca bloquea filtros ni tarjetas, solo la mascota,
 //   la × y la pastilla son clicables.
-//   Si algo marcado con data-mascot-avoid (Ver condiciones, la consola con un juego abierto) pasa por su sitio, se
-//   hace a un lado.
+//   Si algo marcado con data-mascot-avoid (la consola, Ver condiciones) pasa por su sitio, se hace a un lado.
 // · Celular y tablet (<1024 px): WhatsApp circular abajo a la derecha y, tras bajar 280 px, encima un botón con la
-//   mascota y una pastilla ↑ que vuelve arriba.
+//   mascota y una pastilla ↑ que vuelve arriba. La consola ocupa todo el ancho: al pasar por su sitio los empuja
+//   hacia arriba, sobre su borde; si ahí tampoco caben, se esconden hasta que deje sitio.
 // La imagen sigue store_settings.mascot_variant (navideña o normal).
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { BRAND } from '../../shared/brand.js'
 import { generalMessage, waLink } from '../../shared/whatsapp.js'
@@ -113,8 +113,8 @@ function useScrollSpring(ref, enabled) {
   }, [ref, enabled])
 }
 
-/** Aire entre la mascota (con su gorro y la insignia, que sobresalen) y lo que esquiva. */
-const DODGE_GAP = 16
+/** Aire entre la mascota y lo que esquiva. Su globito sobresale hasta 16 px por lado: quedan 12 libres. */
+const DODGE_GAP = 28
 
 /**
  * Cuánto se corre a la izquierda para no tapar nada marcado con data-mascot-avoid. 0 si no se cruzan.
@@ -147,7 +147,9 @@ function useDodge(ref, enabled) {
       // su sitio normal: el derecho y el alto no dependen del corrimiento en curso
       const right = document.documentElement.clientWidth - (parseFloat(getComputedStyle(el).right) || 0)
       const { top, bottom } = el.getBoundingClientRect()
-      const next = dodgeOffset({ left: right - el.offsetWidth, right, top, bottom }, targets)
+      // el globito va encima, separado por su margen (mb-3)
+      const bubble = el.querySelector('[data-bubble]')?.offsetHeight ?? 0
+      const next = dodgeOffset({ left: right - el.offsetWidth, right, top: top - (bubble && bubble + 12), bottom }, targets)
       if (next === shift) return
       shift = next
       el.style.transform = shift ? `translateX(${-shift}px)` : ''
@@ -159,18 +161,77 @@ function useDodge(ref, enabled) {
     // la barra aparece cuando llegan las cortesías: cambia el alto de la página
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(later)
     observer?.observe(document.body)
-    // la consola se marca al abrir un juego
-    const marks = new MutationObserver(later)
-    marks.observe(document.body, { subtree: true, attributeFilter: ['data-mascot-avoid'] })
     return () => {
       cancelAnimationFrame(frame)
       window.removeEventListener('scroll', later)
       window.removeEventListener('resize', later)
       observer?.disconnect()
-      marks.disconnect()
       el.style.transform = ''
     }
   }, [ref, enabled, pathname])
+}
+
+const LIFT_GAP = 8
+
+/**
+ * Celular: cuánto sube un botón flotante para no tapar la consola. null = no cabe entre el header y la consola.
+ * @param {{ top: number, bottom: number, left: number, right: number }} box  su sitio normal
+ * @param {typeof box} target
+ * @param {number} ceiling  borde inferior del header
+ * @param {number} [atLeast]  lo que ya subió el botón de abajo: suben juntos
+ */
+export function liftOffset(box, target, ceiling, atLeast = 0) {
+  const crosses = (up) => target.bottom > target.top && box.left < target.right && box.right > target.left
+    && box.top - up < target.bottom + LIFT_GAP && box.bottom - up > target.top - LIFT_GAP
+  const up = crosses(atLeast) ? Math.ceil(box.bottom - target.top + LIFT_GAP) : atLeast
+  return up && box.top - up < ceiling + LIFT_GAP ? null : up
+}
+
+/**
+ * Los botones flotantes sueltos (data-mobile-fab, de abajo hacia arriba) dejan libre la consola: en celular suben; en
+ * PC, donde solo queda WhatsApp si se cerró la mascota, se corre a la izquierda como ella.
+ */
+function useClearConsole(mini, hidden) {
+  const { pathname } = useLocation()
+  // Antes de pintar: un botón que acaba de aparecer (mini, hidden) ya sale en su sitio
+  useLayoutEffect(() => {
+    let frame = 0
+    const place = () => {
+      frame = 0
+      const target = document.querySelector('[data-mascot-avoid="console"]')?.getBoundingClientRect()
+      const ceiling = document.querySelector('.vv-header')?.getBoundingClientRect().bottom ?? 0
+      let up = 0
+      for (const el of document.querySelectorAll('[data-mobile-fab]')) {
+        const { bottom, right } = getComputedStyle(el)
+        const low = window.innerHeight - (parseFloat(bottom) || 0)
+        const far = document.documentElement.clientWidth - (parseFloat(right) || 0)
+        // Vin sobresale del círculo por arriba
+        const box = { bottom: low, top: low - el.offsetHeight - (Number(el.dataset.mobileFab) || 0), right: far, left: far - el.offsetWidth }
+        if (window.innerWidth >= 1024) {
+          const shift = target ? dodgeOffset(box, [target]) : 0
+          el.style.translate = shift ? `${-shift}px 0` : ''
+          el.style.visibility = ''
+          continue
+        }
+        const next = target && el.offsetHeight ? liftOffset(box, target, ceiling, up ?? 0) : 0
+        el.style.translate = next ? `0 ${-next}px` : ''
+        el.style.visibility = next === null ? 'hidden' : ''
+        up = next
+      }
+    }
+    const later = () => { frame ||= requestAnimationFrame(place) }
+    place()
+    window.addEventListener('scroll', later, { passive: true })
+    window.addEventListener('resize', later)
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(later)
+    observer?.observe(document.body)
+    return () => {
+      cancelAnimationFrame(frame)
+      window.removeEventListener('scroll', later)
+      window.removeEventListener('resize', later)
+      observer?.disconnect()
+    }
+  }, [pathname, mini, hidden])
 }
 
 function DesktopMascot({ hidden, onHide }) {
@@ -206,7 +267,7 @@ function DesktopMascot({ hidden, onHide }) {
     >
       <div ref={springRef} className="vv-mascot-body relative w-full">
         {/* Globito: decorativo y sin clics (el nombre accesible está en el enlace) */}
-        <span className="pointer-events-none absolute inset-x-0 bottom-full mb-3 flex justify-center" aria-hidden="true">
+        <span data-bubble className="pointer-events-none absolute inset-x-0 bottom-full mb-3 flex justify-center" aria-hidden="true">
           <span
             className="vv-bubble flex flex-col items-center gap-1.5 whitespace-nowrap px-3 py-2 font-display text-[12px] uppercase leading-none tracking-wide"
             data-show={flash && !footerInView}
@@ -287,8 +348,6 @@ function MiniMascot() {
   const { t } = useLocale()
   const mascotSrc = useMascotSrc()
   const { pathname } = useLocation()
-  const shown = useScrolledPast(MINI_SCROLL_THRESHOLD)
-  if (!shown) return null
   // En la ficha de producto el celular tiene la barra de compra fija abajo: el botón sube por encima.
   const bottom = pathname.startsWith('/p/') ? 'bottom-[164px]' : 'bottom-[88px]'
 
@@ -296,6 +355,7 @@ function MiniMascot() {
     <button
       type="button"
       data-testid="mascot-top"
+      data-mobile-fab="24"
       onClick={scrollToTop}
       aria-label={t('mascot.backToTop')}
       title={t('mascot.backToTop')}
@@ -338,6 +398,7 @@ function WhatsAppButton({ desktop }) {
       aria-label={t('nav.contactAria')}
       title={t('nav.contactAria')}
       data-testid="whatsapp-fab"
+      data-mobile-fab
       className={`vv-fab vv-wa-badge fixed right-4 z-20 flex h-14 w-14 items-center justify-center rounded-full ${bottom} ${desktop ? '' : 'lg:hidden'}`}
     >
       <IconWhatsApp width="28" height="28" />
@@ -365,12 +426,15 @@ function DesktopUpPill() {
 
 export default function FloatingMascot() {
   const [hidden, setHidden] = useState(false) // solo esta visita: sin localStorage ni sessionStorage
+  const mini = useScrolledPast(MINI_SCROLL_THRESHOLD)
+  useClearConsole(mini, hidden)
   return (
     <>
       <DesktopMascot hidden={hidden} onHide={() => setHidden(true)} />
       {hidden && <DesktopUpPill />}
-      <MiniMascot />
+      {/* de abajo hacia arriba en pantalla (useClearConsole) */}
       <WhatsAppButton desktop={hidden} />
+      {mini && <MiniMascot />}
     </>
   )
 }

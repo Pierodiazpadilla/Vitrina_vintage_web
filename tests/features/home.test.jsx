@@ -1,3 +1,4 @@
+import { turnOn } from './arcadeHelpers.jsx'
 import { readFileSync } from 'node:fs'
 import { fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -193,11 +194,14 @@ describe('Misma tarjeta en el catálogo y la portada', () => {
 })
 
 describe('Consola de minijuegos', () => {
-  it('abre directo en el menú de 14 juegos, sin la pestaña NUEVOS INGRESOS ni el carrusel', async () => {
+  it('arranca en la portada y JUGAR abre el menú de 15 juegos, sin la pestaña NUEVOS INGRESOS ni el carrusel', async () => {
     renderApp('/')
     const hero = screen.getByTestId('hero')
     await within(hero).findByTestId('arcade', undefined, { timeout: 3000 })
-    expect(within(hero).getAllByTestId(/^arcade-game-/)).toHaveLength(14)
+    expect(within(hero).getByTestId('arcade-cover')).toHaveAttribute('src', '/images/portadaconsola.webp')
+    expect(within(hero).queryByTestId(/^arcade-game-/)).toBeNull()
+    turnOn()
+    expect(within(hero).getAllByTestId(/^arcade-game-/)).toHaveLength(15)
     expect(within(hero).getByRole('heading', { name: '¡DIVIRTÁMONOS!' })).toBeInTheDocument()
     expect(screen.queryByText('NUEVOS INGRESOS')).toBeNull()
     expect(within(hero).queryByRole('button', { name: 'JUGAR' })).toBeNull()

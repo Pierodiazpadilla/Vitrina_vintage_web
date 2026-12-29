@@ -73,7 +73,9 @@ function VinBar({ showName = true, onRanking, rankingOpen = false, rankingShown 
   const name = getPlayerName({ user, profile })
   return (
     <div className="mb-1.5 flex h-9 items-center gap-2 text-card" data-testid="vin-bar">
-      <Mascot key={n} mood={mood} className="vv-arc-vin h-10 w-10 shrink-0 lg:h-9 lg:w-9 2xl:h-10 2xl:w-10" />
+      <span className="vv-arc-sway h-10 w-10 shrink-0 lg:h-9 lg:w-9 2xl:h-10 2xl:w-10" data-testid="vin-sway">
+        <Mascot key={n} mood={mood} className="vv-arc-vin h-full w-full" />
+      </span>
       <p className="min-w-0 flex-1 leading-none">
         {showName && <span className="block font-display text-[11px] lg:hidden 2xl:block" data-testid="vin-name-label">{t('arcade.vin.name')}</span>}
         {line === 'go' && name

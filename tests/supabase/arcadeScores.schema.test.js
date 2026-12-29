@@ -3,7 +3,7 @@ import { RECORD_KIND, isValidScore } from '../../src/features/arcade/records.js'
 
 const read = (f) => readFileSync(f, 'utf8').replace(/\r\n/g, '\n')
 const migration = read('supabase/migrations/20261224120000_arcade_scores.sql')
-const added = read('supabase/migrations/20261224140000_arcade_maze_boom.sql')
+const added = read('supabase/migrations/20261228190000_arcade_echo.sql')
 const strip = (sql) => sql.replace(/--[^\n]*/g, '').replace(/\s+/g, ' ')
 const flat = migration.replace(/--[^\n]*/g, '').replace(/\s+/g, ' ')
 const ids = (s) => [...s.matchAll(/'([a-z]+)'/g)].map((m) => m[1]).sort()
@@ -14,10 +14,10 @@ describe('arcade_scores (migración y schema.sql)', () => {
     expect(read('supabase/schema.sql')).toContain(migration.trim())
   })
 
-  it('los mismos 14 juegos, topes y dirección que la consola', () => {
+  it('los mismos 15 juegos, topes y dirección que la consola', () => {
     const latest = strip(added)
     expect(read('supabase/schema.sql')).toContain(added.trim())
-    expect(games).toHaveLength(14)
+    expect(games).toHaveLength(15)
     expect(ids(latest.match(/check \(game_id in \(([^)]*)\)/)[1])).toEqual([...games].sort())
     expect(ids(flat.match(/p_game_id in \(([^)]*)\) then p_score else -p_score/)[1])).toEqual(games.filter((g) => RECORD_KIND[g] === 'low').sort())
     const limits = [...latest.matchAll(/when '([a-z]+)' then (\d+)/g)].map((m) => [m[1], Number(m[2])])

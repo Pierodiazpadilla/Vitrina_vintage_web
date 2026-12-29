@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Arcade from '../../src/features/arcade/Arcade.jsx'
 import { forgetRecords } from '../../src/features/arcade/records.js'
 import * as fill from '../../src/features/arcade/logic/fill.js'
+import { renderOn } from './arcadeHelpers.jsx'
 
 const { BASE, COLS, ROWS, MASS, SHOT } = fill
 const seeded = (seed = 1) => () => {
@@ -193,7 +194,7 @@ describe('Relleno en la consola', () => {
     forgetRecords()
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date', 'performance', 'requestAnimationFrame', 'cancelAnimationFrame'] })
     vi.spyOn(Math, 'random').mockReturnValue(0) // 2 huecos por fila: columnas 0 y 1
-    render(<Arcade />)
+    renderOn(<Arcade />)
     fireEvent.click(screen.getByTestId('arcade-game-fill'))
     tap('Enter')
   })

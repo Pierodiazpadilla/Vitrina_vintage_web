@@ -19,6 +19,16 @@ const PENDING_MS = 1200
  */
 export const SOUNDS = {
   boot: { priority: 4, notes: [[330, 80], [392, 80], [523, 80], [659, 80], [0, 40], [523, 80], [784, 240]] },
+  // encendido desde la portada: prueba de pantalla, gusanito e inversión (duran lo que su fase; saltarla los corta)
+  'boot-test': { priority: 3, level: 0.7, notes: [[262, 70], [0, 50], [523, 70], [0, 50], [1047, 110], [0, 90], [1047, 60], [0, 60], [1319, 140]] },
+  'boot-worm': { priority: 3, level: 0.45, notes: Array.from({ length: 32 }, (_, i) => [[262, 330, 392, 523][i % 4] * (1 + Math.floor(i / 8) / 4), 48]) },
+  'boot-invert': { priority: 3, level: 0.8, notes: [[1568, 60], [784, 60], [1568, 60], [0, 60], [1047, 90], [1568, 90], [2093, 220]] },
+  // Eco de Luz: una nota por luz
+  'echo-up': { priority: 2, level: 0.8, notes: [[659, 170]] },
+  'echo-right': { priority: 2, level: 0.8, notes: [[523, 170]] },
+  'echo-down': { priority: 2, level: 0.8, notes: [[392, 170]] },
+  'echo-left': { priority: 2, level: 0.8, notes: [[440, 170]] },
+  'echo-a': { priority: 2, level: 0.8, notes: [[880, 170]] },
   move: { priority: 0, level: 0.3, wave: 'triangle', notes: [[660, 22]] },
   rotate: { priority: 0, level: 0.35, wave: 'triangle', notes: [[880, 18], [1175, 22]] },
   bounce: { priority: 0, level: 0.4, notes: [[440, 26]] },

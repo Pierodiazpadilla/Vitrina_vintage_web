@@ -46,7 +46,7 @@ function ArcadeUnavailable() {
 export default function Hero({ products = [], className = '' }) {
   const { t } = useLocale()
   return (
-    <section aria-label={t('arcade.title')} data-testid="hero" className={`${CONSOLE_CLASS} ${className}`} style={CONSOLE_STYLE}>
+    <section aria-label={t('arcade.title')} data-testid="hero" data-mascot-avoid="console" className={`${CONSOLE_CLASS} ${className}`} style={CONSOLE_STYLE}>
       <Suspense fallback={<ArcadeLoading />}>
         <Arcade products={products} />
       </Suspense>

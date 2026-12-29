@@ -1,5 +1,5 @@
 // Minijuegos de la consola. Este módulo (y todo lo que importa) va en su propio archivo, aparte del de la tienda.
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useCustomer } from '../../lib/customer.jsx'
 import { useLocale } from '../../lib/locale.jsx'
 import { getPlayerName } from '../../shared/customers.js'
@@ -10,9 +10,11 @@ import { PadButton, SAME_TAP_MS } from './PadButton.jsx'
 import BoomGame from './BoomGame.jsx'
 import BlocksGame from './BlocksGame.jsx'
 import BricksGame from './BricksGame.jsx'
+import { prefersReducedMotion } from './ConsoleCover.jsx'
 import CrossGame from './CrossGame.jsx'
 import DefenseGame from './DefenseGame.jsx'
 import DuelGame from './DuelGame.jsx'
+import EchoGame from './EchoGame.jsx'
 import FillGame from './FillGame.jsx'
 import JumpGame from './JumpGame.jsx'
 import MazeGame from './MazeGame.jsx'
@@ -25,7 +27,7 @@ import { moveMenu } from './hooks.js'
 import { enterAccount } from './account.js'
 import { readRecord, subscribeRecords } from './records.js'
 import { useScoreText } from './Ranking.jsx'
-import { keepAudioAwake } from './retroAudio.js'
+import { keepAudioAwake, playSound } from './retroAudio.js'
 import { cue, resetVin } from './vin.js'
 import './arcade.css'
 
@@ -44,12 +46,10 @@ export const GAMES = [
   { id: 'fill', Game: FillGame },
   { id: 'maze', Game: MazeGame },
   { id: 'boom', Game: BoomGame },
+  { id: 'echo', Game: EchoGame },
 ]
-/** 3 columnas: con 14 juegos, 4 filas completas y una última de dos teclas, centrada. */
+/** 15 juegos: 5 filas completas de 3. */
 export const MENU_COLS = 3
-/** La grilla real tiene 6 columnas finas (cada tecla ocupa 2): así una fila incompleta se puede centrar. */
-const lastRowStart = (GAMES.length % MENU_COLS) ? GAMES.length - (GAMES.length % MENU_COLS) : -1
-const centered = (i) => (i === lastRowStart ? { gridColumnStart: MENU_COLS - (GAMES.length % MENU_COLS) + 1 } : undefined)
 
 function Menu({ selected, onSelect, onPlay }) {
   const { t } = useLocale()
@@ -75,9 +75,9 @@ function Menu({ selected, onSelect, onPlay }) {
         </div>
       )}
     >
-      <ul className="vv-arc-menu absolute inset-0 grid gap-1 p-1" style={{ gridTemplateColumns: `repeat(${MENU_COLS * 2}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${Math.ceil(GAMES.length / MENU_COLS)}, minmax(0, 1fr))` }}>
+      <ul className="vv-arc-menu absolute inset-0 grid gap-1 p-1" style={{ gridTemplateColumns: `repeat(${MENU_COLS}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${Math.ceil(GAMES.length / MENU_COLS)}, minmax(0, 1fr))` }}>
         {GAMES.map(({ id }, i) => (
-          <li key={id} className="col-span-2 min-h-0 min-w-0" style={centered(i)}>
+          <li key={id} className="min-h-0 min-w-0">
             <button
               type="button"
               onClick={() => onPlay(i)}
@@ -106,6 +106,7 @@ export default function Arcade({ products = [] }) {
   const root = useRef(null)
   const entered = useRef(false) // alguien ya usó la consola
   const pressedAt = useRef(-Infinity)
+  const [stage, setStage] = useState('cover') // cover | boot | menu
   const [game, setGame] = useState(null)
   const [selected, setSelected] = useState(0)
   const [expanded, setExpanded] = useState(false)
@@ -135,6 +136,8 @@ export default function Arcade({ products = [] }) {
     const expand = () => {
       const el = root.current
       el.close()
+      // ya fija al centro: showModal enfoca el primer botón y, si no, la página se iría hasta él
+      el.setAttribute('data-expanded', '')
       el.showModal()
       el.focus({ preventScroll: true })
       setExpanded(true)
@@ -149,17 +152,23 @@ export default function Arcade({ products = [] }) {
         cue('back')
         setGame(null)
       },
+      goCover: () => {
+        cue('back')
+        setStage('cover')
+      },
       expanded,
       canExpand: typeof HTMLDialogElement === 'function' && typeof HTMLDialogElement.prototype.showModal === 'function',
       collapse,
       toggleExpanded: () => {
         entered.current = true
-        cue('tap')
+        // en la portada la consola sigue apagada: Vin saluda recién al encenderla
+        if (stage === 'menu') cue('tap')
+        else playSound('tap')
         if (expanded) collapse()
         else expand()
       },
     }
-  }, [expanded, gameId])
+  }, [expanded, gameId, stage])
 
   useEffect(() => {
     const sleep = keepAudioAwake(root.current)
@@ -192,6 +201,16 @@ export default function Arcade({ products = [] }) {
     e.preventDefault()
   }
 
+  const openMenu = useCallback(() => {
+    cue('boot')
+    setStage('menu')
+  }, [])
+  const turnOn = () => {
+    entered.current = true
+    root.current?.focus?.({ preventScroll: true })
+    if (prefersReducedMotion()) openMenu()
+    else setStage('boot')
+  }
   const play = (i) => {
     entered.current = true
     cue('select')
@@ -208,7 +227,7 @@ export default function Arcade({ products = [] }) {
         aria-label={t('arcade.title')}
         data-testid="arcade"
         data-expanded={expanded || undefined}
-        data-mascot-avoid={game ? '' : undefined}
+        data-in-game={game ? '' : undefined}
         className="vv-arcade text-navy"
         onPointerDownCapture={onPointerDownCapture}
         onClickCapture={onClickCapture}
@@ -221,7 +240,8 @@ export default function Arcade({ products = [] }) {
             <PadButton icon="shrink" label={t('arcade.close')} onClick={shell.toggleExpanded} />
           </div>
         )}
-        {game ? <game.Game products={products} /> : <Menu selected={selected} onSelect={setSelected} onPlay={play} />}
+        {stage !== 'menu' && <ArcadeFrame key="cover" status={stage} onAction={stage === 'cover' ? turnOn : openMenu} />}
+        {stage === 'menu' && (game ? <game.Game products={products} /> : <Menu selected={selected} onSelect={setSelected} onPlay={play} />)}
       </dialog>
     </ArcadeShell.Provider>
   )

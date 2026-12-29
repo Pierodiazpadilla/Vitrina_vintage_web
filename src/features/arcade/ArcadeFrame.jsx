@@ -3,14 +3,16 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import DPad, { usePress } from '../catalog/DPad.jsx'
 import { useLocale } from '../../lib/locale.jsx'
+import { Boot, Cover } from './ConsoleCover.jsx'
 import Mascot from './Mascot.jsx'
 import { PadButton } from './PadButton.jsx'
 import { RankingList, RankingOverlay } from './Ranking.jsx'
+import { playSound } from './retroAudio.js'
 import VinBar from './VinBar.jsx'
 import { cue } from './vin.js'
 
-/** { gameId, root: ref, entered: ref, frame, goMenu, expanded, canExpand, toggleExpanded } */
-export const ArcadeShell = createContext({ root: { current: null }, entered: { current: false }, frame() {}, goMenu() {} })
+/** { gameId, root: ref, entered: ref, frame, goMenu, goCover, expanded, canExpand, toggleExpanded } */
+export const ArcadeShell = createContext({ root: { current: null }, entered: { current: false }, frame() {}, goMenu() {}, goCover() {} })
 
 export const KEY_DIRS = {
   arrowup: 'up', arrowdown: 'down', arrowleft: 'left', arrowright: 'right',
@@ -35,8 +37,8 @@ function statusCue(before, now) {
 }
 
 /**
- * status: 'menu' | 'ready' | 'playing' | 'paused' | 'over' | 'won'
- * onAction: botón inferior (y Espacio / Enter) mientras se juega; fuera de eso empieza, continúa o reintenta.
+ * status: 'cover' | 'boot' | 'menu' | 'ready' | 'playing' | 'paused' | 'over' | 'won'
+ * onAction: botón A (y Espacio / Enter) mientras se juega; fuera de eso empieza, continúa o reintenta.
  * repeat: direcciones que se repiten al mantenerlas (suena solo el primer toque, para no saturar).
  * dirCues: sonido propio de alguna dirección (null = ninguno); las demás usan el toque común de la cruceta.
  * held: ref { dir, action } con lo que está presionado, para los juegos en movimiento continuo.
@@ -56,6 +58,7 @@ export default function ArcadeFrame({
   const endedAt = useRef(0)
   const live = useRef({})
   const playing = status === 'playing'
+  const off = status === 'cover' || status === 'boot' // la consola aún no muestra el menú
   const [ranking, setRanking] = useState(false)
   const resumeAfter = useRef(false) // el trofeo pausó la partida: al cerrar, sigue
   const [revealed, setRevealed] = useState(false)
@@ -73,6 +76,7 @@ export default function ArcadeFrame({
   const releaseDir = (dir) => hold.current.dir === dir && stopRepeat()
   const pressDir = (dir) => {
     stopRepeat()
+    if (status === 'cover') playSound('move') // la cruceta se hunde y suena, sin nada que mover
     if (ranking || !['playing', 'ready', 'menu'].includes(status)) return
     if (!playing) shell.frame()
     const sound = dirCues?.[dir] === undefined ? 'move' : dirCues[dir]
@@ -103,7 +107,9 @@ export default function ArcadeFrame({
     if (ranking) return closeRanking()
     if (playing) holdAction(true)
     else shell.frame()
-    if (status === 'playing' || status === 'menu') onAction?.()
+    // durante el encendido no hace nada: saltarlo es cosa de Boot, con su guarda
+    if (status === 'boot') return
+    if (status === 'playing' || status === 'menu' || status === 'cover') onAction?.()
     else if (status === 'paused') onPause?.()
     else if (!ended(status) || Date.now() - endedAt.current > RESTART_GUARD) onStart?.()
   }
@@ -183,7 +189,7 @@ export default function ArcadeFrame({
         if (!e.repeat) live.current.onPause?.()
       } else if (key === 'escape') {
         if (live.current.ranking) live.current.closeRanking()
-        else if (now !== 'menu') s.goMenu()
+        else if (!['menu', 'cover', 'boot'].includes(now)) s.goMenu()
         else if (s.expanded) s.toggleExpanded()
       }
     }
@@ -252,10 +258,36 @@ export default function ArcadeFrame({
   }
   const label = { ready: t('arcade.start'), paused: t('arcade.resume'), over: retryLabel ?? t('arcade.retry'), won: retryLabel ?? t('arcade.retry') }[status] ?? actionLabel
   const actionText = ranking ? t(resumeAfter.current ? 'arcade.resume' : 'arcade.back') : label
+  // Botón B: Pausa; en los juegos donde A ya pausa, el ranking. En pausa reinicia y al terminar vuelve al menú.
+  const second = ranking || status === 'menu' || status === 'ready' || (playing && onAction === onPause)
+    ? { text: t('arcade.rank.title'), run: toggleRanking }
+    : playing
+      ? { text: t('arcade.pause'), run: onPause }
+      : status === 'paused'
+        ? { text: t('arcade.restartShort'), run: onStart }
+        : { text: t('arcade.menuShort'), run: shell.goMenu }
+  const secondPress = usePress(() => second.run?.())
   const endTitle = t(status === 'won' ? 'arcade.won' : 'arcade.over')
+
+  const expandButton = shell.canExpand && <PadButton icon={shell.expanded ? 'shrink' : 'expand'} label={t(shell.expanded ? 'arcade.shrink' : 'arcade.expand')} onClick={shell.toggleExpanded} />
+  const actionProps = {
+    type: 'button',
+    'data-testid': 'arcade-action',
+    'data-pressed': actionHeld || actionKey || undefined,
+    onPointerDown: (e) => press.down(e) && setActionHeld(true),
+    onPointerUp: releaseAction,
+    onPointerLeave: releaseAction,
+    onPointerCancel: releaseAction,
+    onClick: () => press.click(),
+    onMouseDown: (e) => e.preventDefault(),
+    onContextMenu: (e) => e.preventDefault(),
+  }
 
   return (
     <>
+      {status === 'cover' && <Cover onStart={act} />}
+      {status === 'boot' && <Boot rootRef={shell.root} onDone={onAction} />}
+      {!off && (
       <div className="rounded-[8px] rounded-br-[20px] bg-navy p-2.5">
         <VinBar showName={status !== 'menu'} onRanking={toggleRanking} rankingOpen={ranking} rankingShown={finished} />
         <div className="vv-arc-hud mb-2 h-11 text-card lg:h-9">
@@ -276,8 +308,9 @@ export default function ArcadeFrame({
         </div>
         <p className="sr-only" aria-live="polite">{playing ? announce : ended(status) ? `${endTitle} ${result ?? ''} ${isRecord ? t('arcade.newRecord') : ''}` : ''}</p>
       </div>
+      )}
 
-      <div className="mt-3 flex items-center gap-3.5" data-pad>
+      <div className="mt-3 flex items-center gap-3.5 lg:min-h-[90px]" data-pad>
         <DPad
           label={t('arcade.pad')}
           labels={{ up: t('arcade.up'), down: t('arcade.down'), left: t('arcade.left'), right: t('arcade.right') }}
@@ -286,32 +319,40 @@ export default function ArcadeFrame({
           pressed={keyDir}
           keepFocus
         />
-        <div className="flex min-w-0 flex-1 flex-col justify-between gap-2.5 self-stretch pb-2">
-          <div className="flex justify-end gap-1.5">
-            {status !== 'menu' && (
-              <>
-                <PadButton icon={status === 'paused' ? 'play' : 'pause'} label={t(status === 'paused' ? 'arcade.resume' : 'arcade.pause')} onClick={onPause} disabled={!playing && status !== 'paused'} />
-                <PadButton icon="home" label={t('arcade.menu')} onClick={shell.goMenu} />
-              </>
-            )}
-            {shell.canExpand && <PadButton icon={shell.expanded ? 'shrink' : 'expand'} label={t(shell.expanded ? 'arcade.shrink' : 'arcade.expand')} onClick={shell.toggleExpanded} />}
+        {off ? (
+          <div className="flex min-w-0 flex-1 flex-col justify-between gap-2.5 self-stretch pb-2">
+            <div className="flex justify-end">{expandButton}</div>
+            <button {...actionProps} className="vv-btn vv-btn-navy vv-key3d min-h-[48px] w-full select-none whitespace-nowrap px-1.5 py-2.5 text-sm uppercase leading-none tracking-wide lg:min-h-[40px] lg:py-2 lg:text-xs xl:text-sm">
+              {t('arcade.choose')}
+            </button>
           </div>
-          <button
-            type="button"
-            data-testid="arcade-action"
-            data-pressed={actionHeld || actionKey || undefined}
-            onPointerDown={(e) => press.down(e) && setActionHeld(true)}
-            onPointerUp={releaseAction}
-            onPointerLeave={releaseAction}
-            onPointerCancel={releaseAction}
-            onClick={() => press.click()}
-            onMouseDown={(e) => e.preventDefault()}
-            onContextMenu={(e) => e.preventDefault()}
-            className="vv-btn vv-btn-navy vv-key3d min-h-[48px] w-full select-none whitespace-nowrap px-1.5 py-2.5 text-sm uppercase leading-none tracking-wide lg:min-h-[40px] lg:py-2 lg:text-xs xl:text-sm"
-          >
-            {actionText}
-          </button>
-        </div>
+        ) : (
+          // Celular: casita y Ampliar arriba, B y A debajo. Escritorio (controles más bajos): a su izquierda.
+          <div className="flex min-w-0 flex-1 flex-col items-end justify-between self-stretch lg:flex-row lg:items-center">
+            <div className="flex gap-1.5 lg:flex-col">
+              <PadButton icon="home" label={t(status === 'menu' ? 'arcade.cover' : 'arcade.menu')} onClick={status === 'menu' ? shell.goCover : shell.goMenu} />
+              {expandButton}
+            </div>
+            <div className="flex items-end gap-2 lg:gap-3">
+              <button
+                type="button"
+                data-testid="arcade-second"
+                onPointerDown={(e) => secondPress.down(e)}
+                onClick={() => secondPress.click()}
+                onMouseDown={(e) => e.preventDefault()}
+                onContextMenu={(e) => e.preventDefault()}
+                className="vv-arc-round vv-arc-round-b"
+              >
+                <span aria-hidden="true" className="vv-arc-round-key">B</span>
+                <span className="vv-arc-round-label">{second.text}</span>
+              </button>
+              <button {...actionProps} className="vv-arc-round vv-arc-round-a">
+                <span aria-hidden="true" className="vv-arc-round-key">A</span>
+                <span className="vv-arc-round-label">{actionText}</span>
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </>
   )

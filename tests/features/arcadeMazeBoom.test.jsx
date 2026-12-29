@@ -6,6 +6,7 @@ import Arcade from '../../src/features/arcade/Arcade.jsx'
 import { forgetRecords } from '../../src/features/arcade/records.js'
 import * as maze from '../../src/features/arcade/logic/maze.js'
 import * as boom from '../../src/features/arcade/logic/boom.js'
+import { renderOn } from './arcadeHelpers.jsx'
 
 const seeded = (seed = 1) => () => {
   seed = (seed * 16807) % 2147483647
@@ -335,7 +336,7 @@ describe('los dos en la consola', () => {
     point('pointerup', 100 + dx, 100 + dy)
   }
   const open = (id) => {
-    render(<Arcade />)
+    renderOn(<Arcade />)
     fireEvent.click(screen.getByTestId(`arcade-game-${id}`))
     tap('Enter')
     expect(status()).toBe('playing')

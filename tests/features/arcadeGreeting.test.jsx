@@ -8,6 +8,7 @@ import * as road from '../../src/features/arcade/logic/road.js'
 import { CustomerProvider, staticCustomer } from '../../src/lib/customer.jsx'
 import { getPlayerName } from '../../src/shared/customers.js'
 import { translate } from '../../src/shared/i18n/index.js'
+import { renderOn } from './arcadeHelpers.jsx'
 
 const user = { id: 'u1', email: 'ana.ruiz@example.com', user_metadata: { full_name: 'Lucía Meta' } }
 const bar = (customer) => <CustomerProvider value={staticCustomer(customer)}><VinBar /></CustomerProvider>
@@ -98,7 +99,7 @@ const arcade = (customer) => <CustomerProvider value={staticCustomer(customer)}>
 
 describe('cabecera del menú', () => {
   it('en el menú no va la etiqueta VIN: solo "¡Hola! Soy Vin"; en la partida, sí', () => {
-    render(arcade())
+    renderOn(arcade())
     expect(screen.queryByTestId('vin-name-label')).toBeNull()
     expect(within(screen.getByTestId('vin-bar')).queryByText('VIN')).toBeNull()
     expect(line()).toHaveTextContent(/^¡Hola! Soy Vin$/)
@@ -107,7 +108,7 @@ describe('cabecera del menú', () => {
   })
 
   it('invitado: "¡DIVIRTÁMONOS!" y el subtítulo nuevo', () => {
-    render(arcade())
+    renderOn(arcade())
     expect(screen.getByRole('heading', { name: '¡DIVIRTÁMONOS!' })).toBeInTheDocument()
     expect(screen.queryByText('MINIJUEGOS', { selector: 'h2' })).toBeNull()
     expect(screen.queryByTestId('arcade-menu-name')).toBeNull()
@@ -115,7 +116,7 @@ describe('cabecera del menú', () => {
   })
 
   it('con sesión: "¡DIVIRTÁMONOS <NOMBRE>!" en mayúsculas, el nombre sin traducir', () => {
-    render(arcade({ status: 'signed-in', user, profile: { alias: 'Rey Tazo' } }))
+    renderOn(arcade({ status: 'signed-in', user, profile: { alias: 'Rey Tazo' } }))
     const title = screen.getByTestId('arcade-menu-title')
     expect(title.tagName).toBe('H2')
     expect(title).toHaveTextContent('¡DIVIRTÁMONOS REY TAZO!')
@@ -126,16 +127,16 @@ describe('cabecera del menú', () => {
   })
 
   it('sin alias usa el primer nombre; con solo correo, el título de invitado', () => {
-    const { unmount } = render(arcade({ status: 'signed-in', user, profile: { full_name: 'ángela Ruiz' } }))
+    const { unmount } = renderOn(arcade({ status: 'signed-in', user, profile: { full_name: 'ángela Ruiz' } }))
     expect(screen.getByTestId('arcade-menu-title')).toHaveTextContent('¡DIVIRTÁMONOS ÁNGELA!')
     unmount()
-    render(arcade({ status: 'signed-in', user: { id: 'u2', email: 'x@y.com' }, profile: null }))
+    renderOn(arcade({ status: 'signed-in', user: { id: 'u2', email: 'x@y.com' }, profile: null }))
     expect(screen.getByTestId('arcade-menu-title')).toHaveTextContent(/^¡DIVIRTÁMONOS!$/)
   })
 
   it('un alias largo: título completo en title y una sola línea (flex + min-w-0)', () => {
     const alias = 'ReyDeLosAlbumesMundiales'
-    render(arcade({ status: 'signed-in', user, profile: { alias } }))
+    renderOn(arcade({ status: 'signed-in', user, profile: { alias } }))
     const title = screen.getByTestId('arcade-menu-title')
     expect(title).toHaveAttribute('title', `¡DIVIRTÁMONOS ${alias.toUpperCase()}!`)
     expect(title).toHaveClass('flex', 'min-w-0')
@@ -173,7 +174,7 @@ describe('el nombre cortado queda pegado al cierre', () => {
 
 describe('ícono del Gusanito', () => {
   it('el menú lo dibuja con cabeza, ojo, cuerpo segmentado y manzana en la cuadrícula de 16 px', () => {
-    render(<Arcade products={[]} />)
+    renderOn(<Arcade products={[]} />)
     const svg = screen.getByTestId('arcade-game-snake').querySelector('svg')
     expect(svg).toHaveAttribute('data-icon', 'snake')
     expect(svg).toHaveAttribute('viewBox', '0 0 16 16')

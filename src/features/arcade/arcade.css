@@ -63,14 +63,15 @@
 .vv-arc-hop { animation: vv-arc-hop 900ms steps(2, end) infinite; }
 /* Vin en la barra: saluda, se asusta y pierde con su propio movimiento */
 .vv-arc-vin { transform-origin: 50% 90%; }
-.vv-arc-vin[data-mood='hello'] { animation: vv-arc-wave 900ms steps(8, end) 2; }
+/* Siempre balanceándose, desde el saludo. En su propio contenedor: junto a los gestos de la imagen, la animación dejaría
+   de ir por la GPU (medido: 10 % del hilo principal frente a 1 %). */
+.vv-arc-sway { transform-origin: 50% 90%; animation: vv-arc-sway 2200ms steps(10, end) infinite; }
 .vv-arc-vin[data-mood='surprised'] { animation: vv-arc-shake 360ms steps(6, end); }
 .vv-arc-vin[data-mood='sad'] { animation: vv-arc-faint 620ms steps(8, end); }
-@keyframes vv-arc-wave {
-  0%, 100% { transform: none; }
-  25% { transform: translateY(-8%) rotate(-14deg); }
-  50% { transform: scale(1.08); }
-  75% { transform: translateY(-8%) rotate(14deg); }
+@keyframes vv-arc-sway {
+  0%, 50%, 100% { transform: none; }
+  25% { transform: translateY(-6%) rotate(-14deg); }
+  75% { transform: translateY(-6%) rotate(14deg); }
 }
 @keyframes vv-arc-shake {
   0%, 100% { transform: none; }
@@ -91,7 +92,7 @@
   50% { transform: translateY(-8%); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .vv-arc-hop, .vv-arc-mascot[data-mood] { animation: none; }
+  .vv-arc-hop, .vv-arc-sway, .vv-arc-mascot[data-mood] { animation: none; }
 }
 
 /* Ranking: las filas crecen hasta llenar la pantalla; si no caben, se desplaza solo la lista del Top 5 */
@@ -139,6 +140,69 @@
 .vv-arc-volume::-moz-range-track { height: 4px; border: 2px solid var(--color-card); border-radius: 2px; background: var(--color-navy-deep); }
 .vv-arc-volume::-moz-range-progress { height: 4px; background: var(--color-header); }
 .vv-arc-volume::-moz-range-thumb { width: 10px; height: 16px; border: 2px solid var(--color-navy); border-radius: 3px; background: var(--color-card); }
+
+/* Portada y encendido: la imagen entera, lo más grande que quepa sin recortarla (1000 × 1230) */
+.vv-arc-cover { display: flex; align-items: center; justify-content: center; container-type: size; }
+.vv-arc-cover-box { position: relative; width: min(100cqw, 100cqh * 1000 / 1230); height: auto; aspect-ratio: 1000 / 1230; overflow: hidden; border-radius: 6px 6px 14px 6px; }
+.vv-arc-boot {
+  --cell: calc(100% / 10) calc(100% / 12);
+  background-color: var(--color-surface);
+  background-image:
+    linear-gradient(var(--color-navy-tint) 1px, transparent 1px),
+    linear-gradient(90deg, var(--color-navy-tint) 1px, transparent 1px);
+  background-size: var(--cell);
+  color: var(--color-navy);
+}
+.vv-arc-boot[data-phase='test'] { animation: vv-arc-lcd 800ms steps(1, end); }
+.vv-arc-boot[data-phase='test']::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 12%;
+  background: color-mix(in srgb, var(--color-primary) 35%, transparent);
+  animation: vv-arc-scan 800ms linear;
+}
+/* claro ↔ oscuro dos veces: contraste fuerte sin pasar de 3 destellos por segundo */
+.vv-arc-boot[data-phase='invert'] { background: var(--color-navy); color: var(--color-surface); animation: vv-arc-invert 700ms steps(1, end); }
+.vv-arc-boot-digits { display: flex; gap: 6px; height: 1em; overflow: hidden; }
+.vv-arc-boot-digits > span > span { display: block; transform: translateY(-9em); }
+.vv-arc-boot[data-phase='test'] .vv-arc-boot-digits > span > span { animation: vv-arc-count 720ms steps(9, end); }
+.vv-arc-boot-cell { border: 1px solid var(--color-surface); opacity: 0; animation: vv-arc-worm 260ms steps(3, end) forwards; }
+@keyframes vv-arc-lcd { 0% { opacity: 0.25; } 12% { opacity: 1; } 22% { opacity: 0.5; } 30% { opacity: 1; } }
+@keyframes vv-arc-scan { from { top: -12%; } to { top: 100%; } }
+@keyframes vv-arc-count { from { transform: none; } to { transform: translateY(-9em); } }
+@keyframes vv-arc-worm { 0% { opacity: 1; background: var(--color-primary); } 100% { opacity: 1; background: var(--color-navy); } }
+@keyframes vv-arc-invert {
+  0% { background: var(--color-navy); color: var(--color-surface); }
+  34% { background: var(--color-surface); color: var(--color-navy); }
+  67% { background: var(--color-navy); color: var(--color-surface); }
+}
+
+/* Botones circulares A y B: relieve 3D; el nombre de la acción va debajo y también se puede tocar */
+.vv-arc-round { --size: 46px; display: flex; min-width: 48px; flex-direction: column; align-items: center; gap: 6px; color: var(--color-navy); touch-action: none; }
+.vv-arc-round-a { --size: 60px; --key: var(--color-primary); min-width: 64px; }
+.vv-arc-round-b { --key: var(--color-navy); }
+.vv-arc-round-key {
+  display: flex;
+  width: var(--size);
+  height: var(--size);
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--color-navy-deep);
+  border-radius: 50%;
+  background: var(--key);
+  color: var(--color-card);
+  font: 700 18px/1 'Chakra Petch', system-ui, sans-serif;
+  box-shadow: inset 0 3px 0 color-mix(in srgb, var(--key) 60%, var(--color-card)), inset 0 -3px 0 color-mix(in srgb, var(--key) 70%, var(--color-navy-deep)), 0 4px 0 var(--color-navy-deep);
+  transition: transform 90ms ease-out, box-shadow 90ms ease-out;
+}
+.vv-arc-round-a .vv-arc-round-key { font-size: 24px; }
+.vv-arc-round:active .vv-arc-round-key, .vv-arc-round[data-pressed] .vv-arc-round-key { transform: translateY(4px); box-shadow: inset 0 2px 0 var(--color-navy-deep); }
+.vv-arc-round-label { color: var(--color-navy-deep); font: 700 11px/1 'DM Sans', system-ui, sans-serif; white-space: nowrap; }
+@media (min-width: 1024px) {
+  .vv-arc-round { --size: 42px; }
+  .vv-arc-round-a { --size: 58px; }
+}
 
 /* Menú */
 .vv-arc-menu { background: var(--color-header); }
@@ -309,6 +373,28 @@
   .vv-arc-boom, .vv-arc-runner-vin { animation: none; }
   .vv-arc-runner { transition: none; }
 }
+
+/* Eco de Luz: cuatro luces como la cruceta y Vin en el centro (el botón A) */
+.vv-arc-echo { display: grid; grid-template: repeat(3, minmax(0, 1fr)) / repeat(3, minmax(0, 1fr)); gap: 3%; padding: 4%; background: var(--color-navy-deep); touch-action: none; }
+.vv-arc-echo-turn { grid-area: 1 / 1; color: var(--color-card); }
+.vv-arc-echo-count { grid-area: 1 / 3; color: var(--color-card); text-align: right; }
+.vv-arc-echo-light {
+  --light: var(--color-header);
+  min-height: 0;
+  border: 2px solid var(--color-card);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--light) 42%, var(--color-navy-deep));
+  color: var(--color-card);
+  cursor: pointer;
+}
+.vv-arc-echo-light[data-light='up'] { --light: var(--color-arcade-coral); grid-area: 1 / 2; }
+.vv-arc-echo-light[data-light='left'] { grid-area: 2 / 1; }
+.vv-arc-echo-light[data-light='right'] { --light: var(--color-accent-warm); grid-area: 2 / 3; }
+.vv-arc-echo-light[data-light='down'] { --light: var(--color-arcade-mint); grid-area: 3 / 2; }
+.vv-arc-echo-light[data-light='a'] { --light: var(--color-card); grid-area: 2 / 2; border-radius: 50%; }
+.vv-arc-echo-light[data-off] { border-color: var(--color-navy-hi); background: transparent; }
+.vv-arc-echo-light[data-lit] { background: var(--light); color: var(--color-navy); box-shadow: 0 0 0 4px var(--color-card); transform: scale(1.04); }
+.vv-arc-echo[data-phase='miss'] .vv-arc-echo-light[data-lit] { box-shadow: 0 0 0 4px var(--color-arcade-coral); }
 
 /* Buscaminas */
 .vv-arc-mines { background: var(--color-navy); }

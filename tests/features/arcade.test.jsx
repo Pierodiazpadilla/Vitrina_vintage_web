@@ -8,6 +8,7 @@ import Arcade from '../../src/features/arcade/Arcade.jsx'
 import { RESTART_GUARD } from '../../src/features/arcade/ArcadeFrame.jsx'
 import { forgetRecords } from '../../src/features/arcade/records.js'
 import { BRAND } from '../../src/shared/brand.js'
+import { renderOn, turnOn } from './arcadeHelpers.jsx'
 
 // La consola llega por import() diferido: con la computadora cargada, 1 s (lo normal) a veces no alcanza
 const LAZY = { timeout: 3000 }
@@ -27,7 +28,7 @@ const head = () => {
   return [left, top].map((v) => Math.round(parseFloat(v) / (100 / 15)))
 }
 const openGame = (id) => {
-  render(<Arcade products={[]} />)
+  renderOn(<Arcade products={[]} />)
   fireEvent.click(screen.getByTestId(`arcade-game-${id}`))
 }
 
@@ -57,7 +58,9 @@ describe('La consola en la portada', () => {
 
   it.each(['christmas', 'normal'])('usa la mascota activa de la tienda: %s', async (variant) => {
     renderApp('/', { settings: { mascot_variant: variant } })
-    expect((await screen.findAllByTestId('arcade-mascot', undefined, LAZY))[0]).toHaveAttribute('src', BRAND.mascots[variant])
+    await screen.findByTestId('arcade', undefined, LAZY)
+    turnOn()
+    expect(screen.getAllByTestId('arcade-mascot')[0]).toHaveAttribute('src', BRAND.mascots[variant])
   })
 
   it('al cargar no mueve la página, no toma el foco y no abre el audio; al elegir un juego sí se encuadra', async () => {
@@ -70,8 +73,9 @@ describe('La consola en la portada', () => {
     expect(document.body).toHaveFocus()
     expect(Context).not.toHaveBeenCalled()
     arcade.closest('section').getBoundingClientRect = () => ({ top: 400, bottom: 1000 })
-    await userEvent.click(screen.getByTestId('arcade-game-snake'))
+    turnOn()
     expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(1)
+    await userEvent.click(screen.getByTestId('arcade-game-snake'))
     expect(arcade).toHaveFocus()
     expect(Context).toHaveBeenCalled()
   })
@@ -101,22 +105,22 @@ describe('La consola en la portada', () => {
     expect(live.size).toBe(0)
   })
 
-  it('el menú se recorre con la cruceta en 3 columnas, hasta la última fila, de dos teclas centradas', () => {
-    render(<Arcade />)
+  it('el menú se recorre con la cruceta en 3 columnas y 5 filas completas', () => {
+    renderOn(<Arcade />)
     const selected = () => screen.getAllByTestId(/^arcade-game-/).findIndex((b) => b.dataset.selected)
     expect(selected()).toBe(0)
     tap(arm('right'))
     expect(selected()).toBe(1)
     for (let i = 0; i < 4; i++) tap(arm('down'))
-    expect(selected()).toBe(12) // la última fila tiene dos teclas centradas: queda a la izquierda
-    tap(arm('right'))
     expect(selected()).toBe(13)
     tap(arm('right'))
-    expect(selected()).toBe(13)
+    expect(selected()).toBe(14)
+    tap(arm('right'))
+    expect(selected()).toBe(14)
     tap(arm('down'))
-    expect(selected()).toBe(13)
+    expect(selected()).toBe(14)
     tap(arm('up'))
-    expect(selected()).toBe(10)
+    expect(selected()).toBe(11)
   })
 })
 

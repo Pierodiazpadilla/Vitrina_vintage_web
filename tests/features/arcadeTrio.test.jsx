@@ -1,5 +1,5 @@
 // Tanques, Barreras y Salto con Vin: reglas puras (colisiones, oleadas, aberturas, salto y separación justa) y su
-// integración con la consola (menú de 14, controles, vidas, récords).
+// integración con la consola (menú de 15, controles, vidas, récords).
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Arcade, { GAMES, MENU_COLS } from '../../src/features/arcade/Arcade.jsx'
@@ -11,6 +11,7 @@ import * as cross from '../../src/features/arcade/logic/cross.js'
 import * as jump from '../../src/features/arcade/logic/jump.js'
 import { BRAND } from '../../src/shared/brand.js'
 import { MESSAGES } from '../../src/shared/i18n/index.js'
+import { renderOn } from './arcadeHelpers.jsx'
 
 const seeded = (seed = 1) => () => {
   seed = (seed * 16807) % 2147483647
@@ -342,10 +343,11 @@ describe('Salto con Vin', () => {
   })
 })
 
-describe('menú de 14 juegos', () => {
-  it('14 juegos en 3 columnas; la cruceta también recorre una fila incompleta', () => {
-    expect(GAMES.map((g) => g.id)).toEqual(['snake', 'mines', 'blocks', 'memory', 'bricks', 'road', 'defense', 'duel', 'tanks', 'cross', 'jump', 'fill', 'maze', 'boom'])
+describe('menú de 15 juegos', () => {
+  it('15 juegos en 3 columnas; la cruceta también recorre una fila incompleta', () => {
+    expect(GAMES.map((g) => g.id)).toEqual(['snake', 'mines', 'blocks', 'memory', 'bricks', 'road', 'defense', 'duel', 'tanks', 'cross', 'jump', 'fill', 'maze', 'boom', 'echo'])
     expect(MENU_COLS).toBe(3)
+    expect([9, 10, 11].map((i) => moveMenu(i, 'down', 15, 3))).toEqual([12, 13, 14])
     // con 14: la última fila son dos teclas centradas
     expect([9, 10, 11].map((i) => moveMenu(i, 'down', 14, 3))).toEqual([12, 12, 13])
     expect([12, 13].map((i) => moveMenu(i, 'up', 14, 3))).toEqual([9, 10])
@@ -363,7 +365,7 @@ describe('menú de 14 juegos', () => {
   })
 
   it('cada juego nuevo tiene ícono, nombre, ayuda, botón y récord de "más alto"', () => {
-    for (const id of ['tanks', 'cross', 'jump', 'fill', 'maze', 'boom']) {
+    for (const id of ['tanks', 'cross', 'jump', 'fill', 'maze', 'boom', 'echo']) {
       expect(GAME_ICONS[id]).toBeTruthy()
       expect(RECORD_KIND[id]).toBe('high')
       for (const lang of ['es', 'en']) {
@@ -371,16 +373,18 @@ describe('menú de 14 juegos', () => {
         expect(MESSAGES[lang][`arcade.${id}.hint`]).toBeTruthy()
       }
     }
-    const keys = (lang) => Object.keys(MESSAGES[lang]).filter((k) => /^arcade\.(tanks|cross|jump|fill|maze|boom)/.test(k)).sort()
+    const keys = (lang) => Object.keys(MESSAGES[lang]).filter((k) => /^arcade\.(tanks|cross|jump|fill|maze|boom|echo)/.test(k)).sort()
     expect(keys('en')).toEqual(keys('es'))
-    expect(keys('es')).toHaveLength(17)
+    expect(keys('es')).toHaveLength(23)
   })
 
-  it('4 filas completas y la última, de dos teclas, centrada', () => {
-    render(<Arcade />)
+  it('5 filas completas de 3', () => {
+    renderOn(<Arcade />)
     const items = screen.getAllByTestId(/^arcade-game-/).map((b) => b.closest('li'))
-    expect(items).toHaveLength(14)
-    expect(items.map((li) => li.style.gridColumnStart)).toEqual([...Array(12).fill(''), '2', ''])
+    expect(items).toHaveLength(15)
+    const grid = items[0].closest('ul').style
+    expect([grid.gridTemplateColumns, grid.gridTemplateRows]).toEqual(['repeat(3, minmax(0, 1fr))', 'repeat(5, minmax(0, 1fr))'])
+    expect(within(screen.getByTestId('arcade-game-echo')).getByText('Eco de Luz')).toBeInTheDocument()
     expect(within(screen.getByTestId('arcade-game-maze')).getByText('Come-Fichas')).toBeInTheDocument()
     expect(within(screen.getByTestId('arcade-game-boom')).getByText('Muro Boom')).toBeInTheDocument()
     expect(within(screen.getByTestId('arcade-game-fill')).getByText('Relleno')).toBeInTheDocument()
@@ -395,7 +399,7 @@ describe('los tres en la consola', () => {
   const tick = (ms) => act(() => vi.advanceTimersByTime(ms))
   const lives = () => screen.getByTestId('arcade-lives').querySelector('[data-lives]')
   const open = (id) => {
-    render(<Arcade />)
+    renderOn(<Arcade />)
     fireEvent.click(screen.getByTestId(`arcade-game-${id}`))
     key('Enter')
     keyUp('Enter')
@@ -431,7 +435,7 @@ describe('los tres en la consola', () => {
 
   it('Barreras: 4 vidas, nivel 01, ↑ contra un bloque cuesta una vida y Vin se asusta', () => {
     vi.spyOn(Math, 'random').mockReturnValue(0.65) // huecos en las casillas 7-8 y 1-2: el centro queda tapado
-    render(<Arcade />)
+    renderOn(<Arcade />)
     fireEvent.click(screen.getByTestId('arcade-game-cross'))
     tick(2000) // en la pantalla de inicio (los muros quietos): el saludo de encendido de Vin no se deja interrumpir
     key('Enter')
