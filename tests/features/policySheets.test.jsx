@@ -71,7 +71,7 @@ describe('/politicas con láminas', () => {
   })
 
   it.each([
-    ['#pagos', 'Lima gratis', 'pagos'], ['#metodos-pago', 'Lima gratis', 'pagos'],
+    ['#pagos', 'Lima', 'pagos'], ['#metodos-pago', 'Lima', 'pagos'],
     ['#privacidad', 'Términos legales', 'privacidad'],
   ])('%s abre su pestaña con la lámina y baja a ella', async (hash, tab, id) => {
     const scroll = vi.fn()
@@ -95,6 +95,45 @@ describe('/politicas con láminas', () => {
     expect(container.querySelector('#cambios')).toBeInTheDocument()
     expect(container.querySelector('h1#guia')).toBeInTheDocument()
     for (const id of Object.values(POLICY_ALIASES)) expect(POLICY_ANCHORS).toHaveProperty(id)
+  })
+})
+
+describe('Subtítulo de cada sección', () => {
+  const sheets = POLICY_SECTIONS.map((s) => ({ ...POLICY_IMAGES[0], id: `p-${s}`, section_key: s }))
+  const heading = (name) => within(screen.getByRole('tabpanel')).getByRole('heading', { level: 2, name })
+
+  it.each(POLICY_TABS.map((t) => [t.id, t.label]))('%s: con lámina solo queda para lectores de pantalla y la lámina arranca arriba', async (id, label) => {
+    open(`#${id}`, sheets)
+    await panel()
+    expect(heading(label)).toHaveClass('sr-only')
+    const box = screen.getByTestId('policy-sheet').parentElement
+    expect(box.className).not.toMatch(/(^| )mt-/)
+    expect(box.previousElementSibling).toBe(heading(label))
+  })
+
+  it('si la lámina de Términos legales no carga, el subtítulo vuelve con el texto', async () => {
+    open('#legal', sheets)
+    fireEvent.error(within(await panel()).getByRole('img'))
+    expect(screen.queryByTestId('policy-sheet')).toBeNull()
+    expect(heading('Términos legales')).not.toHaveClass('sr-only')
+  })
+
+  it('sin lámina (Cortesías y cualquier sección en texto) se ve', async () => {
+    open('#garantia', [])
+    await panel()
+    expect(heading('Garantía y reclamos')).not.toHaveClass('sr-only')
+    await userEvent.click(screen.getByRole('tab', { name: 'Cortesías' }))
+    expect(heading('Cortesías')).not.toHaveClass('sr-only')
+    expect(heading('Cortesías').nextElementSibling.tagName).toBe('P')
+  })
+
+  it('las pestañas van en una fila que no parte ni encoge los nombres', async () => {
+    open()
+    await panel()
+    const list = screen.getByRole('tablist')
+    expect(list.className).not.toMatch(/flex-wrap/)
+    expect(list).toHaveClass('overflow-x-auto')
+    for (const tab of screen.getAllByRole('tab')) expect(tab).toHaveClass('whitespace-nowrap', 'shrink-0', 'min-h-[44px]')
   })
 })
 

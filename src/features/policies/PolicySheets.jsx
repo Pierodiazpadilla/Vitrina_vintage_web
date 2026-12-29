@@ -8,7 +8,7 @@ export default function PolicySheets({ images, onLoad, onError, className = '' }
   const { t } = useLocale()
   const [open, setOpen] = useState(null)
   return (
-    <div className={`mt-5 space-y-6 ${className}`}>
+    <div className={`space-y-6 ${className}`}>
       {images.map((p) => (
         <figure key={p.id} data-testid="policy-sheet">
           <button

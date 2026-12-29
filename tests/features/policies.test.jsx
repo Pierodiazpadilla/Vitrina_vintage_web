@@ -15,7 +15,7 @@ describe('Guía de compra y envíos', () => {
   it('tiene las cinco pestañas originales, "Cortesías" y, al final, "Términos legales"', async () => {
     renderApp('/politicas')
     const tabs = await screen.findAllByRole('tab', {}, { timeout: 5000 })
-    expect(tabs.map((t) => t.textContent)).toEqual(['Lima gratis', 'Envíos Perú', 'Internacional DHL', 'Preventas', 'Garantía y reclamos', 'Cortesías', 'Términos legales'])
+    expect(tabs.map((t) => t.textContent)).toEqual(['Lima', 'Provincias', 'Internacional', 'Preventas', 'Garantía y reclamos', 'Cortesías', 'Términos legales'])
     expect(tabs[0]).toHaveAttribute('aria-selected', 'true')
   })
 
@@ -34,10 +34,10 @@ describe('Guía de compra y envíos', () => {
 
   it('las pestañas se recorren con el teclado', async () => {
     renderApp('/politicas')
-    const first = await screen.findByRole('tab', { name: 'Lima gratis' })
+    const first = await screen.findByRole('tab', { name: 'Lima' })
     first.focus()
     await userEvent.keyboard('{ArrowRight}')
-    const second = screen.getByRole('tab', { name: 'Envíos Perú' })
+    const second = screen.getByRole('tab', { name: 'Provincias' })
     expect(second).toHaveAttribute('aria-selected', 'true')
     expect(second).toHaveFocus()
     await userEvent.keyboard('{ArrowLeft}{ArrowLeft}')
@@ -66,9 +66,14 @@ describe('Integridad de las políticas existentes (no se borra ni se reescribe n
   const sha = (text) => createHash('sha256').update(text).digest('hex')
 
   // Hash actualizado a propósito: Izipay es solo tarjeta con 5 % de comisión, y Yape / Plin indica a qué número se paga.
-  it('las 5 pestañas originales (ES y EN) son idénticas byte a byte', () => {
-    expect(sha(JSON.stringify(POLICY_TABS.slice(0, 5)))).toBe('410fb3f21e5bace94475365775fddfd7f2d605e93b159f923b11225256bc887e')
-    expect(sha(JSON.stringify(POLICY_TABS_EN.slice(0, 5)))).toBe('6abb9da096d279819ad84d162afd98f2c1c77a84a7d986383562cbcdfa7bd6b5')
+  it('las 5 pestañas originales (ES y EN) son idénticas byte a byte, salvo el nombre corto de las 3 primeras', () => {
+    expect(POLICY_TABS.map((t) => t.label)).toEqual(['Lima', 'Provincias', 'Internacional', 'Preventas', 'Garantía y reclamos', 'Cortesías', 'Términos legales'])
+    expect(POLICY_TABS_EN.map((t) => t.label)).toEqual(['Lima', 'Provinces', 'International', 'Pre-orders', 'Warranty and claims', 'Courtesy gifts', 'Legal terms'])
+    // los slugs de los enlaces ya compartidos no cambian
+    expect(POLICY_TABS.map((t) => t.id)).toEqual(['lima', 'envios-peru', 'internacional', 'preventas', 'garantia', 'cortesias', 'legal'])
+    const before = (tabs, labels) => tabs.slice(0, 5).map((t, i) => ({ ...t, label: labels[i] ?? t.label }))
+    expect(sha(JSON.stringify(before(POLICY_TABS, ['Lima gratis', 'Envíos Perú', 'Internacional DHL'])))).toBe('410fb3f21e5bace94475365775fddfd7f2d605e93b159f923b11225256bc887e')
+    expect(sha(JSON.stringify(before(POLICY_TABS_EN, ['Lima: free', 'Shipping in Peru', 'International DHL'])))).toBe('6abb9da096d279819ad84d162afd98f2c1c77a84a7d986383562cbcdfa7bd6b5')
     expect(POLICY_TABS.at(-1).id).toBe('legal')
     expect(POLICY_TABS[5].id).toBe('cortesias')
     const lima = (tabs) => JSON.stringify(tabs[0])

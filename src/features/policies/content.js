@@ -7,7 +7,7 @@ import { WHATSAPP_DISPLAY, YAPE_DISPLAY } from '../../shared/contact.js'
 export const POLICY_TABS = [
   {
     id: 'lima',
-    label: 'Lima gratis',
+    label: 'Lima',
     intro: 'Entregas sin costo en puntos de encuentro de Lima. Aquí sí puedes pagar en efectivo al recibir.',
     blocks: [
       { title: 'Puntos de encuentro gratuitos', items: [...PICKUP_POINTS, 'Otras estaciones del Metropolitano, previa consulta.'] },
@@ -32,7 +32,7 @@ export const POLICY_TABS = [
   },
   {
     id: 'envios-peru',
-    label: 'Envíos Perú',
+    label: 'Provincias',
     intro: 'Solo trabajamos con Olva Courier y Shalom. El costo de envío lo asume el comprador y el producto se paga antes del envío.',
     blocks: [
       {
@@ -55,7 +55,7 @@ export const POLICY_TABS = [
   },
   {
     id: 'internacional',
-    label: 'Internacional DHL',
+    label: 'Internacional',
     intro: 'Enviamos al extranjero exclusivamente por DHL. El producto y el envío cotizado se pagan antes del despacho.',
     blocks: [
       {
@@ -211,7 +211,7 @@ export const POLICY_TABS = [
 export const POLICY_TABS_EN = [
   {
     id: 'lima',
-    label: 'Lima: free',
+    label: 'Lima',
     intro: 'Free deliveries at meeting points in Lima. Here you can pay cash on delivery.',
     blocks: [
       { title: 'Free meeting points', items: [...PICKUP_POINTS, 'Other Metropolitano stations, on request.'] },
@@ -236,7 +236,7 @@ export const POLICY_TABS_EN = [
   },
   {
     id: 'envios-peru',
-    label: 'Shipping in Peru',
+    label: 'Provinces',
     intro: 'We only work with Olva Courier and Shalom. The buyer covers shipping and the product is paid before shipping.',
     blocks: [
       {
@@ -259,7 +259,7 @@ export const POLICY_TABS_EN = [
   },
   {
     id: 'internacional',
-    label: 'International DHL',
+    label: 'International',
     intro: 'We ship abroad exclusively with DHL. The product and the quoted shipping are paid before dispatch.',
     blocks: [
       {

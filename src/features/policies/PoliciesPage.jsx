@@ -48,6 +48,9 @@ export default function PoliciesPage() {
   // Con lámina se muestra solo la imagen; el texto de content.js queda para las pestañas que no la tienen
   // (o si no carga), para no dejar ninguna en blanco.
   const waiting = loading && !own.length
+  // El nombre de la pestaña ya encabeza: sobre la lámina no se repite, solo queda para lectores de pantalla.
+  // Las secciones que se leen en texto (sin lámina, o si no carga) sí lo muestran.
+  const quietHeading = own.length > 0 || waiting
   const onSheetError = (p) => setFailed((l) => [...l, p.image_url])
 
   useHead({ ...POLICIES_HEAD, title: `${t('policies.docTitle')} — ${BRAND.name}` })
@@ -100,13 +103,13 @@ export default function PoliciesPage() {
       <h1 id="guia" className="vv-anchor font-display text-[26px] leading-tight sm:text-[36px]">{t('policies.title')}</h1>
       <hr className="vv-divider my-4 w-24" />
       {!own.length && !waiting && <p className="max-w-prose text-[17px] text-muted">{t('policies.intro')}</p>}
-      {general.length > 0 && <PolicySheets images={general} onLoad={onSheetLoad} onError={onSheetError} />}
+      {general.length > 0 && <PolicySheets className="mt-5" images={general} onLoad={onSheetLoad} onError={onSheetError} />}
 
       <div
         ref={tabList}
         role="tablist"
         aria-label={t('policies.tabs')}
-        className="vv-scroll-x -mx-4 mt-6 flex scroll-mt-36 gap-2 overflow-x-auto px-4 pb-3 sm:mx-0 sm:flex-wrap sm:px-0"
+        className="vv-scroll-x -mx-4 mt-5 flex scroll-mt-36 gap-2 overflow-x-auto px-4 pb-3 pt-1 lg:-mx-1 lg:gap-1.5 lg:px-1"
         onKeyDown={onKeyDown}
       >
         {POLICY_TABS.map((t, i) => {
@@ -122,7 +125,7 @@ export default function PoliciesPage() {
               aria-controls={`panel-${t.id}`}
               tabIndex={selected ? 0 : -1}
               onClick={() => select(i)}
-              className={`min-h-[44px] shrink-0 rounded-brand px-3 text-sm font-bold ${
+              className={`min-h-[44px] shrink-0 whitespace-nowrap rounded-brand px-3 text-sm font-bold ${
                 selected ? 'bg-navy text-card shadow-hard-sm' : 'bg-card text-navy'
               }`}
               style={{ border: 'var(--border-hard)' }}
@@ -140,7 +143,7 @@ export default function PoliciesPage() {
         tabIndex={0}
         className="vv-box mt-3 p-5 sm:p-8"
       >
-        <h2 className="font-title text-2xl font-bold">{tab.label}</h2>
+        <h2 className={quietHeading ? 'sr-only' : 'font-title text-2xl font-bold'}>{tab.label}</h2>
         {own.length > 0 && <PolicySheets key={tab.id} className="-mx-3 sm:mx-0" images={own} onLoad={onSheetLoad} onError={onSheetError} />}
         {waiting && <LoadingFace />}
         {!own.length && !waiting && <p className="mt-2 max-w-prose text-[16px] leading-relaxed">{tab.intro}</p>}
