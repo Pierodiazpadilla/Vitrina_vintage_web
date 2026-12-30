@@ -39,3 +39,21 @@ describe('Etiqueta bajo el precio y cortesías (SQL)', () => {
     expect(migration).toMatch(/for delete to authenticated using \(public\.is_admin\(\)\)/)
   })
 })
+
+describe('Código corto de cada cortesía (SQL)', () => {
+  const sql = flatten(readFileSync('supabase/migrations/20261230190000_courtesy_code.sql', 'utf8')).trim()
+  const rollback = flatten(readFileSync('supabase/rollbacks/20261230190000_courtesy_code.sql', 'utf8'))
+
+  it('schema.sql incluye la migración tal cual', () => expect(flat).toContain(sql))
+
+  it('lo asigna la base (no se edita ni se repite), es aditiva y no toca la RLS', () => {
+    expect(sql).toContain('add column if not exists code_no integer generated always as identity')
+    expect(sql).toMatch(/add column if not exists code text generated always as \(.*\) stored/)
+    expect(sql).toContain('create unique index if not exists courtesies_code_key on public.courtesies (code)')
+    expect(sql).not.toMatch(/\b(drop|delete|update|policy|grant|revoke)\b/)
+  })
+
+  it('la reversión quita solo lo que agrega', () => {
+    expect(rollback.match(/drop [^;]+/g)).toEqual(['drop index if exists public.courtesies_code_key', 'drop column if exists code', 'drop column if exists code_no'])
+  })
+})

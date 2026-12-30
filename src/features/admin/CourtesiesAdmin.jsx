@@ -6,6 +6,7 @@ import { moveItem } from '../../shared/imageList.js'
 import { useLocale } from '../../lib/locale.jsx'
 import LoadingFace from '../catalog/LoadingFace.jsx'
 import { CourtesyImage } from '../policies/CourtesyList.jsx'
+import CopyCourtesyLink from '../policies/CopyCourtesyLink.jsx'
 import { useAdminApi } from './adminApi.js'
 import { COURTESY_MIN_DEFAULT, COURTESY_MAX_QTY, courtesyExtraPrice, courtesyMaxFree, courtesyMinPen } from '../../shared/courtesies.js'
 import { formatPen } from '../../shared/currency.js'
@@ -279,7 +280,7 @@ export default function CourtesiesAdmin() {
                     <CourtesyImage url={c.image_url} className={`h-20 w-20 shrink-0 rounded-[3px] ${c.is_active ? '' : 'opacity-50 grayscale'}`} />
                     <div className="min-w-0 flex-1">
                       <p className="font-mono text-xs text-muted">
-                        #{i + 1} · {t(c.is_active ? 'admin.courtesies.active' : 'admin.courtesies.inactive')} · {c.product ? t('admin.courtesies.linked', { code: c.product.code }) : t('admin.courtesies.independent')}
+                        #{i + 1} · {c.code && `${c.code} · `}{t(c.is_active ? 'admin.courtesies.active' : 'admin.courtesies.inactive')} · {c.product ? t('admin.courtesies.linked', { code: c.product.code }) : t('admin.courtesies.independent')}
                       </p>
                       <p className="font-mono text-xs" data-testid={`courtesy-rule-${i}`}>
                         {courtesyExtraPrice(c) != null ? t('admin.courtesies.extraShort', { amount: formatPen(courtesyExtraPrice(c)) }) : t('courtesies.extraPending')}
@@ -296,6 +297,7 @@ export default function CourtesiesAdmin() {
                       {t(c.is_active ? 'admin.courtesies.deactivate' : 'admin.courtesies.activate')}
                     </button>
                     <button type="button" disabled={busy} onClick={() => setEditing(c.id)} className={small}>{t('admin.courtesies.editShort')}</button>
+                    <CopyCourtesyLink courtesy={c} title={c.title_es} buttonClass={small} />
                     <button type="button" disabled={busy} onClick={() => remove(c)} className="ml-auto min-h-[44px] px-2 text-sm font-bold underline">{t('admin.courtesies.delete')}</button>
                   </div>
                 </div>

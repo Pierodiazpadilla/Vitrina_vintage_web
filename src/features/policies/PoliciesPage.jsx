@@ -6,6 +6,10 @@ import { POLICIES_HEAD } from '../../shared/seo.js'
 import { useHead } from '../../lib/useHead.js'
 import { policyTabs } from './content.js'
 import CourtesyList from './CourtesyList.jsx'
+import CourtesyDetail from './CourtesyDetail.jsx'
+import { useCourtesies } from '../../lib/courtesies.js'
+import { useSettings } from '../../lib/storeSettings.js'
+import { COURTESY_PARAM, courtesyMinPen, findCourtesy } from '../../shared/courtesies.js'
 import PolicySheets from './PolicySheets.jsx'
 import { usePolicyImages } from '../../lib/policyImages.js'
 import { sectionOfImage } from '../../shared/policyImages.js'
@@ -28,18 +32,32 @@ export const POLICY_ANCHORS = {
 export const POLICY_ALIASES = { 'guia-compra': 'guia', 'metodos-pago': 'pagos', 'cambios-devoluciones': 'cambios' }
 
 export default function PoliciesPage() {
-  const { hash, state, key } = useLocation()
+  const { hash, search, state, key } = useLocation()
   const navigate = useNavigate()
   const tabRefs = useRef([])
   const tabList = useRef(null)
   const { t, lang } = useLocale()
   const POLICY_TABS = policyTabs(lang)
-  const hashId = hash.slice(1)
+  // Enlace directo a una cortesía (?cortesia=ct0001#cortesias); si una app recorta el #, igual abre su pestaña.
+  const courtesyParam = new URLSearchParams(search).get(COURTESY_PARAM)
+  const hashId = hash.slice(1) || (courtesyParam ? 'cortesias' : '')
   const anchorId = Object.hasOwn(POLICY_ALIASES, hashId) ? POLICY_ALIASES[hashId] : hashId
   const anchor = Object.hasOwn(POLICY_ANCHORS, anchorId) ? POLICY_ANCHORS[anchorId] : null
   const fromHash = POLICY_TABS.findIndex((t) => t.id === (anchor?.tab ?? anchorId))
   const active = fromHash >= 0 ? fromHash : 0
   const tab = POLICY_TABS[active]
+  const onCourtesies = tab.id === 'cortesias'
+  const { courtesies, loading: courtesiesLoading } = useCourtesies({ enabled: onCourtesies })
+  const minPen = courtesyMinPen(useSettings())
+  const detail = onCourtesies ? findCourtesy(courtesies, courtesyParam) : null
+  const missing = onCourtesies && !!courtesyParam && !detail && !courtesiesLoading
+  // Abierto desde su tarjeta, cerrar es volver atrás; desde un enlace directo, solo se limpia la URL.
+  const closeDetail = () => {
+    if (state?.courtesyModal) return navigate(-1)
+    const params = new URLSearchParams(search)
+    params.delete(COURTESY_PARAM)
+    navigate({ search: params.toString(), hash: 'cortesias' }, { replace: true, state: { policyTab: true } })
+  }
   const [failed, setFailed] = useState([])
   const { images, loading } = usePolicyImages()
   const sheets = images.filter((p) => !failed.includes(p.image_url))
@@ -62,6 +80,12 @@ export default function PoliciesPage() {
   // Al llegar con un enlace (#cortesias, #preventas…) la página baja a las pestañas; al elegir una aquí, no se mueve.
   // Un cuadro después: Layout sube la página al cambiar de ruta.
   // Las láminas llegan y se cargan después: se vuelve a encuadrar mientras el cliente no se haya movido.
+  // Abrir o cerrar el detalle de una cortesía no es una llegada: la página se queda donde estaba.
+  const nav = useRef({ key, courtesyParam, arrival: key })
+  if (nav.current.key !== key) {
+    nav.current = { key, courtesyParam, arrival: nav.current.courtesyParam === courtesyParam ? key : nav.current.arrival }
+  }
+  const { arrival } = nav.current
   const picked = !!state?.policyTab
   const touched = useRef(false)
   const [layout, setLayout] = useState(0)
@@ -71,7 +95,7 @@ export default function PoliciesPage() {
     const events = ['wheel', 'touchstart', 'pointerdown', 'keydown']
     for (const e of events) window.addEventListener(e, stop, { passive: true })
     return () => { for (const e of events) window.removeEventListener(e, stop) }
-  }, [key])
+  }, [arrival])
   useEffect(() => {
     if (fromHash < 0 || picked || touched.current) return undefined
     const frame = requestAnimationFrame(() => {
@@ -79,7 +103,7 @@ export default function PoliciesPage() {
       target?.scrollIntoView?.({ block: 'start' })
     })
     return () => cancelAnimationFrame(frame)
-  }, [key, fromHash, picked, anchor, anchorId, sheets.length, loading, layout])
+  }, [arrival, fromHash, picked, anchor, anchorId, sheets.length, loading, layout])
   const onSheetLoad = () => setLayout((n) => n + 1)
 
   const blockId = (tabId, i) => Object.keys(POLICY_ANCHORS).find((id) => POLICY_ANCHORS[id].tab === tabId && POLICY_ANCHORS[id].block === i)
@@ -144,10 +168,16 @@ export default function PoliciesPage() {
         className="vv-box mt-3 p-5 sm:p-8"
       >
         <h2 className={quietHeading ? 'sr-only' : 'font-title text-2xl font-bold'}>{tab.label}</h2>
+        {missing && (
+          <div role="status" data-testid="courtesy-missing" className="mb-4 mt-3 rounded-brand bg-[var(--color-navy-tint)] p-4" style={{ border: 'var(--border-hard)' }}>
+            <p className="font-title font-bold"><span aria-hidden="true" className="mr-2 font-display">^ ^</span>{t('courtesies.missingTitle')}</p>
+            <p className="mt-1 text-sm">{t('courtesies.missingText')}</p>
+          </div>
+        )}
         {own.length > 0 && <PolicySheets key={tab.id} className="-mx-3 sm:mx-0" images={own} onLoad={onSheetLoad} onError={onSheetError} />}
         {waiting && <LoadingFace />}
         {!own.length && !waiting && <p className="mt-2 max-w-prose text-[16px] leading-relaxed">{tab.intro}</p>}
-        {tab.id === 'cortesias' && <CourtesyList />}
+        {onCourtesies && <CourtesyList courtesies={courtesies} loading={courtesiesLoading} />}
         {!own.length && !waiting && <div className="mt-6 space-y-6">
           {tab.blocks.map((b, i) => (
             <div key={b.title} id={blockId(tab.id, i)} className="vv-anchor max-w-prose">
@@ -167,6 +197,8 @@ export default function PoliciesPage() {
           ))}
         </div>}
       </section>
+
+      {detail && <CourtesyDetail key={detail.id} courtesy={detail} minPen={minPen} onClose={closeDetail} />}
 
       <a href={waLink(generalMessage(lang))} target="_blank" rel="noopener noreferrer" className="vv-btn vv-btn-primary mt-8">
         <IconWhatsApp /> {t('policies.ask')}

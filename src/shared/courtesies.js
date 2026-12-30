@@ -13,6 +13,22 @@ export function courtesyText(courtesy, field, lang) {
   return en || String(courtesy?.[`${field}_es`] ?? '').trim()
 }
 
+// ───────────── Enlace directo: /politicas?cortesia=ct0001#cortesias ─────────────
+
+export const COURTESY_PARAM = 'cortesia'
+
+/** Lo que identifica a la cortesía en su enlace: su código único (o el id, que también lo es, si aún no tiene código). */
+export const courtesyRef = (c) => String(c?.code || c?.id || '').toLowerCase()
+
+export const courtesyPath = (c) => `/politicas?${COURTESY_PARAM}=${encodeURIComponent(courtesyRef(c))}#cortesias`
+
+/** La cortesía exacta de un enlace (código o id, sin distinguir mayúsculas) o null. Nunca busca por título. */
+export function findCourtesy(list, ref) {
+  const key = String(ref ?? '').trim().toLowerCase()
+  if (!key) return null
+  return (list ?? []).find((c) => [c.code, c.id].some((v) => v && String(v).toLowerCase() === key)) ?? null
+}
+
 /** Lo que edita el formulario de producto sobre su cortesía (fila ligada o ninguna). */
 export const courtesyForm = (row) => ({
   enabled: !!row?.is_active,

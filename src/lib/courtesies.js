@@ -4,7 +4,6 @@ import { safeStorage } from './storage.js'
 import { activeCourtesies } from '../shared/courtesies.js'
 
 export const COURTESIES_CACHE_KEY = 'vv:courtesies:v2'
-export const COURTESY_COLUMNS = 'id,title_es,title_en,conditions_es,conditions_en,image_url,sort_order,is_active,created_at,extra_price_pen,max_free_qty'
 
 /** @param {object|null} [client]  sin argumento carga supabase-js en un chunk aparte; null = sin configurar. */
 export async function fetchCourtesies(client) {
@@ -12,7 +11,7 @@ export async function fetchCourtesies(client) {
   if (!client) return []
   const { data, error } = await client
     .from('courtesies')
-    .select(COURTESY_COLUMNS)
+    .select('*') // sin lista fija: una columna nueva que falte en la base no deja la tienda sin cortesías
     .eq('is_active', true)
     .order('sort_order', { ascending: true })
   if (error) throw new Error(error.message)
@@ -26,8 +25,11 @@ export function CourtesiesProvider({ value, children }) {
   return createElement(InjectedCourtesies.Provider, { value: value ?? null }, children)
 }
 
-/** @returns {{ courtesies: object[], loading: boolean }}  si la red falla, queda el caché o el estado vacío. */
-export function useCourtesies() {
+/**
+ * `enabled: false` no pide nada todavía (sigue en loading).
+ * @returns {{ courtesies: object[], loading: boolean }}  si la red falla, queda el caché o el estado vacío.
+ */
+export function useCourtesies({ enabled = true } = {}) {
   const injected = useContext(InjectedCourtesies)
   const skip = injected != null
   const [state, setState] = useState(() => ({
@@ -36,7 +38,7 @@ export function useCourtesies() {
   }))
 
   useEffect(() => {
-    if (skip) return undefined
+    if (skip || !enabled) return undefined
     let cancelled = false
     fetchCourtesies().then(
       (courtesies) => {
@@ -49,7 +51,7 @@ export function useCourtesies() {
     return () => {
       cancelled = true
     }
-  }, [skip])
+  }, [skip, enabled])
 
   if (injected) return { courtesies: activeCourtesies(injected), loading: false }
   return state
