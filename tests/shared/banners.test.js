@@ -1,4 +1,4 @@
-import { activeBanners, changedOrder, isInternalLink, normalizeLink, storagePathFromUrl, withSortOrder } from '../../src/shared/banners.js'
+import { activeBanners, changedOrder, isInternalLink, linkHint, normalizeLink, safeZoneIn, storagePathFromUrl, withSortOrder } from '../../src/shared/banners.js'
 
 describe('banners', () => {
   it('normalizeLink acepta rutas internas y http(s), completa www. y vacía → null', () => {
@@ -20,6 +20,22 @@ describe('banners', () => {
     expect(isInternalLink('//x.com')).toBe(false)
     expect(isInternalLink('https://x.com')).toBe(false)
     expect(isInternalLink(null)).toBe(false)
+  })
+
+  it('linkHint avisa de copias viejas de la tienda y del dominio propio, con la ruta interna', () => {
+    expect(linkHint('https://vitrina-vintage-web.vercel.app/p/10000122')).toEqual({ kind: 'old', path: '/p/10000122' })
+    expect(linkHint('http://localhost:5173/?cat=futbol')).toEqual({ kind: 'old', path: '/?cat=futbol' })
+    expect(linkHint('www.vitrinavintage.com/p/db1082')).toEqual({ kind: 'own', path: '/p/db1082' })
+    for (const ok of ['', null, '/p/db1082', 'https://www.instagram.com/reel/x', 'https://notvercel.app.com/x', 'https://']) expect(linkHint(ok)).toBeNull()
+  })
+
+  it('la zona segura cabe entera en los marcos medidos de la portada', () => {
+    for (const [w, h] of [[324, 236], [354, 236], [716, 336], [577, 524], [793, 564], [953, 564], [1393, 604]]) {
+      const { width, height } = safeZoneIn(w / h)
+      expect(width).toBeLessThan(100)
+      expect(height).toBeLessThan(100)
+    }
+    expect(safeZoneIn(16 / 9).width).toBeCloseTo((1180 / 1920) * 100)
   })
 
   it('activeBanners filtra inactivos / sin imagen y ordena por sort_order', () => {

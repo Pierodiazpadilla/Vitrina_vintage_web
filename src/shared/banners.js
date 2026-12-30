@@ -41,7 +41,44 @@ export function storagePathFromUrl(url, bucket) {
   return decodeURIComponent(String(url).slice(at + marker.length).split('?')[0])
 }
 
-/** Bordes laterales cuando el flyer no cubre el ancho (la imagen nunca se recorta). */
-export const BANNER_EDGE_STYLES = ['blur', 'solid']
+/**
+ * Aviso suave para el formulario: el enlace lleva a una copia vieja de la tienda ('old': vercel.app, localhost) o a la
+ * propia tienda con el dominio escrito ('own': se abriría en otra pestaña). `path` es la ruta interna equivalente.
+ * @returns {{ kind: 'old'|'own', path: string } | null}
+ */
+export function linkHint(raw) {
+  const text = String(raw ?? '').trim()
+  if (!text || text.startsWith('/')) return null
+  let url
+  try {
+    url = new URL(/^https?:\/\//i.test(text) ? text : `https://${text}`)
+  } catch {
+    return null
+  }
+  const host = url.hostname
+  const kind = /(^|\.)vercel\.app$|^localhost$|^127\.0\.0\.1$/.test(host) ? 'old' : /^(www\.)?vitrinavintage\.com$/.test(host) ? 'own' : null
+  return kind && { kind, path: `${url.pathname.replace(/^\/+/, '/')}${url.search}${url.hash}` }
+}
+
+/** Medida para el diseñador en modo "cover" y zona central que se ve en celular y PC (lo de fuera puede recortarse). */
+export const BANNER_SIZE = { w: 1920, h: 1080 }
+export const BANNER_SAFE = { w: 1180, h: 830 }
+
+/** Zona segura de un banner de 1920×1080 en un marco de proporción `frame` (ancho/alto): % del ancho y alto del marco. */
+export function safeZoneIn(frame) {
+  const image = BANNER_SIZE.w / BANNER_SIZE.h
+  const width = (BANNER_SAFE.w / BANNER_SIZE.w) * Math.max(1, image / frame) * 100
+  const height = (BANNER_SAFE.h / BANNER_SIZE.h) * Math.max(1, frame / image) * 100
+  return { width: Math.min(100, width), height: Math.min(100, height) }
+}
+
+/** Título y subtítulo sobre la imagen (true salvo que se apague en /admin). */
+export const showsText = (banner) => banner?.show_text !== false
+
+/**
+ * Cómo ocupa la imagen el marco: "blur" y "solid" la muestran entera y rellenan lo que sobra (difuminado o azul
+ * marino); "cover" llena el marco y recorta los bordes.
+ */
+export const BANNER_EDGE_STYLES = ['blur', 'solid', 'cover']
 export const DEFAULT_EDGE_STYLE = 'blur'
 export const edgeStyleOf = (banner) => (BANNER_EDGE_STYLES.includes(banner?.edge_style) ? banner.edge_style : DEFAULT_EDGE_STYLE)

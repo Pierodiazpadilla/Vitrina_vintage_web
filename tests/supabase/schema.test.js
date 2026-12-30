@@ -92,6 +92,18 @@ describe('supabase/schema.sql', () => {
     expect(flat).not.toContain('public.admins ')
   })
 
+  it('banners: "Llenar el marco" y texto opcional, aditivo y reversible', () => {
+    const migration = readFileSync('supabase/migrations/20261230180000_banner_cover_show_text.sql', 'utf8').replace(/\r\n/g, '\n')
+    const undo = readFileSync('supabase/rollbacks/20261230180000_banner_cover_show_text.sql', 'utf8')
+    expect(readFileSync('supabase/schema.sql', 'utf8').replace(/\r\n/g, '\n')).toContain(migration.trim())
+    // un solo check en schema.sql: volver a correrlo no puede chocar con banners en 'cover'
+    expect(flat.match(/add constraint banners_edge_style_check/g)).toHaveLength(1)
+    expect(migration).toContain("check (edge_style in ('blur', 'solid', 'cover'))")
+    expect(migration).toContain('add column if not exists show_text boolean not null default true')
+    expect(migration).not.toMatch(/^\s*(update|delete|insert|drop table)/im)
+    expect(undo.indexOf("set edge_style = 'blur' where edge_style = 'cover'")).toBeLessThan(undo.indexOf('add constraint'))
+    expect(undo).toContain('drop column if exists show_text')
+  })
   it('banners: lectura pública solo de activos y escritura exclusiva de is_admin()', () => {
     expect(flat).toContain('create table if not exists public.banners')
     for (const col of ['title text', 'subtitle text', 'image_url text not null', 'link_url text', 'is_active boolean not null default true', 'sort_order integer not null default 0']) {

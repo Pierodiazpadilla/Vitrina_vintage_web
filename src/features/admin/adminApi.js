@@ -23,7 +23,7 @@ import { DEFAULT_PRODUCT_TYPE, MASCOT_VARIANTS, PRODUCT_TYPES, TAXON_TABLES, par
 export const BUCKET = 'catalog'
 /** Pedidos que el dueño puede borrar (mismo filtro que la política orders_admin_delete_closed). */
 export const CLOSED_ORDER_STATUSES = ['cancelled', 'failed', 'expired']
-/** Lado mayor de la imagen de banner: cualquier proporción se muestra entera; 1920×720 llena el ancho sin bordes. */
+/** Lado mayor de la imagen de banner: el de la medida recomendada (1920×1080). */
 export const BANNER_MAX = 1920
 /** Lado mayor de la imagen de fondo global (se muestra con background-size: cover). */
 export const BACKGROUND_MAX = 1920
@@ -64,7 +64,7 @@ export const EDITABLE = [
 ]
 
 /** Columnas editables de un banner. */
-export const BANNER_EDITABLE = ['title', 'subtitle', 'link_url', 'is_active', 'sort_order', 'edge_style']
+export const BANNER_EDITABLE = ['title', 'subtitle', 'link_url', 'is_active', 'sort_order', 'edge_style', 'show_text']
 
 /** Limpia y valida lo que viene del formulario de banners (lanza Error si el enlace no es válido). */
 export function toBannerPatch(form) {
@@ -75,6 +75,7 @@ export function toBannerPatch(form) {
   }
   if ('link_url' in patch) patch.link_url = normalizeLink(patch.link_url)
   if ('is_active' in patch) patch.is_active = !!patch.is_active
+  if ('show_text' in patch) patch.show_text = !!patch.show_text
   if ('sort_order' in patch) patch.sort_order = Math.max(0, Math.floor(Number(patch.sort_order) || 0))
   if ('edge_style' in patch && !BANNER_EDGE_STYLES.includes(patch.edge_style)) patch.edge_style = DEFAULT_EDGE_STYLE
   return patch

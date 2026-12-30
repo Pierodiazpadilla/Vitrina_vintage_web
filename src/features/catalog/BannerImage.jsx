@@ -1,6 +1,6 @@
-// Flyer de un banner dentro de su marco: SIEMPRE entero (object-contain, nunca recorta títulos ni logos).
-// Si no cubre el ancho, los costados se rellenan con la misma imagen difuminada ("blur", por defecto)
-// o con un marco liso azul marino ("solid"). La usan la portada y la vista previa de /admin/banners.
+// Flyer de un banner dentro de su marco: entero (object-contain), con lo que sobra relleno por la misma imagen
+// difuminada ("blur", por defecto) o por un marco liso azul marino ("solid"); o llenando todo el marco y recortando
+// los bordes ("cover", para diseños de 1920×1080 con zona segura). La usan la portada y la vista previa de /admin/banners.
 import { edgeStyleOf } from '../../shared/banners.js'
 
 /**
@@ -35,7 +35,7 @@ export default function BannerImage({ banner, alt, eager = false, imgProps = {},
         decoding="async"
         draggable={false}
         {...imgProps}
-        className="relative z-10 h-full w-full select-none object-contain"
+        className={`relative z-10 h-full w-full select-none ${edge === 'cover' ? 'object-cover object-center' : 'object-contain'}`}
       />
     </span>
   )

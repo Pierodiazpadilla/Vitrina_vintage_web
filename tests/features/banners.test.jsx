@@ -94,6 +94,32 @@ describe('Banner sin recortes', () => {
     expect(screen.getByTestId('banner-image').className).toMatch(/bg-\[var\(--color-brand-navy\)\]/)
   })
 
+  it('"cover": una sola imagen que llena el marco, sin capas de relleno', () => {
+    renderCarousel([banner('a', { edge_style: 'cover' })])
+    expect(screen.queryByTestId('banner-backdrop')).toBeNull()
+    expect(screen.getByTestId('banner-image').querySelectorAll('img')).toHaveLength(1)
+    const img = screen.getByRole('img', { name: 'Banner a' })
+    expect(img).toHaveClass('object-cover', 'object-center', 'h-full', 'w-full')
+    expect(img).not.toHaveClass('object-contain')
+  })
+
+  it('show_text false: sin título, subtítulo ni sombra, pero con su nombre accesible', () => {
+    renderCarousel([banner('a', { show_text: false, subtitle: 'Reserva ya', link_url: '/p/x' })])
+    expect(screen.queryByTestId('banner-caption')).toBeNull()
+    expect(screen.queryByText('Banner a')).toBeNull()
+    expect(screen.queryByText('Reserva ya')).toBeNull()
+    expect(screen.getByAltText('Banner a')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Banner a/ })).toHaveAttribute('href', '/p/x')
+  })
+
+  it('con texto visible, solo lo que no esté vacío; sin nada, tampoco sombra', () => {
+    const { unmount } = renderCarousel([banner('a', { show_text: true })])
+    expect(screen.getByTestId('banner-caption').children).toHaveLength(1)
+    unmount()
+    renderCarousel([banner('a', { title: null })])
+    expect(screen.queryByTestId('banner-caption')).toBeNull()
+  })
+
   it('un valor desconocido cae en desenfoque; el título queda por encima de las capas', () => {
     renderCarousel([banner('a', { edge_style: 'rainbow' })])
     expect(screen.getByTestId('banner-image')).toHaveAttribute('data-edge', 'blur')
@@ -197,19 +223,70 @@ describe('Admin → Banners', () => {
     return api
   }
 
-  it('vista previa con el mismo marco de la portada y la ayuda de proporciones', async () => {
+  it('vista previa con los marcos de PC y celular, y la medida recomendada', async () => {
     await setup()
     const form = screen.getByRole('form', { name: 'Nuevo banner' })
-    expect(form).toHaveTextContent(/se muestra entera/)
-    expect(form).toHaveTextContent('1920 × 720 px')
+    expect(form).toHaveTextContent('1920 × 1080 px')
+    expect(form).toHaveTextContent('1180 × 830 px')
+    expect(form).not.toHaveTextContent('720')
     fireEvent.change(screen.getByTestId('banner-file'), { target: { files: [new File(['x'], 'b.jpg', { type: 'image/jpeg' })] } })
-    const preview = within(form).getByTestId('banner-preview')
-    expect(preview.className).toMatch(/lg:h-\[440px\]/)
-    expect(within(preview).getByRole('img', { name: 'Vista previa del banner' })).toHaveClass('object-contain')
+    const preview = within(form).getByTestId('preview-pc')
+    expect(within(preview).getByTestId('banner-preview')).toHaveClass('aspect-[957/568]')
+    expect(within(within(form).getByTestId('preview-phone')).getByTestId('banner-preview')).toHaveClass('aspect-[328/240]')
+    expect(within(preview).getByRole('img')).toHaveClass('object-contain')
     expect(within(preview).getByTestId('banner-backdrop')).toBeInTheDocument()
     await userEvent.click(within(form).getByRole('button', { name: 'Borde sólido azul marino' }))
     expect(within(form).getByRole('button', { name: 'Borde sólido azul marino' })).toHaveAttribute('aria-pressed', 'true')
     expect(within(preview).queryByTestId('banner-backdrop')).toBeNull()
+    expect(within(form).queryByRole('checkbox', { name: /Ver zona segura/ })).toBeNull()
+    await userEvent.click(within(form).getByRole('button', { name: 'Llenar el marco' }))
+    expect(within(preview).getByRole('img')).toHaveClass('object-cover')
+    expect(within(form).queryByTestId('safe-zone')).toBeNull()
+    await userEvent.click(within(form).getByRole('checkbox', { name: /Ver zona segura/ }))
+    expect(within(form).getAllByTestId('safe-zone')).toHaveLength(2)
+  })
+
+  const openEdit = async (extra = {}) => {
+    const api = await setup(fakeApi({ listBanners: vi.fn(async () => [banner('a', { subtitle: 'Sub', link_url: 'https://vitrina-vintage-web.vercel.app/p/10000122', ...extra })]) }))
+    await userEvent.click(screen.getByRole('button', { name: 'Editar banner 1' }))
+    return { api, form: within(screen.getByRole('form', { name: 'Editar banner 1' })) }
+  }
+
+  it('editar textos, enlace, encuadre y texto visible sin volver a subir la imagen; manda solo lo cambiado', async () => {
+    const { api, form } = await openEdit()
+    const title = form.getByLabelText('Título (opcional)')
+    expect(title).toHaveValue('Banner a')
+    await userEvent.clear(title)
+    await userEvent.type(title, 'Nuevo título')
+    expect(form.getByRole('status')).toHaveTextContent(/dirección antigua/)
+    await userEvent.click(form.getByRole('button', { name: /Usar \/p\/10000122/ }))
+    expect(form.getByLabelText('Enlace (opcional)')).toHaveValue('/p/10000122')
+    expect(form.queryByRole('status')).toBeNull()
+    await userEvent.click(form.getByRole('button', { name: 'Llenar el marco' }))
+    await userEvent.click(form.getByRole('checkbox', { name: 'Mostrar texto sobre el banner' }))
+    expect(form.queryByTestId('banner-caption')).toBeNull()
+    await userEvent.click(form.getByRole('button', { name: 'Guardar cambios' }))
+    await waitFor(() => expect(api.updateBanner).toHaveBeenCalledWith('a', { title: 'Nuevo título', link_url: '/p/10000122', edge_style: 'cover', show_text: false }))
+    await waitFor(() => expect(screen.queryByRole('form', { name: 'Editar banner 1' })).toBeNull())
+    expect(screen.getByTestId('banner-row-0')).toHaveTextContent('Nuevo título')
+    expect(screen.getByTestId('banner-row-0')).toHaveTextContent('Texto oculto')
+    expect(api.createBanner).not.toHaveBeenCalled()
+  })
+
+  it('el aviso de enlace no impide guardar; un enlace inválido sí, y cancelar no guarda nada', async () => {
+    const { api, form } = await openEdit()
+    await userEvent.type(form.getByLabelText('Subtítulo (opcional)'), '!')
+    await userEvent.clear(form.getByLabelText('Enlace (opcional)'))
+    await userEvent.type(form.getByLabelText('Enlace (opcional)'), 'javascript:x')
+    await userEvent.click(form.getByRole('button', { name: 'Guardar cambios' }))
+    expect(await form.findByRole('alert')).toHaveTextContent(/https/)
+    await userEvent.click(form.getByRole('button', { name: 'Cancelar' }))
+    expect(api.updateBanner).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: 'Editar banner 1' }))
+    const again = within(screen.getByRole('form', { name: 'Editar banner 1' }))
+    await userEvent.type(again.getByLabelText('Subtítulo (opcional)'), '!')
+    await userEvent.click(again.getByRole('button', { name: 'Guardar cambios' }))
+    await waitFor(() => expect(api.updateBanner).toHaveBeenCalledWith('a', { subtitle: 'Sub!' }))
   })
 
   it('cambiar el borde de un banner existente lo guarda', async () => {
@@ -269,7 +346,7 @@ describe('Admin → Banners', () => {
     await userEvent.type(within(form).getByLabelText('Enlace (opcional)'), '/?cat=mundiales')
     await userEvent.click(within(form).getByRole('button', { name: 'Subir banner' }))
     await waitFor(() => expect(api.createBanner).toHaveBeenCalledWith(
-      expect.objectContaining({ title: 'Preventa', link_url: '/?cat=mundiales', is_active: true, sort_order: 2, edge_style: 'blur' }),
+      expect.objectContaining({ title: 'Preventa', link_url: '/?cat=mundiales', is_active: true, sort_order: 2, edge_style: 'blur', show_text: true }),
       expect.any(File),
     ))
     expect(await screen.findByTestId('banner-row-2')).toHaveTextContent('Preventa')

@@ -1,9 +1,9 @@
 // Banners de campañas / preventas en la portada, a todo el ancho (como el header). Sin banners activos no ocupa espacio.
-// El flyer se muestra SIEMPRE entero (vertical, cuadrado, 16:9 o panorámico); los costados que sobran se rellenan
-// con la misma imagen difuminada o un marco azul marino (BannerImage). 1920×720 llena el ancho de punta a punta.
+// Cada banner elige en /admin si el flyer se ve entero, con lo que sobra relleno (difuminado o azul marino), o si llena
+// el marco recortando los bordes (BannerImage); y si lleva encima su título y subtítulo.
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { isInternalLink } from '../../shared/banners.js'
+import { isInternalLink, showsText } from '../../shared/banners.js'
 import { IconArrow } from '../layout/icons.jsx'
 import { blockContextMenu } from './ProductImage.jsx'
 import BannerImage from './BannerImage.jsx'
@@ -21,6 +21,17 @@ const prefersReducedMotion = () => !!globalThis.matchMedia?.('(prefers-reduced-m
 /** Velo inferior para leer el título sobre la foto (sutil: no tapa el flyer). */
 const CAPTION_SHADE = { background: 'linear-gradient(to top, color-mix(in srgb, var(--color-navy) 82%, transparent), transparent)' }
 
+/** Título y subtítulo superpuestos abajo a la izquierda, por encima de las capas (z-20) y dentro del marco. */
+export function BannerCaption({ banner }) {
+  if (!showsText(banner) || (!banner.title && !banner.subtitle)) return null
+  return (
+    <span data-testid="banner-caption" className="pointer-events-none absolute inset-x-0 bottom-0 z-20 block px-4 pb-3 pr-28 pt-10 text-card vv-theme-light" style={CAPTION_SHADE}>
+      {banner.title && <span className="block font-title text-base font-bold leading-snug sm:text-lg">{banner.title}</span>}
+      {banner.subtitle && <span className="block text-sm opacity-90">{banner.subtitle}</span>}
+    </span>
+  )
+}
+
 function Slide({ banner, index, count, current }) {
   const { t } = useLocale()
   const alt = banner.title || t('banners.alt')
@@ -34,13 +45,7 @@ function Slide({ banner, index, count, current }) {
         imgProps={{ onContextMenu: blockContextMenu }}
       />
       <span aria-hidden="true" onContextMenu={blockContextMenu} className="vv-protect absolute inset-0 z-10" />
-      {/* Título opcional superpuesto abajo a la izquierda, por encima de las capas (z-20) y dentro del marco */}
-      {(banner.title || banner.subtitle) && (
-        <span className="pointer-events-none absolute inset-x-0 bottom-0 z-20 block px-4 pb-3 pr-28 pt-10 text-card vv-theme-light" style={CAPTION_SHADE}>
-          {banner.title && <span className="block font-title text-base font-bold leading-snug sm:text-lg">{banner.title}</span>}
-          {banner.subtitle && <span className="block text-sm opacity-90">{banner.subtitle}</span>}
-        </span>
-      )}
+      <BannerCaption banner={banner} />
     </>
   )
   const props = {
@@ -59,8 +64,8 @@ function Slide({ banner, index, count, current }) {
  * @param {{ banners: object[], fill?: boolean, wide?: boolean, className?: string }} props
  *   fill: en escritorio el marco toma el alto de su fila (no aporta alto propio: lo pone el vecino).
  *   wide: ancho completo de la página con alto fijo y cómodo (240 → 480 px): un flyer vertical o 4:5 se ve
- *         grande y centrado; uno panorámico 1920×720 llena el ancho de punta a punta.
- *   Sin fill ni wide, el marco es 16:9. En todos los casos la imagen se muestra entera.
+ *         grande y centrado.
+ *   Sin fill ni wide, el marco es 16:9.
  */
 export default function BannerCarousel({ banners = [], fill = false, wide = false, className = '' }) {
   const [current, setCurrent] = useState(0)
