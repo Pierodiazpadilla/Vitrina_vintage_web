@@ -88,7 +88,7 @@ describe('Ocultar y mostrar filtros (PC)', () => {
     expect(hide).toHaveAttribute('aria-expanded', 'true')
     const heading = within(aside()).getByRole('heading', { name: 'Filtros' })
     expect(heading.parentElement).toBe(hide.parentElement)
-    expect(hide.compareDocumentPosition(within(aside()).getByText('Categoría')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(hide.compareDocumentPosition(within(aside()).getByText('Categorías')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(screen.getAllByRole('button', { name: 'Ocultar filtros' })).toHaveLength(1)
     expect(screen.queryByRole('button', { name: /^Mostrar filtros/ })).toBeNull()
   })

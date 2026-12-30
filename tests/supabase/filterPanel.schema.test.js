@@ -7,6 +7,8 @@ const step1 = read('supabase/migrations/20261228170000_filter_panel.sql')
 const step2 = read('supabase/migrations/20261228180000_license_editorials.sql')
 const undo1 = read('supabase/rollbacks/20261228170000_filter_panel.sql')
 const undo2 = read('supabase/rollbacks/20261228180000_license_editorials.sql')
+const order = read('supabase/migrations/20261230120000_filter_panel_order.sql')
+const undoOrder = read('supabase/rollbacks/20261230120000_filter_panel_order.sql')
 const schema = read('supabase/schema.sql')
 const verify = read('scripts/verify-rls.mjs')
 const fn = (name) => step1.slice(step1.indexOf(`function public.${name}(`), step1.indexOf('$$;', step1.indexOf(`function public.${name}(`)))
@@ -17,12 +19,24 @@ describe('panel de filtros: migraciones', () => {
     expect(schema.indexOf(step2.trim())).toBeGreaterThan(schema.indexOf(step1.trim()))
   })
   it('grupos y rangos iniciales iguales a la estructura de respaldo de la web', () => {
+    const before = { compra: ['Compra', 'Purchase'], categoria: ['Categoría', 'Category'] } // renombrados después
     for (const g of DEFAULT_PANEL) {
-      expect(step1).toMatch(new RegExp(`\\('${g.slug}', '${g.name_es}', '${g.name_en}', '${g.source}', true, \\d+, ${g.in_panel}\\)`))
+      const [es, en] = before[g.slug] ?? [g.name_es, g.name_en]
+      expect(step1).toMatch(new RegExp(`\\('${g.slug}', '${es}', '${en}', '${g.source}', true, \\d+, ${g.in_panel}\\)`))
     }
     for (const o of DEFAULT_PANEL.find((g) => g.source === 'year').options) {
       expect(step1).toMatch(new RegExp(`\\('anio', '${o.slug}', '${o.name_es.replace('+', '\\+')}', '${o.name_en.replace('+', '\\+')}', \\d+, ${o.range_min}, ${o.range_max}\\)`))
     }
+  })
+  it('orden y nombres nuevos: en schema.sql, iguales al respaldo, sin tocar slugs ni productos, y reversibles', () => {
+    expect(schema.indexOf(order.trim())).toBeGreaterThan(schema.indexOf(step2.trim()))
+    const [buy, price, cat] = DEFAULT_PANEL
+    expect(order).toContain(`when '${buy.slug}' then 1 when '${price.slug}' then 2 when '${cat.slug}' then 3 else 4`)
+    for (const row of [buy, cat, ...buy.options]) expect(order).toContain(`set name_es = '${row.name_es}', name_en = '${row.name_en}'`)
+    for (const [es, en] of [['Compra', 'Purchase'], ['Categoría', 'Category'], ['Solo preventas', 'Pre-orders only'], ['Ofertas', 'Deals']]) {
+      expect(undoOrder).toContain(`set name_es = '${es}', name_en = '${en}'`)
+    }
+    for (const sql of [order, undoOrder]) expect(sql).not.toMatch(/set slug|in_panel|public\.products|delete|insert/i)
   })
   it('no escribe en products y aborta si algo cambió', () => {
     expect(step1).not.toMatch(/(update|insert into|delete from|alter table) public\.products/)

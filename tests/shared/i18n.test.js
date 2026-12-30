@@ -192,7 +192,7 @@ describe('WhatsApp en inglés y en dólares', () => {
 describe('textos derivados en inglés', () => {
   it('chips de filtros con precio en USD', () => {
     const chips = activeChips({ cat: ['futbol'], min: 75, preorder: true }, { lang: 'en', currency: 'USD', rate: 3.75 })
-    expect(chips.map((c) => c.label)).toEqual(['Football', 'Pre-orders only', 'From $ 20 USD'])
+    expect(chips.map((c) => c.label)).toEqual(['PREORDERS', 'Football', 'From $ 20 USD'])
     expect(activeChips({ min: 50 }).map((c) => c.label)).toEqual(['Desde S/ 50'])
   })
 

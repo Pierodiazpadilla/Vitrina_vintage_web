@@ -30,8 +30,9 @@ const products = [
 describe('tienda', () => {
   it('sin red: la estructura inicial, sin Época ni la lista de años', () => {
     renderApp('/')
-    expect(groupNames()).toEqual(['Categoría', 'Edición', 'Año', 'Estado', 'Compra', 'Precio (S/)'])
+    expect(groupNames()).toEqual(['OCASIÓN', 'Precio (S/)', 'Categorías', 'Edición', 'Año', 'Estado'])
     expect(labels('Edición')).toEqual(['Original', 'Licenciado', 'Remasterizado', 'Sin Licencia'])
+    expect(labels('OCASIÓN')).toEqual(['PREVENTAS', 'OFERTAS'])
     expect(within(aside()).queryByRole('combobox')).toBeNull()
     expect(within(aside()).queryByText('Época')).toBeNull()
   })
@@ -41,6 +42,35 @@ describe('tienda', () => {
     expect(groupNames()).toEqual(['eDICIÓN', 'Categoría', 'Año', 'Estado', 'Compra', 'TIPO de carta'])
     expect(labels('eDICIÓN')).toEqual(['Sin Licencia', 'oRIGINAL', 'Edición', 'Licenciado', 'Navarrete', 'Panini'])
     expect(aside().innerHTML).not.toMatch(/uppercase|capitalize/)
+  })
+
+  it('OFERTAS sale del panel; una campaña con nombre propio lo reemplaza y apagada lo quita', () => {
+    const view = (settings) => { const { unmount } = renderApp('/', { products, settings }); const l = labels('OCASIÓN'); unmount(); return l }
+    expect(view({ promo_section_title_es: 'Ofertas' })).toEqual(['PREVENTAS', 'OFERTAS'])
+    expect(view({ promo_section_title_es: 'Navidad' })).toEqual(['PREVENTAS', 'Navidad'])
+    expect(view({ promo_section_enabled: false })).toEqual(['PREVENTAS'])
+  })
+
+  it('en inglés: OCCASION, PREORDERS, DEALS y Categories', () => {
+    localStorage.setItem('vv:lang:v1', JSON.stringify('en'))
+    renderApp('/')
+    const names = within(screen.getByRole('complementary')).getAllByRole('group').map((g) => g.querySelector('legend').textContent)
+    expect(names.slice(0, 3)).toEqual(['OCCASION', 'Price (S/)', 'Categories'])
+    expect(within(screen.getByRole('complementary')).getByRole('checkbox', { name: /^PREORDERS/ })).toBeInTheDocument()
+    expect(within(screen.getByRole('complementary')).getByRole('checkbox', { name: /^DEALS/ })).toBeInTheDocument()
+  })
+
+  it('todos los contadores van en negrita y alineados, también subfiltros y grupos propios', () => {
+    renderApp('/', { products, filterPanel: withEdits() })
+    const boxes = within(aside()).getAllByRole('checkbox')
+    const counts = within(aside()).getAllByTestId('filter-count')
+    expect(counts).toHaveLength(boxes.length)
+    for (const c of counts) {
+      expect(c).toHaveClass('font-bold', 'tabular-nums')
+      expect(c.previousElementSibling).not.toHaveClass('font-bold')
+    }
+    expect(within(within(aside()).getByTestId('subcats-licenciado')).getAllByTestId('filter-count')).toHaveLength(2)
+    expect(within(within(aside()).getByRole('group', { name: 'Tipo' })).getAllByTestId('filter-count').length).toBeGreaterThan(0)
   })
 
   it('subfiltros anidados: marcar uno restringe aunque el padre esté marcado', async () => {
@@ -200,7 +230,7 @@ describe('/admin: Panel de filtros', () => {
     await openPanel()
     expect(screen.queryByRole('button', { name: 'Editar Ofertas' })).toBeNull()
     const promo = row('filter', 'ofertas')
-    expect(promo.getByText(/Su nombre visible se edita en Promos/)).toBeInTheDocument()
+    expect(promo.getByText(/Se edita en Promos/)).toBeInTheDocument()
     expect(promo.getByRole('link')).toHaveAttribute('href', '/admin/promos/ofertas')
     expect(promo.getByRole('button', { name: 'Ocultar Ofertas' })).toBeInTheDocument()
   })

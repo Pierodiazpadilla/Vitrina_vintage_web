@@ -734,7 +734,7 @@ export default {
   'admin.panel.categoryNote': 'Sus opciones son las categorías y subcategorías: se editan en la pestaña Categorías.',
   'admin.panel.priceNote': 'Muestra las casillas Mínimo y Máximo. Los rangos que agregues salen encima.',
   'admin.panel.eraNote': 'Retro y Moderna son fijas: puedes cambiarles el nombre, el orden u ocultarlas.',
-  'admin.panel.promoNote': 'Su nombre visible se edita en Promos → ',
+  'admin.panel.promoNote': 'Si la campaña tiene un nombre propio, la tienda muestra ese. Se edita en Promos → ',
   'admin.panel.reordered': 'Orden actualizado.',
   'admin.panel.emptyGroup': 'Sin opciones: el grupo no sale en la tienda.',
   'admin.taxonomy.new.category': 'Nueva categoría',

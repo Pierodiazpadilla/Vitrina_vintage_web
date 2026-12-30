@@ -142,6 +142,15 @@ describe('casillas', () => {
   })
 })
 
+describe('enlaces antiguos con el panel nuevo', () => {
+  it.each([
+    ['preorder=1', ['ORI']], ['discount=1', ['SUELTO']], ['cat=futbol', ['L-NAV']], ['sub=anime', ['L-PAN']],
+    ['orig=licenciado&f=licencia.licenciado-navarrete', ['L-NAV']], ['f=anio.1990-1999', ['L-NAV']], ['tags=tapa-dura', ['L-PAN']], ['max=50', ['L-SIN']],
+  ])('?%s filtra igual', (qs, expected) => {
+    expect(codes(filtersFromParams(new URLSearchParams(qs)), DEFAULT_PANEL.map((g) => PANEL.find((x) => x.is_system && x.slug === g.slug) ?? g))).toEqual(expected)
+  })
+})
+
 describe('buildPanel', () => {
   it('orden del gestor, subfiltros dentro de su opción y nombres exactos', () => {
     const panel = buildPanel([{ ...GROUPS[1], name_es: ' eDICIÓN ' }], [f('b', 'licencia', 'b', 2), f('a', 'licencia', 'a', 1, { name_es: 'oRIGINAL' }), f('c', 'licencia', 'c', 1, { parent_id: 'a' })])
@@ -154,7 +163,10 @@ describe('buildPanel', () => {
     expect(codes({ era: 'retro' }, buildPanel([GROUPS[1]], []))).toEqual(['L-NAV'])
   })
   it('respaldo: la estructura inicial, con Época oculta y sin Incompleto ni Álbum vacío', () => {
-    expect(DEFAULT_PANEL.filter((g) => g.in_panel).map((g) => g.name_es)).toEqual(['Categoría', 'Edición', 'Año', 'Estado', 'Compra', 'Precio'])
+    expect(DEFAULT_PANEL.filter((g) => g.in_panel).map((g) => g.name_es)).toEqual(['OCASIÓN', 'Precio', 'Categorías', 'Edición', 'Año', 'Estado'])
+    expect(DEFAULT_PANEL.map((g) => g.slug)).toEqual(['compra', 'precio', 'categoria', 'licencia', 'epoca', 'anio', 'estado'])
+    expect(DEFAULT_PANEL.slice(0, 3).map((g) => g.name_en)).toEqual(['OCCASION', 'Price', 'Categories'])
+    expect(DEFAULT_PANEL[0].options.map((o) => [o.slug, o.name_es, o.name_en])).toEqual([['preventas', 'PREVENTAS', 'PREORDERS'], ['ofertas', 'OFERTAS', 'DEALS']])
     expect(DEFAULT_PANEL.find((g) => g.slug === 'estado').options.filter((o) => o.in_panel).map((o) => o.name_es))
       .toEqual(['Sellado', 'Completo', 'Set a pegar', 'Tapa dura', 'Tapa blanda', 'Combo', 'Sobres'])
   })

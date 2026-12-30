@@ -27,7 +27,7 @@ const CATEGORIES = [
 const GROUP = { slug: 'licencia', name_es: 'Edición', source: 'license', is_system: true, sort_order: 1, in_panel: true }
 afterEach(() => localStorage.clear())
 
-const categoryGroup = () => within(within(screen.getByRole('complementary')).getByRole('group', { name: 'Categoría' }))
+const categoryGroup = () => within(within(screen.getByRole('complementary')).getByRole('group', { name: 'Categorías' }))
 
 describe('Nombres del gestor en la tienda', () => {
   it('filtro lateral: texto exacto, orden del gestor, subcategorías y chip activo', async () => {

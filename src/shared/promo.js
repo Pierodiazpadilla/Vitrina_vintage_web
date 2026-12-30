@@ -40,6 +40,12 @@ export function parsePromoForm(form) {
 export const promoTitle = (settings, lang = 'es') =>
   (lang === 'en' ? settings.promo_section_title_en : settings.promo_section_title_es)
 
+/** Nombre propio de la campaña ("Navidad"…), o null si sigue con el inicial: entonces cada sitio usa su propio texto. */
+export function customPromoTitle(settings, lang = 'es') {
+  const title = promoTitle(settings, lang)
+  return title && title.toLowerCase() !== promoTitle(PROMO_DEFAULTS, lang).toLowerCase() ? title : null
+}
+
 /** Entra por su descuento, sin haberlo agregado a mano. */
 export const isAutoPromo = (p, settings = PROMO_DEFAULTS) =>
   !p.is_in_promo && settings.promo_include_discounted && Number(p.discount_percent) > 0

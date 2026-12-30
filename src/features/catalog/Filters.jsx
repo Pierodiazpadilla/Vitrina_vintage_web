@@ -7,7 +7,7 @@ import { fromDisplayAmount, toDisplayAmount, toUsd } from '../../shared/currency
 import { useLocale } from '../../lib/locale.jsx'
 import { useFilterPanel } from '../../lib/filterPanel.js'
 import { licenseName, taxonName } from '../../shared/taxonomy.js'
-import { promoTitle } from '../../shared/promo.js'
+import { customPromoTitle } from '../../shared/promo.js'
 import { useSettings } from '../../lib/storeSettings.js'
 import { IconClose, IconFilter } from '../layout/icons.jsx'
 
@@ -16,7 +16,7 @@ export const SORT_IDS = ['new', 'price-asc', 'price-desc', 'discount']
 /** Los límites de precio viven en soles (URL); se muestran en la moneda elegida. */
 const filterPrice = (pen, { currency, rate }) => (currency === 'USD' ? `$ ${toUsd(pen, rate)} USD` : `S/ ${pen}`)
 
-/** Nombre visible de una opción del panel. "Ofertas" lleva el de la campaña (se edita en Promos). */
+/** Nombre visible de una opción del panel. "OFERTAS" lleva el de la campaña si tiene uno propio (se edita en Promos). */
 const optionLabel = (group, option, lang, promoLabel) =>
   (group.source === 'purchase' && option.slug === 'ofertas' && promoLabel ? promoLabel : taxonName(option, lang))
 
@@ -32,7 +32,7 @@ function unknownLabel(t, group, slug, lang) {
  * Chips de filtros activos (cada uno se quita con un toque).
  * @param {{ lang?, currency?, rate? }} [locale]  idioma y moneda de las etiquetas (por defecto español y soles)
  * @param {object[]} [panel]  grupos del panel (useFilterPanel), con las categorías
- * @param {string} [promoLabel]  nombre de la campaña ("Ofertas")
+ * @param {string} [promoLabel]  nombre propio de la campaña ("Ofertas de Navidad"), si lo tiene
  */
 export function activeChips(filters, { lang = 'es', currency = 'PEN', rate } = {}, panel = DEFAULT_PANEL, promoLabel) {
   const t = translator(lang)
@@ -66,7 +66,7 @@ function Check({ checked, onChange, children, count, className = '' }) {
     <label className={`flex min-h-[44px] cursor-pointer items-center gap-3 text-[15px] ${className}`}>
       <input type="checkbox" checked={checked} onChange={onChange} className="h-5 w-5 accent-[var(--color-primary-dark)]" />
       <span className="flex-1">{children}</span>
-      {count != null && <span className="font-mono text-xs text-muted">{count}</span>}
+      {count != null && <span data-testid="filter-count" className="font-mono text-[13px] font-bold tabular-nums text-navy">{count}</span>}
     </label>
   )
 }
@@ -150,9 +150,9 @@ export function FilterFields({ filters, onChange, products }) {
   const { currency, lang, t } = useLocale()
   const set = (patch) => onChange({ ...filters, ...patch })
   const listed = products.filter((p) => p.status === 'published')
-  const promoLabel = promoTitle(settings, lang)
+  const promoLabel = customPromoTitle(settings, lang)
 
-  /** Categorías y estados sin productos no se ofrecen; con la campaña apagada, tampoco "Ofertas". */
+  /** Categorías y estados sin productos no se ofrecen; con la campaña apagada, tampoco "OFERTAS". */
   const shown = (group, option) => {
     if (!option.in_panel) return false
     if (group.source === 'purchase' && option.slug === 'ofertas') return !!settings.promo_section_enabled
@@ -262,7 +262,7 @@ export function FilterAsideHeader({ buttonId, asideId, onHide }) {
  */
 export function FilterToolbar({ filters, onChange, resultCount, onOpenSheet, asideOpen, onShowAside, showButtonId }) {
   const { t, options } = useLocale()
-  const chips = activeChips(filters, options, useFilterPanel(), promoTitle(useSettings(), options.lang))
+  const chips = activeChips(filters, options, useFilterPanel(), customPromoTitle(useSettings(), options.lang))
   const sortId = useId()
   return (
     <div className="space-y-3">

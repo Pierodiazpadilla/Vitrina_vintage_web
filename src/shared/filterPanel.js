@@ -17,9 +17,12 @@ import { NEW_GROUP_SOURCES, isSlug } from './taxonomy.js'
 const opt = (slug, name_es, name_en, extra = {}) => ({ slug, name_es, name_en, ...extra })
 const range = (slug, name_es, name_en, range_min, range_max) => opt(slug, name_es, name_en, { range_min, range_max })
 
-/** Estructura de respaldo (sin red ni caché): la misma que deja la migración 20261228170000_filter_panel.sql. */
+/** Estructura de respaldo (sin red ni caché): la misma que dejan las migraciones 20261228170000_filter_panel.sql
+ *  y 20261230120000_filter_panel_order.sql. */
 const DEFAULT_GROUPS = [
-  { slug: 'categoria', name_es: 'Categoría', name_en: 'Category', source: 'category', options: [] },
+  { slug: 'compra', name_es: 'OCASIÓN', name_en: 'OCCASION', source: 'purchase', options: [opt('preventas', 'PREVENTAS', 'PREORDERS'), opt('ofertas', 'OFERTAS', 'DEALS')] },
+  { slug: 'precio', name_es: 'Precio', name_en: 'Price', source: 'price', options: [] },
+  { slug: 'categoria', name_es: 'Categorías', name_en: 'Categories', source: 'category', options: [] },
   {
     slug: 'licencia', name_es: 'Edición', name_en: 'Edition', source: 'license', options: [
       opt('original', 'Original', 'Original'), opt('licenciado', 'Licenciado', 'Licensed'),
@@ -42,13 +45,11 @@ const DEFAULT_GROUPS = [
       opt('combo', 'Combo', 'Bundle'), opt('sobres', 'Sobres', 'Packs'),
     ],
   },
-  { slug: 'compra', name_es: 'Compra', name_en: 'Purchase', source: 'purchase', options: [opt('preventas', 'Solo preventas', 'Pre-orders only'), opt('ofertas', 'Ofertas', 'Deals')] },
-  { slug: 'precio', name_es: 'Precio', name_en: 'Price', source: 'price', options: [] },
 ]
 
 export const RANGE_SOURCES = NEW_GROUP_SOURCES.filter((s) => s !== 'custom')
 const SUBFILTER_SOURCES = ['license', 'tags', 'custom']
-/** Grupos donde se pueden crear opciones: Época y Compra dependen de campos fijos y Categoría tiene su propia pestaña. */
+/** Grupos donde se pueden crear opciones: Época y OCASIÓN dependen de campos fijos y Categoría tiene su propia pestaña. */
 export const canAddOptions = (group) => ['license', 'tags', 'custom', ...RANGE_SOURCES].includes(group.source)
 export const canAddChildren = (group) => SUBFILTER_SOURCES.includes(group.source)
 export const isRangeGroup = (group) => RANGE_SOURCES.includes(group.source)

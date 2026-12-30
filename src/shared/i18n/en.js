@@ -805,7 +805,7 @@ export default {
   'admin.panel.categoryNote': 'Its options are the categories and subcategories: edit them in the Categories tab.',
   'admin.panel.priceNote': 'Shows the Minimum and Maximum boxes. Any range you add goes above them.',
   'admin.panel.eraNote': 'Retro and Modern are fixed: you can rename, reorder or hide them.',
-  'admin.panel.promoNote': 'Its visible name is edited in Promos → ',
+  'admin.panel.promoNote': 'If the campaign has its own name, the store shows that one. Edit it in Promos → ',
   'admin.panel.reordered': 'Order updated.',
   'admin.panel.emptyGroup': 'No options: the group does not show in the store.',
   'admin.taxonomy.new.category': 'New category',
