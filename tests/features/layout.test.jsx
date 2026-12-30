@@ -178,12 +178,12 @@ describe('Layout y navbar', () => {
     expect(cart.querySelector('svg')).not.toBeNull()
   })
 
-  it('navegación en la misma línea: Preventas, Colecciones ▾ y Ofertas', async () => {
+  it('navegación en la misma línea: Preventas, Ofertas y Colecciones ▾', async () => {
     renderApp('/')
     const nav = screen.getByRole('navigation', { name: 'Menú principal' })
     const top = [...nav.querySelector('ul').children].map((li) => li.firstElementChild.textContent)
-    expect(top).toEqual(['Preventas', 'Colecciones', 'Ofertas'])
-    // se ven en MAYÚSCULAS (PREVENTAS · COLECCIONES ▾ · OFERTAS) sin cambiar el nombre accesible
+    expect(top).toEqual(['Preventas', 'Ofertas', 'Colecciones'])
+    // se ven en MAYÚSCULAS (PREVENTAS · OFERTAS · COLECCIONES ▾) sin cambiar el nombre accesible
     for (const li of nav.querySelector('ul').children) expect(li.firstElementChild).toHaveClass('uppercase')
     await userEvent.click(within(nav).getByRole('link', { name: 'Preventas' }))
     expect(screen.getByTestId('location').textContent).toMatch(/preorder=1/)
@@ -224,6 +224,7 @@ describe('Layout y navbar', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Abrir menú' }))
     const menu = document.getElementById('mobile-menu')
     expect(within(menu).queryByRole('link', { name: 'Inicio' })).toBeNull()
+    expect(within(menu).getAllByRole('link').slice(0, 3).map((a) => a.textContent)).toEqual(['Preventas', 'Ofertas', 'Dragon Ball'])
     expect(within(menu).getByRole('link', { name: 'Fútbol' })).toBeInTheDocument()
     expect(within(menu).queryByRole('link', { name: 'Políticas' })).toBeNull()
     await userEvent.click(within(menu).getByRole('link', { name: 'Ofertas' }))

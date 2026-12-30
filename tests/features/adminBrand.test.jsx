@@ -13,7 +13,7 @@ import { adminSession, fakeApi, renderAdmin } from './adminHelpers.jsx'
 // El <link> real de la tienda, tal como está en index.html
 const html = readFileSync('index.html', 'utf8')
 const storeIcon = html.match(/<link rel="icon"[^>]*>/)[0]
-const STORE_TITLE = 'Álbumes de figuritas, cards y tazos en Perú | Vitrina Vintage'
+const STORE_TITLE = 'Vitrina Vintage | Álbumes, figuritas, cartas y coleccionables'
 const icons = () => [...document.head.querySelectorAll('link[rel="icon"]')]
 
 beforeEach(() => {

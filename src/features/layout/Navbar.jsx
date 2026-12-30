@@ -1,5 +1,5 @@
 // Header de una línea desde 768 px: [≡] logo · buscador + insignia de envíos (siempre pegada a su derecha) ·
-// Preventas · Colecciones ▾ · Ofertas (solo desde 1340 px, donde todo cabe sin apretarse) · idioma-moneda · tema ·
+// Preventas · Ofertas · Colecciones ▾ (solo desde 1340 px, donde todo cabe sin apretarse) · idioma-moneda · tema ·
 // cuenta · favoritos · carrito. Entre 768 y 1339 px la navegación vive en el menú ☰ en vez de bajar a otra fila.
 // En móvil (< 768 px) son dos filas: [≡] logo … controles / buscador + insignia a todo el ancho.
 // Idioma y moneda pasan al menú ☰ por debajo de 640 px y entre 768 y 1023 px: con áreas táctiles de 44 px no caben
@@ -262,16 +262,12 @@ function MobileMenu({ onClose }) {
     <nav id="mobile-menu" aria-label={t('nav.main')} className="pointer-events-auto max-h-[calc(100dvh-7rem)] overflow-y-auto bg-card px-4 pb-4 pt-2 min-[1340px]:hidden" style={{ borderBottom: 'var(--divider)', boxShadow: 'var(--shadow-hard)' }}>
       <ul className="space-y-0.5">
         {item(navHref(PREORDERS_ITEM), navLabel(t, PREORDERS_ITEM), isActive(PREORDERS_ITEM, location))}
+        {promo && item(navHref(OFFERS_ITEM), promo, isActive(OFFERS_ITEM, location))}
       </ul>
       <p className="mt-3 px-3 font-display text-[11px] text-muted">{t('nav.collections')}</p>
       <ul className="mt-1 grid grid-cols-2 gap-0.5">
         {collections.map((c) => item(navHref(c), c.label, isActive(c, location), ''))}
       </ul>
-      {promo && (
-        <ul className="mt-3 space-y-0.5 pt-3" style={{ borderTop: 'var(--border-hard)' }}>
-          {item(navHref(OFFERS_ITEM), promo, isActive(OFFERS_ITEM, location))}
-        </ul>
-      )}
       <div data-testid="menu-prefs" className="mt-3 flex flex-wrap items-center justify-end gap-2 pt-3 sm:hidden md:flex lg:hidden" style={{ borderTop: 'var(--border-hard)' }}>
         <PrefsSwitch inline className="justify-end" />
       </div>
@@ -296,7 +292,7 @@ export default function Navbar() {
       {/* Barra turquesa: tokens claros fijos (vv-theme-light) para verse igual en modo claro y oscuro */}
       <div ref={barRef} className="vv-theme-light vv-header pointer-events-auto relative z-10" style={{ borderBottom: 'var(--divider)' }}>
         <div className="flex w-full flex-wrap items-center gap-x-1 gap-y-2 px-3 py-2 min-[400px]:gap-x-1.5 min-[400px]:px-4 sm:gap-x-2 md:flex-nowrap md:px-6 lg:px-8 xl:gap-x-3">
-          {/* ≡ hasta 1339 px: Preventas, Colecciones y Ofertas viven en el menú */}
+          {/* ≡ hasta 1339 px: Preventas, Ofertas y Colecciones viven en el menú */}
           <button
             type="button"
             onClick={() => setMenuOpen((o) => !o)}
@@ -324,7 +320,6 @@ export default function Navbar() {
           <nav aria-label={t('nav.main')} className="hidden shrink-0 min-[1340px]:block">
             <ul className="flex items-center gap-2">
               <li><Link to={navHref(PREORDERS_ITEM)} aria-current={isActive(PREORDERS_ITEM, location) ? 'page' : undefined} className={NAV_LINK}>{navLabel(t, PREORDERS_ITEM)}</Link></li>
-              <CollectionsMenu />
               {promo && (
                 <li>
                   <Link to={navHref(OFFERS_ITEM)} title={promo} aria-current={isActive(OFFERS_ITEM, location) ? 'page' : undefined} className={NAV_LINK}>
@@ -333,6 +328,7 @@ export default function Navbar() {
                   </Link>
                 </li>
               )}
+              <CollectionsMenu />
             </ul>
           </nav>
 

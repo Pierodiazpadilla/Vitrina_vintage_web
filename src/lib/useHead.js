@@ -11,6 +11,8 @@ const META = [
   ['property', 'og:url', 'url'],
   ['property', 'og:image', 'image'],
   ['property', 'og:type', 'type'],
+  ['name', 'twitter:title', 'title'],
+  ['name', 'twitter:description', 'description'],
 ]
 
 function make(tag, attrs) {

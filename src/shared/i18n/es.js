@@ -314,7 +314,7 @@ export default {
   'footer.trustWorld': 'Envíos internacionales',
   'footer.trustYears': ({ year }) => `Contigo desde el año ${year}`,
   'footer.location': 'Lima, Perú',
-  'footer.about': ({ year }) => `Compartimos tu pasión por los álbumes, las figuritas, el anime y la cultura retro. Activos desde el ${year}, desde Perú para el mundo.`,
+  'footer.about': ({ year }) => `Desde ${year}, compartimos tu pasión por el coleccionismo, reviviendo recuerdos, despertando emociones y conectando generaciones. Desde Perú para el mundo.`,
   'footer.support': 'Atención al coleccionista',
   'footer.guide': 'Guía de compra y envíos',
   'footer.preorders': '¿Cómo funcionan las preventas?',

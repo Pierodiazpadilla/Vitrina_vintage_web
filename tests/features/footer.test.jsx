@@ -22,7 +22,7 @@ describe('Footer', () => {
     expect(screen.getByTestId('footer-brand')).toHaveTextContent('VITRINA VINTAGE')
     expect(footer().getByText('COLECCIONISTAS COMO TÚ')).toBeInTheDocument()
     expect(footer().getByText('Lima, Perú')).toBeInTheDocument()
-    expect(footer().getByText('Compartimos tu pasión por los álbumes, las figuritas, el anime y la cultura retro. Activos desde el 2018, desde Perú para el mundo.')).toBeInTheDocument()
+    expect(footer().getByText('Desde 2018, compartimos tu pasión por el coleccionismo, reviviendo recuerdos, despertando emociones y conectando generaciones. Desde Perú para el mundo.')).toBeInTheDocument()
     expect(screen.getByTestId('footer-copyright').textContent).toBe(`© ${new Date().getFullYear()} Vitrina Vintage · Coleccionistas como tú`)
   })
 
@@ -137,7 +137,7 @@ describe('Footer', () => {
   it('en inglés y con paridad exacta de claves', () => {
     localStorage.setItem(LANG_KEY, JSON.stringify('en'))
     renderApp('/')
-    expect(footer().getByText(/Active since 2018/)).toBeInTheDocument()
+    expect(footer().getByText('Since 2018, we share your passion for collecting—reliving memories, sparking emotions, and connecting generations. From Peru to the world.')).toBeInTheDocument()
     expect(screen.getByTestId('footer-trust')).toHaveTextContent('With you since 2018')
     expect(footer().getByRole('heading', { name: 'PAYMENT METHODS' })).toBeInTheDocument()
     expect(footer().getByText('Check reviews and ratings from local and international collectors on:')).toBeInTheDocument()

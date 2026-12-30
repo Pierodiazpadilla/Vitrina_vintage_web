@@ -386,7 +386,7 @@ export default {
   'footer.trustWorld': 'International shipping',
   'footer.trustYears': ({ year }) => `With you since ${year}`,
   'footer.location': 'Lima, Peru',
-  'footer.about': ({ year }) => `We share your passion for albums, stickers, anime and retro culture. Active since ${year}, from Peru to the world.`,
+  'footer.about': ({ year }) => `Since ${year}, we share your passion for collecting—reliving memories, sparking emotions, and connecting generations. From Peru to the world.`,
   'footer.support': 'Collector support',
   'footer.guide': 'Buying and shipping guide',
   'footer.preorders': 'How do pre-orders work?',

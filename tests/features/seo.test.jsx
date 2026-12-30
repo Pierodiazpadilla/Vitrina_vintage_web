@@ -119,12 +119,21 @@ describe('JSON-LD Product', () => {
 })
 
 describe('index.html y robots.txt', () => {
+  it('la portada lleva el nombre, título y descripción acordados', () => {
+    const doc = indexHtml()
+    expect(BASE_HEAD.title).toBe('Vitrina Vintage | Álbumes, figuritas, cartas y coleccionables')
+    expect(BASE_HEAD.description).toBe('Tienda peruana de coleccionismo desde 2018. Encuentra álbumes, figuritas, cards, tazos y mucho más. Preventas y envíos nacionales e internacionales.')
+    expect(doc.querySelector('meta[property="og:site_name"]').getAttribute('content')).toBe('Vitrina Vintage')
+    const graph = JSON.parse(doc.querySelector('script[type="application/ld+json"]').textContent)['@graph']
+    expect(graph.find((x) => x['@type'] === 'WebSite').name).toBe('Vitrina Vintage')
+  })
+
   it('index.html lleva los mismos textos que BASE_HEAD, canonical, Open Graph, Twitter y JSON-LD válido', () => {
     const doc = indexHtml()
     const meta = (sel) => doc.querySelector(`meta[${sel}]`)?.getAttribute('content')
     expect(doc.title).toBe(BASE_HEAD.title)
-    for (const sel of ['name="description"', 'property="og:description"']) expect(meta(sel)).toBe(BASE_HEAD.description)
-    expect(meta('property="og:title"')).toBe(BASE_HEAD.title)
+    for (const sel of ['name="description"', 'property="og:description"', 'name="twitter:description"']) expect(meta(sel)).toBe(BASE_HEAD.description)
+    for (const sel of ['property="og:title"', 'name="twitter:title"']) expect(meta(sel)).toBe(BASE_HEAD.title)
     expect(meta('property="og:image"')).toBe(BASE_HEAD.image)
     expect(meta('property="og:type"')).toBe('website')
     expect(meta('name="twitter:card"')).toBe('summary_large_image')
@@ -148,6 +157,7 @@ describe('index.html y robots.txt', () => {
 describe('Metadatos de la ficha en la web', () => {
   const canonical = () => document.head.querySelector('link[rel="canonical"]')?.getAttribute('href')
   const description = () => document.head.querySelector('meta[name="description"]')?.getAttribute('content')
+  const twitter = (name) => document.head.querySelector(`meta[name="twitter:${name}"]`)?.getAttribute('content')
   const ld = () => document.getElementById(JSON_LD_ID)
 
   beforeEach(() => { document.head.innerHTML = indexHtml().head.innerHTML })
@@ -159,12 +169,14 @@ describe('Metadatos de la ficha en la web', () => {
     expect(document.title).toBe('Dragon Ball Z 3 álbum (DB1082) — Vitrina Vintage')
     expect(canonical()).toBe('https://vitrinavintage.com/p/db1082')
     expect(description()).toContain('S/ 250.00')
+    expect([twitter('title'), twitter('description')]).toEqual([document.title, description()])
     expect(JSON.parse(ld().textContent)).toMatchObject({ sku: 'DB1082', offers: { priceCurrency: 'PEN' } })
     await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByTestId('quickview')).toBeNull())
     expect(document.title).toBe(BASE_HEAD.title)
     expect(canonical()).toBe(BASE_HEAD.url)
     expect(description()).toBe(BASE_HEAD.description)
+    expect([twitter('title'), twitter('description')]).toEqual([BASE_HEAD.title, BASE_HEAD.description])
     expect(ld()).toBeNull()
   })
 
@@ -217,7 +229,7 @@ describe('Function /p/:code', () => {
     const res = await call('https://vitrinavintage.com/p/(cod.%20vr1679)', next)
     expect(fetchMock.mock.calls[0][0]).toContain('code=eq.(COD.%20VR1679)&status=in.(published,sold)')
     const head = productHead(row)
-    expect(seen).toMatchObject({ title: head.title, 'link[rel="canonical"]': head.url, 'meta[property="og:image"]': head.image, 'meta[name="description"]': head.description })
+    expect(seen).toMatchObject({ title: head.title, 'link[rel="canonical"]': head.url, 'meta[property="og:image"]': head.image, 'meta[name="description"]': head.description, 'meta[name="twitter:title"]': head.title, 'meta[name="twitter:description"]': head.description })
     expect(seen.head).toContain('"@type":"Product"')
     // un 304 de index.html dejaría precios viejos
     expect(next.mock.calls[0][0].headers.has('if-none-match')).toBe(false)

@@ -18,6 +18,8 @@ export function withHead(response, head) {
     .on('meta[property="og:url"]', set('content', head.url))
     .on('meta[property="og:image"]', set('content', head.image))
     .on('meta[property="og:type"]', set('content', head.type))
+    .on('meta[name="twitter:title"]', set('content', head.title))
+    .on('meta[name="twitter:description"]', set('content', head.description))
     .on('link[rel="canonical"]', set('href', head.url))
   if (head.jsonLd) {
     const script = `<script type="application/ld+json" id="${JSON_LD_ID}">${jsonLdText(head.jsonLd)}</script>`

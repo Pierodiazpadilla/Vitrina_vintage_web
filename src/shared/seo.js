@@ -13,8 +13,8 @@ export const JSON_LD_ID = 'vv-ld'
 
 /** Los mismos textos que index.html (hay una prueba que los compara). */
 export const BASE_HEAD = Object.freeze({
-  title: 'Álbumes de figuritas, cards y tazos en Perú | Vitrina Vintage',
-  description: 'Tienda peruana de álbumes de colección, figuritas, cards y tazos: preventas y colecciones completas. Envíos a todo el Perú e internacionales por DHL.',
+  title: 'Vitrina Vintage | Álbumes, figuritas, cartas y coleccionables',
+  description: 'Tienda peruana de coleccionismo desde 2018. Encuentra álbumes, figuritas, cards, tazos y mucho más. Preventas y envíos nacionales e internacionales.',
   url: `${SITE_URL}/`,
   image: `${SITE_URL}/images/og-vitrina-vintage.jpg`,
   type: 'website',
