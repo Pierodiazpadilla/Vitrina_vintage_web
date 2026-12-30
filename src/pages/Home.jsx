@@ -66,12 +66,12 @@ const ASIDE_ID = 'filtros-catalogo'
 const ASIDE_TOGGLE_ID = 'filtros-catalogo-boton'
 
 /** Con búsqueda y sin orden elegido se respeta la relevancia (código exacto primero). */
-export function visibleProducts(products, filters, promo, panel) {
+export function visibleProducts(products, filters, promo, panel, lang = 'es') {
   const filtered = filterProducts(products, filters, promo, panel)
   if (filters.q && !filters.sort) {
     return [...filtered].sort((a, b) => (a.status === 'sold') - (b.status === 'sold'))
   }
-  return sortProducts(filtered, filters.sort ?? 'new')
+  return sortProducts(filtered, filters.sort ?? 'new', lang)
 }
 
 function EmptyState({ onClear }) {
@@ -145,7 +145,7 @@ export default function Home() {
     const { discount, ...rest } = filtersFromParams(params)
     return discount && promoOn ? { ...rest, discount } : rest
   }, [params, promoOn])
-  const results = useMemo(() => visibleProducts(products, filters, settings, panel), [products, filters, settings, panel])
+  const results = useMemo(() => visibleProducts(products, filters, settings, panel, lang), [products, filters, settings, panel, lang])
   const { page, pages, items } = paginate(results, params.get('page'))
   const featured = useMemo(() => featuredShelf(products), [products])
   const shelves = useMemo(

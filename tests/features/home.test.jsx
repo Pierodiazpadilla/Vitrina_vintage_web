@@ -103,7 +103,7 @@ describe('Ocultar y mostrar filtros (PC)', () => {
     expect(show).toHaveClass('hidden', 'lg:inline-flex')
     expect(show.parentElement.firstElementChild).toBe(show)
     expect(show.nextElementSibling).toHaveTextContent(/productos/)
-    expect(show.parentElement.lastElementChild).toBe(within(grid()).getByRole('combobox', { name: 'Ordenar' }))
+    expect(show.parentElement.lastElementChild).toContainElement(within(grid()).getByRole('combobox', { name: 'Ordenar por' }))
     expect(list()).toHaveClass('vv-cards')
     expect(list()).not.toHaveClass('vv-cards-beside')
     expect(JSON.parse(sessionStorage.getItem(FILTERS_HIDDEN_KEY))).toBe(true)

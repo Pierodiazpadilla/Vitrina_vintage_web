@@ -1,4 +1,4 @@
-import { searchProducts, filterProducts, sortProducts, filtersFromParams, filtersToParams } from '../../src/shared/search.js'
+import { SORT_IDS, sortOptions, searchProducts, filterProducts, sortProducts, filtersFromParams, filtersToParams } from '../../src/shared/search.js'
 import { NAV_ITEMS } from '../../src/shared/navigation.js'
 import { PRODUCTS as P } from '../fixtures/products.js'
 
@@ -84,6 +84,50 @@ describe('sortProducts', () => {
     expect(sortProducts(P, 'price-asc').at(-1).status).toBe('sold')
     expect(sortProducts(P, 'new').at(-1).status).toBe('sold')
   })
+  describe('antigüedad y nombre', () => {
+    const row = (code, title, published_at, extra) => ({ code, title, published_at, status: 'published', ...extra })
+    const order = (list, sort, lang) => sortProducts(list, sort, lang).map((p) => p.code)
+
+    it('más antiguo ↔ reciente: compara el instante, no el texto; sin fecha, al final en ambos', () => {
+      const list = [
+        row('N', 'n', null),
+        row('C', 'c', '2026-12-02T10:00:00.5+00:00'),
+        row('A', 'a', '2026-12-01T10:00:00+00:00'),
+        row('D', 'd', '2026-12-02T06:00:00-05:00'), // 11:00 UTC
+        row('B', 'b', '2026-12-02T10:00:00+00:00'),
+        row('X', 'x', 'no es fecha'),
+      ]
+      expect(order(list, 'old')).toEqual(['A', 'B', 'C', 'D', 'N', 'X'])
+      expect(order(list, 'new')).toEqual(['D', 'C', 'B', 'A', 'N', 'X'])
+    })
+
+    it('a igual fecha desempata por código, sin depender del orden de llegada', () => {
+      const same = '2026-12-01T10:00:00+00:00'
+      const list = [row('P10', 'x', same), row('P2', 'x', same), row('P1', 'x', same)]
+      for (const sort of ['new', 'old', 'name-asc', 'name-desc']) {
+        expect(order(list, sort)).toEqual(['P1', 'P2', 'P10'])
+        expect(order([...list].reverse(), sort)).toEqual(['P1', 'P2', 'P10'])
+      }
+    })
+
+    const names = [row('1', 'Zorro'), row('2', 'ÁLBUM Naruto'), row('3', 'Ñandú'), row('4', 'album Bleach'), row('5', 'Nube'), row('6', 'Élite'), row('7', 'Dragon Ball'), row('8', 'Oliver')]
+    it('A a Z junta las tildes con su vocal y la Ñ va tras la N; Z a A es el inverso', () => {
+      const az = ['4', '2', '7', '6', '5', '3', '8', '1']
+      expect(order(names, 'name-asc')).toEqual(az)
+      expect(order(names, 'name-desc')).toEqual([...az].reverse())
+    })
+
+    it('en inglés ordena por el nombre traducido, y si falta por el original', () => {
+      const list = [row('1', 'Zapato', null, { title_en: 'Apple' }), row('2', 'Barco'), row('3', 'Árbol', null, { title_en: 'Tree' })]
+      expect(order(list, 'name-asc', 'es')).toEqual(['3', '2', '1'])
+      expect(order(list, 'name-asc', 'en')).toEqual(['1', '2', '3'])
+    })
+
+    it('los vendidos siguen al final', () => {
+      const list = [row('S', 'Aaa', '2020-01-01T00:00:00Z', { status: 'sold' }), row('1', 'Zzz', '2026-01-01T00:00:00Z')]
+      for (const sort of SORT_IDS) expect(order(list, sort).at(-1)).toBe('S')
+    })
+  })
   it('does not mutate the input', () => {
     const copy = [...P]
     sortProducts(P, 'price-asc')
@@ -97,6 +141,27 @@ describe('URL params', () => {
     expect(filtersFromParams(filtersToParams(f))).toEqual(f)
     const g = { cat: ['pokemon', 'digimon'], tags: ['combo'], preorder: true, discount: true, min: 10, max: 200, sold: true, era: 'retro' }
     expect(filtersFromParams(filtersToParams(g))).toEqual(g)
+  })
+  it('?sort= conserva los enlaces antiguos y suma los nuevos', () => {
+    expect(SORT_IDS).toEqual(['new', 'old', 'price-asc', 'price-desc', 'discount', 'name-asc', 'name-desc'])
+    for (const sort of SORT_IDS) {
+      expect(filtersFromParams(new URLSearchParams({ sort }))).toEqual({ sort })
+      // el de por defecto deja la URL limpia; al buscar, los 7 son una elección y se escriben
+      expect(filtersToParams({ sort }).toString()).toBe(sort === 'new' ? '' : `sort=${sort}`)
+      expect(filtersToParams({ q: 'goku', sort }).toString()).toBe(`q=goku&sort=${sort}`)
+    }
+  })
+  it('"Más relevantes" solo existe con búsqueda y nunca queda escrito en la URL', () => {
+    expect(sortOptions({ q: 'goku' })).toEqual(['relevance', ...SORT_IDS])
+    for (const f of [{}, { q: '' }, { q: '  ' }]) expect(sortOptions(f)).toEqual(SORT_IDS)
+    expect(filtersFromParams(new URLSearchParams('q=goku&sort=relevance'))).toEqual({ q: 'goku' })
+    expect(filtersToParams({ q: 'goku', sort: 'relevance' }).toString()).toBe('q=goku')
+    expect(filtersToParams({ sort: 'relevance' }).toString()).toBe('')
+  })
+  it('quitar la búsqueda se lleva su orden, no los demás filtros', () => {
+    const f = filtersFromParams(new URLSearchParams('q=goku&cat=digimon&sort=price-asc'))
+    expect(filtersToParams({ ...f, q: undefined }).toString()).toBe('cat=digimon')
+    expect(filtersToParams({ cat: ['digimon'], sort: 'price-asc' }).toString()).toBe('cat=digimon&sort=price-asc')
   })
   it('ignores unknown or invalid values', () => {
     const f = filtersFromParams(new URLSearchParams('orig=No%20v%C3%A1lido&min=abc&sort=bad&utm_source=ig'))

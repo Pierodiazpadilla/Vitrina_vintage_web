@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { DEFAULT_PANEL, clearOption, matchChild, matchOption, selectionOf, toggleChild, toggleOption } from '../../shared/filterPanel.js'
+import { isSearching, sortOptions } from '../../shared/search.js'
 import { categoryLabel, tagLabel } from '../../shared/labels.js'
 import { translator } from '../../shared/i18n/index.js'
 import { fromDisplayAmount, toDisplayAmount, toUsd } from '../../shared/currency.js'
@@ -10,8 +11,6 @@ import { licenseName, taxonName } from '../../shared/taxonomy.js'
 import { customPromoTitle } from '../../shared/promo.js'
 import { useSettings } from '../../lib/storeSettings.js'
 import { IconClose, IconFilter } from '../layout/icons.jsx'
-
-export const SORT_IDS = ['new', 'price-asc', 'price-desc', 'discount']
 
 /** Los límites de precio viven en soles (URL); se muestran en la moneda elegida. */
 const filterPrice = (pen, { currency, rate }) => (currency === 'USD' ? `$ ${toUsd(pen, rate)} USD` : `S/ ${pen}`)
@@ -264,6 +263,7 @@ export function FilterToolbar({ filters, onChange, resultCount, onOpenSheet, asi
   const { t, options } = useLocale()
   const chips = activeChips(filters, options, useFilterPanel(), customPromoTitle(useSettings(), options.lang))
   const sortId = useId()
+  const sorts = sortOptions(filters)
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -284,15 +284,18 @@ export function FilterToolbar({ filters, onChange, resultCount, onOpenSheet, asi
         <button type="button" onClick={onOpenSheet} className="vv-btn vv-btn-ghost lg:hidden">
           <IconFilter /> {t('filters.button')}{chips.length > 0 && <span className="font-mono">({chips.length})</span>}
         </button>
-        <label htmlFor={sortId} className="sr-only">{t('filters.sort')}</label>
-        <select
-          id={sortId}
-          value={filters.sort ?? 'new'}
-          onChange={(e) => onChange({ ...filters, sort: e.target.value === 'new' ? undefined : e.target.value })}
-          className="vv-input w-auto pr-8 text-sm"
-        >
-          {SORT_IDS.map((id) => <option key={id} value={id}>{t(`sort.${id}`)}</option>)}
-        </select>
+        {/* En celular ocupa su propia fila completa: la opción más larga se lee entera */}
+        <div className="flex w-full items-center gap-2 sm:w-auto" data-testid="catalog-sort">
+          <label htmlFor={sortId} className="shrink-0 whitespace-nowrap text-sm font-bold">{t('filters.sort')}</label>
+          <select
+            id={sortId}
+            value={filters.sort ?? sorts[0]}
+            onChange={(e) => onChange({ ...filters, sort: e.target.value === sorts[0] ? undefined : e.target.value })}
+            className="vv-input min-w-0 flex-1 pr-8 text-sm sm:w-auto sm:flex-none"
+          >
+            {sorts.map((id) => <option key={id} value={id}>{t(`sort.${id}`)}</option>)}
+          </select>
+        </div>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <label className="mr-2 flex min-h-[44px] cursor-pointer items-center gap-2 text-sm font-bold">
@@ -318,7 +321,7 @@ export function FilterToolbar({ filters, onChange, resultCount, onOpenSheet, asi
         {chips.length > 0 && (
           <button
             type="button"
-            onClick={() => onChange({ sort: filters.sort, sold: filters.sold })}
+            onClick={() => onChange({ sort: isSearching(filters) ? undefined : filters.sort, sold: filters.sold })}
             className="min-h-[44px] px-2 text-sm font-bold text-primary-dark underline underline-offset-4"
           >
             {t('filters.clear')}
