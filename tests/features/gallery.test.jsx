@@ -110,3 +110,42 @@ describe('Galería con zoom', () => {
     expect(screen.getByAltText('Álbum')).toBeInTheDocument()
   })
 })
+
+describe('Fila de miniaturas con 5 fotos o más', () => {
+  const many = (n) => Array.from({ length: n }, (_, i) => ({ path: `p/${i}`, full: `/f${i}.webp`, thumb: `/t${i}.webp`, w: 1000, h: 1000 }))
+  const strip = () => screen.getByRole('list', { name: 'Elegir foto' })
+
+  // jsdom no calcula medidas: una fila de `view` px con miniaturas de 64 px cada 72 px.
+  function measure(list, view) {
+    const n = list.children.length
+    Object.defineProperty(list, 'clientWidth', { value: view, configurable: true })
+    Object.defineProperty(list, 'scrollWidth', { value: Math.max(view, n * 72 - 8), configurable: true })
+    list.getBoundingClientRect = () => ({ left: 16, width: view })
+    ;[...list.children].forEach((li, i) => { li.getBoundingClientRect = () => ({ left: 16 + i * 72, width: 64 }) })
+    list.scrollTo = vi.fn()
+  }
+
+  it.each([5, 7])('con %i fotos se desliza dentro de su contenedor, que puede encogerse', (n) => {
+    const { container } = setup(many(n))
+    expect(strip().children).toHaveLength(n)
+    expect(strip()).toHaveClass('overflow-x-auto', 'max-w-full')
+    for (const li of strip().children) expect(li).toHaveClass('shrink-0')
+    // la galería es una celda de grid: sin min-w-0 ensancha la página
+    expect(container.firstChild).toHaveClass('min-w-0')
+  })
+
+  it('al cambiar de foto, la miniatura activa se lleva a la vista moviendo solo la fila', () => {
+    setup(many(5))
+    measure(strip(), 328)
+    fireEvent.click(screen.getByRole('button', { name: 'Foto anterior' })) // de la 1 a la 5
+    expect(strip().scrollTo).toHaveBeenCalledTimes(1)
+    expect(strip().scrollTo.mock.calls[0][0].left).toBe(4 * 72 - (328 - 64) / 2)
+  })
+
+  it('si todas caben, la fila no se mueve', () => {
+    setup(many(5))
+    measure(strip(), 600)
+    fireEvent.click(screen.getByRole('button', { name: 'Foto anterior' }))
+    expect(strip().scrollTo).not.toHaveBeenCalled()
+  })
+})

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import ProductImage from '../catalog/ProductImage.jsx'
 import { IconArrow, IconZoomIn } from '../layout/icons.jsx'
 import ZoomImage from './ZoomImage.jsx'
@@ -6,6 +6,7 @@ import ImageViewer from './ImageViewer.jsx'
 import { useLocale } from '../../lib/locale.jsx'
 
 export const SWIPE_MIN = 40
+const reducedMotion = () => Boolean(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
 
 export default function Gallery({ images = [], title, children }) {
   const { t } = useLocale()
@@ -14,6 +15,7 @@ export default function Gallery({ images = [], title, children }) {
   const [viewer, setViewer] = useState(false)
   const tapZoom = zoom === 'tap'
   const touch = useRef(null)
+  const strip = useRef(null)
   const count = images.length
   const go = (delta) => {
     setZoom(null)
@@ -27,8 +29,20 @@ export default function Gallery({ images = [], title, children }) {
   const current = images[safeIndex]
   const alt = count > 1 ? t('gallery.alt', { title, n: safeIndex + 1, count }) : title
 
+  // La miniatura activa queda siempre entera a la vista. Se mueve solo la fila, nunca la página.
+  useEffect(() => {
+    const list = strip.current
+    const item = list?.children[safeIndex]
+    if (!item || list.scrollWidth <= list.clientWidth) return
+    const box = list.getBoundingClientRect()
+    const thumb = item.getBoundingClientRect()
+    const left = list.scrollLeft + thumb.left - box.left - (box.width - thumb.width) / 2
+    list.scrollTo?.({ left: Math.max(0, left), behavior: reducedMotion() ? 'auto' : 'smooth' })
+  }, [safeIndex])
+
+  // min-w-0: sin él, la columna del grid crece hasta el ancho de todas las miniaturas y ensancha la página.
   return (
-    <div>
+    <div className="min-w-0">
       <div
         className="vv-box relative overflow-hidden"
         aria-roledescription={t('gallery.role')}
@@ -88,7 +102,7 @@ export default function Gallery({ images = [], title, children }) {
       <p className="mt-2 hidden text-xs text-muted md:block" aria-hidden="true">{t('gallery.hintMouse')}</p>
       <p className="mt-2 text-xs text-muted md:hidden" aria-hidden="true">{t('gallery.hintTouch')}</p>
       {count > 1 && (
-        <ul className="vv-scroll-x mt-3 flex snap-x gap-2 overflow-x-auto pb-1" aria-label={t('gallery.pick')}>
+        <ul ref={strip} className="vv-scroll-x mt-3 flex max-w-full snap-x gap-2 overflow-x-auto pb-1 pr-0.5" aria-label={t('gallery.pick')}>
           {images.map((img, i) => (
             <li key={img.full ?? i} className="shrink-0 snap-start">
               <button
