@@ -15,6 +15,8 @@ import { categoryLabel } from '../../shared/labels.js'
 import { useCategoryList } from '../../lib/categories.js'
 import { useFilterGroup, useLicenseFilters } from '../../lib/filterPanel.js'
 import { licenseOf } from '../../shared/license.js'
+import { conditionLabel } from '../../shared/condition.js'
+import { publisherLabelKey } from '../../shared/publisherLabel.js'
 import { licenseName, taxonName } from '../../shared/taxonomy.js'
 import { productHead } from '../../shared/seo.js'
 import { useHead } from '../../lib/useHead.js'
@@ -90,10 +92,10 @@ export default function ProductDetail({ product, modal = false, titleId, onLeave
     [t('fact.code'), product.code],
     [t('fact.category'), product.category ? categoryLabel(t, product.category, categories, lang) : null],
     [taxonName(licenseGroup, lang) || t('fact.license'), license ? licenseName(t, license, licenses, lang) : null],
-    [t('fact.editorial'), product.editorial],
+    [t(publisherLabelKey(product.publisher_label)), product.editorial],
     [t('fact.year'), product.year],
     [t('fact.weight'), product.weight],
-    [t('fact.condition'), text(product, 'condition')],
+    [t('fact.condition'), conditionLabel(t, product, text)],
     [t('fact.eta'), product.is_preorder ? product.preorder_eta : null],
   ].filter(([, v]) => v != null && v !== '')
 

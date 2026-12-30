@@ -240,12 +240,12 @@ describe('Editor de producto: cortesía y etiqueta', () => {
     const { api, row } = await edit('DB1082')
     const shown = () => within(row.getByTestId('badge-preview')).queryAllByTestId('price-badge').map((b) => b.textContent)
     expect(shown()).toEqual(['Quedan 5'])
-    await userEvent.click(within(row.getByRole('radiogroup', { name: 'Color de la etiqueta automática' })).getByRole('radio', { name: 'Azul marino' }))
+    await userEvent.click(within(row.getByRole('radiogroup', { name: 'Color de la etiqueta automática' })).getByRole('radio', { name: 'Rojo coral' }))
     await userEvent.click(row.getByRole('button', { name: '+ Agregar etiqueta' }))
     await userEvent.type(row.getByLabelText('Texto de la etiqueta 1'), 'Último lote')
     await userEvent.click(row.getByRole('button', { name: '+ Agregar etiqueta' }))
     await userEvent.type(row.getByLabelText('Texto de la etiqueta 2'), 'NUEVO')
-    await userEvent.click(within(row.getByRole('radiogroup', { name: 'Color de la etiqueta 2' })).getByRole('radio', { name: 'Verde menta' }))
+    await userEvent.click(within(row.getByRole('radiogroup', { name: 'Color de la etiqueta 2' })).getByRole('radio', { name: 'Ámbar' }))
     await userEvent.click(row.getByRole('button', { name: 'Subir la etiqueta 2' }))
     expect(shown()).toEqual(['Quedan 5', 'NUEVO', 'Último lote'])
     await userEvent.click(row.getByRole('switch', { name: /Mostrar la automática/ }))
@@ -253,8 +253,8 @@ describe('Editor de producto: cortesía y etiqueta', () => {
     await userEvent.click(row.getByRole('button', { name: 'Guardar cambios' }))
     await waitFor(() => expect(api.saveProduct.mock.calls[0][1]).toMatchObject({
       show_auto_badge: false,
-      auto_badge_variant: 'navy_solid',
-      custom_badges: [{ text_es: 'NUEVO', text_en: '', variant: 'mint_green' }, { text_es: 'Último lote', text_en: '', variant: 'teal_solid' }],
+      auto_badge_variant: 'coral_red',
+      custom_badges: [{ text_es: 'NUEVO', text_en: '', variant: 'amber_solid' }, { text_es: 'Último lote', text_en: '', variant: 'mint_green' }],
     }))
   })
 

@@ -6,12 +6,16 @@ import { stockBadge } from './pricing.js'
 
 /** Paleta fija: cada clave es una clase .vv-tag-<clave> de src/index.css y un valor permitido en la base. */
 export const BADGE_VARIANTS = ['white_teal', 'amber_red', 'amber_solid', 'teal_solid', 'navy_solid', 'coral_red', 'mint_green', 'amber_soft']
-export const DEFAULT_BADGE_VARIANT = 'teal_solid'
+/** Los que se pueden elegir en /admin. Los demás ya no se ofrecen, pero se siguen pintando si un producto los tiene. */
+export const ACTIVE_BADGE_VARIANTS = ['amber_solid', 'coral_red', 'mint_green']
+export const DEFAULT_BADGE_VARIANT = 'mint_green'
+/** Turquesa pasó a verde (migración 20261230200000); el respaldo cubre cachés y filas que aún digan turquesa. */
+const REPLACED_VARIANTS = { teal_solid: 'mint_green' }
 export const BADGE_LABEL_MAX = 30
 
 export const BADGE_MODES = ['auto', 'preorder', 'custom', 'none']
 const clean = (s) => String(s ?? '').trim()
-export const badgeVariant = (v, fallback = DEFAULT_BADGE_VARIANT) => (BADGE_VARIANTS.includes(v) ? v : fallback)
+export const badgeVariant = (v, fallback = DEFAULT_BADGE_VARIANT) => (BADGE_VARIANTS.includes(v) ? REPLACED_VARIANTS[v] ?? v : fallback)
 
 /** "Enero 2027" → "enero 2027"; "Llega en enero" → "en enero" (el "Llega" lo pone la etiqueta). */
 export function etaText(eta) {

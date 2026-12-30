@@ -4,13 +4,16 @@
 // Etiquetas, licencia y época sincronizan en segundo plano sus filtros de catalog_filters (grupos estado,
 // licencia y epoca); en "Filtros adicionales" solo se eligen los de grupos propios. Al elegir una opción con subfiltros
 // (Licenciado → Navarrete…) aparece debajo su selector; al quitarla, sus subfiltros se limpian solos.
-import { createContext, useContext, useEffect, useState } from 'react'
+import { createContext, useContext, useEffect, useId, useRef, useState } from 'react'
 import { TAG_LABELS, tagLabel } from '../../shared/labels.js'
 import { isOriginalFor, licenseOf } from '../../shared/license.js'
 import { useLocale } from '../../lib/locale.jsx'
 import ComplementarySelector from './ComplementarySelector.jsx'
 import { useTaxonomy } from './taxonomy.jsx'
 import BadgeBuilder from './BadgeBuilder.jsx'
+import TagManager from './TagManager.jsx'
+import { conditionLabel, conditionValue, isLegacyCondition } from '../../shared/condition.js'
+import { PUBLISHER_LABELS, publisherLabel, publisherLabelKey } from '../../shared/publisherLabel.js'
 import { isBadVideoUrl } from '../../shared/video.js'
 import { isProductCode } from '../../shared/productCode.js'
 import {
@@ -71,12 +74,15 @@ function Accordion({ title, summary, children, testId, defaultOpen = false }) {
 }
 
 const EN_FIELDS = ['title_en', 'extras_en', 'condition_en']
+const hasEnglish = (value) => EN_FIELDS.some((k) => (k !== 'condition_en' || isLegacyCondition(value.condition)) && String(value[k] ?? '').trim())
 
 /** Traducción al inglés: plegada por defecto; abierta si ya hay algo escrito. */
 function EnglishFields({ value, set }) {
   const compact = useContext(CompactContext)
   const inputClass = `vv-input ${compact ? 'vv-input-compact' : ''}`
-  const [open, setOpen] = useState(() => EN_FIELDS.some((k) => String(value[k] ?? '').trim()))
+  const [open, setOpen] = useState(() => hasEnglish(value))
+  // Nuevo y Usado se traducen solos: la traducción del estado solo hace falta con un texto anterior
+  const legacyCondition = isLegacyCondition(value.condition)
   const field = (key, label, props = {}) => (
     <Field label={label} wide hint={props.hint}>
       {props.multiline ? (
@@ -101,10 +107,47 @@ function EnglishFields({ value, set }) {
       <div className="grid gap-3 px-3 pb-3 sm:grid-cols-12">
         <p className="text-xs text-muted sm:col-span-12">Si lo dejas vacío, la tienda en inglés muestra el texto en español.</p>
         {field('title_en', 'Título (EN)', { placeholder: value.title ? `p. ej. ${value.title}` : undefined })}
-        {field('condition_en', 'Estado (EN)', { placeholder: 'Sealed, Complete sticker set…' })}
+        {legacyCondition && field('condition_en', 'Estado (EN)', { placeholder: 'Sealed, Complete sticker set…' })}
         {field('extras_en', 'Incluye (EN)', { multiline: true })}
       </div>
     </details>
+  )
+}
+
+/**
+ * Estado: Sin especificar / Nuevo / Usado. Un texto libre de antes sigue elegido, marcado "(anterior)", y la opción
+ * queda en la lista mientras se edita: se puede volver a él. Móntalo con key={producto.id}.
+ */
+function ConditionSelect({ value, onChange, className }) {
+  const { t } = useLocale()
+  const current = conditionValue(value)
+  const [previous, setPrevious] = useState(null)
+  if (isLegacyCondition(current) && previous !== current) setPrevious(current)
+  return (
+    <select value={current} onChange={(e) => onChange(e.target.value)} className={className}>
+      <option value="">{t('admin.condition.none')}</option>
+      <option value="Nuevo">{t('condition.new')}</option>
+      <option value="Usado">{t('condition.used')}</option>
+      {previous && <option value={previous}>{t('admin.condition.previous', { value: previous })}</option>}
+    </select>
+  )
+}
+
+/** Editorial o Marca: el selector cambia el nombre del dato en la ficha pública; el valor es el mismo campo. */
+function PublisherField({ label, value, onLabel, onValue, inputClass }) {
+  const { t } = useLocale()
+  const compact = useContext(CompactContext)
+  const id = useId()
+  return (
+    <div className="block sm:col-span-5">
+      <label htmlFor={id} className={`block font-bold ${compact ? 'mb-0.5 text-xs' : 'mb-1 text-sm'}`}>{t(publisherLabelKey(label))}</label>
+      <div className="flex gap-2">
+        <select aria-label={t('admin.publisher.type')} value={publisherLabel(label)} onChange={(e) => onLabel(e.target.value)} className={`${inputClass} !w-[112px] shrink-0`}>
+          {PUBLISHER_LABELS.map((v) => <option key={v} value={v}>{t(publisherLabelKey(v))}</option>)}
+        </select>
+        <input id={id} type="text" value={value ?? ''} onChange={(e) => onValue(e.target.value)} className={`${inputClass} min-w-0 flex-1`} />
+      </div>
+    </div>
   )
 }
 
@@ -269,6 +312,15 @@ export default function ProductForm({ value, onChange, errors = [], compact = fa
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value.id, filters])
 
+  // Lo último escrito, para cuando termina una operación del gestor de etiquetas (el dueño puede seguir escribiendo)
+  const latest = useRef(null)
+  latest.current = { value, set }
+  const [managingTags, setManagingTags] = useState(false)
+  const dropTag = (slug) => {
+    const { value: now, set: setNow } = latest.current
+    if ((now.tags ?? []).includes(slug)) setNow({ tags: now.tags.filter((x) => x !== slug) })
+  }
+
   const categories = categoryOptions(taxonomy.categories, value.category)
   const subcategories = subcategoryOptions(taxonomy.categories, taxonomy.subcategories, value.category, value.subcategory_id)
   const extraFilters = filters.filter(isExtraFilter)
@@ -300,11 +352,12 @@ export default function ProductForm({ value, onChange, errors = [], compact = fa
   const retiredLicense = activeLicenses.length && !activeLicenses.some((f) => f.slug === license) ? license : null
   const gap = compact ? 'gap-2' : 'gap-3'
 
-  const tagSummary = [String(value.condition ?? '').trim(), ...tags.map(tagText)].filter(Boolean).join(' · ')
+  const condition = conditionValue(value.condition)
+  const tagSummary = [condition && conditionLabel(t, value, () => condition), ...tags.map(tagText)].filter(Boolean).join(' · ')
   const moreSummary = [
     String(value.extras ?? '').trim() && t('admin.form.hasExtras'),
     (value.complementary_product_ids ?? []).length > 0 && t('admin.form.complementsCount', { n: value.complementary_product_ids.length }),
-    EN_FIELDS.some((k) => String(value[k] ?? '').trim()) && 'EN',
+    hasEnglish(value) && 'EN',
   ].filter(Boolean).join(' · ')
 
   return (
@@ -381,14 +434,20 @@ export default function ProductForm({ value, onChange, errors = [], compact = fa
             ))}
           </select>
         </Field>
-        <Field label={groupNames.get('epoca') ?? 'Época'} span={4}>
+        <Field label={groupNames.get('epoca') ?? 'Época'} span={3}>
           <select value={value.era ?? ''} onChange={(e) => set({ era: e.target.value || null })} className={inputClass}>
             <option value="">Sin definir</option>
             <option value="retro">{eraName('retro', 'Retro')}</option>
             <option value="moderna">{eraName('moderna', 'Moderna')}</option>
           </select>
         </Field>
-        <Field label="Editorial" span={4}>{input('editorial', { type: 'text' })}</Field>
+        <PublisherField
+          label={value.publisher_label}
+          value={value.editorial}
+          onLabel={(publisher_label) => set({ publisher_label })}
+          onValue={(editorial) => set({ editorial })}
+          inputClass={inputClass}
+        />
         <div className="empty:hidden sm:col-span-12">
           <SubfilterPicker parent={licenseRow} filters={filters} value={filterIds} onChange={(ids) => set({ filter_ids: ids })} />
         </div>
@@ -416,7 +475,9 @@ export default function ProductForm({ value, onChange, errors = [], compact = fa
       {value.courtesy && <CourtesyToggle value={value.courtesy} onChange={(courtesy) => set({ courtesy })} inputClass={inputClass} />}
 
       <Accordion title={t('admin.form.tagsState')} summary={tagSummary || t('admin.form.none')} testId="tags-accordion">
-        <Field label="Estado" wide>{input('condition', { type: 'text', placeholder: 'Sellado, Set completo a pegar…' })}</Field>
+        <Field label="Estado" wide>
+          <ConditionSelect key={value.id ?? 'new'} value={value.condition} onChange={(condition) => set({ condition })} className={inputClass} />
+        </Field>
         <fieldset>
           <legend className="mb-1 text-xs font-bold">Etiquetas</legend>
           <div className="flex flex-wrap gap-1.5">
@@ -428,6 +489,17 @@ export default function ProductForm({ value, onChange, errors = [], compact = fa
             })}
           </div>
         </fieldset>
+        {taxonomy.live && (
+          <button
+            type="button"
+            aria-expanded={managingTags}
+            onClick={() => setManagingTags((v) => !v)}
+            className="min-h-[44px] text-sm font-bold text-primary-dark underline"
+          >
+            {t('admin.tags.manage')} {managingTags ? '−' : '+'}
+          </button>
+        )}
+        {managingTags && <TagManager filters={filters} rows={tagRows} reload={taxonomy.reload} onDeleted={dropTag} />}
         {tagRows.filter((f) => tags.includes(f.slug)).map((f) => (
           <SubfilterPicker key={f.id} parent={f} filters={filters} value={filterIds} onChange={(ids) => set({ filter_ids: ids })} />
         ))}

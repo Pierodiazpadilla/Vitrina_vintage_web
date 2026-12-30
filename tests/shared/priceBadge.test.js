@@ -16,7 +16,7 @@ describe('priceBadges: etiquetas bajo el precio', () => {
     const p = { stock: 5, custom_badges: [{ text_es: 'Nuevo', text_en: 'New', variant: 'mint_green' }, { text_es: 'Oferta', text_en: ' ', variant: 'x' }] }
     expect(texts(p)).toEqual(['stock', 'Nuevo', 'Oferta'])
     expect(texts(p, 'en')).toEqual(['stock', 'New', 'Oferta'])
-    expect(priceBadges(p)[2].variant).toBe('teal_solid')
+    expect(priceBadges(p)[2].variant).toBe('mint_green')
     expect(texts({ ...p, show_auto_badge: false })).toEqual(['Nuevo', 'Oferta'])
     expect(texts({ ...p, status: 'sold' })).toEqual([])
   })
@@ -33,10 +33,17 @@ describe('priceBadges: etiquetas bajo el precio', () => {
 
   it('al guardar: descarta vacías, recorta y usa el inglés si falta el español', () => {
     expect(cleanBadges([{ text_es: ' A ' }, { text_es: ' ' }, { text_en: 'B', variant: 'coral_red' }, null])).toEqual([
-      { text_es: 'A', text_en: '', variant: 'teal_solid' },
+      { text_es: 'A', text_en: '', variant: 'mint_green' },
       { text_es: 'B', text_en: 'B', variant: 'coral_red' },
     ])
     expect(cleanBadges([{ text_es: 'x'.repeat(50) }])[0].text_es).toHaveLength(30)
+  })
+
+  it('turquesa se ve y se guarda verde; los otros colores retirados no cambian', () => {
+    const p = { stock: 5, auto_badge_variant: 'teal_solid', custom_badges: [{ text_es: 'A', variant: 'teal_solid' }, { text_es: 'B', variant: 'navy_solid' }] }
+    expect(priceBadges(p).map((b) => b.variant)).toEqual(['mint_green', 'mint_green', 'navy_solid'])
+    expect(cleanBadges(['white_teal', 'amber_red', 'navy_solid', 'amber_soft', 'teal_solid'].map((variant) => ({ text_es: 'x', variant }))).map((b) => b.variant))
+      .toEqual(['white_teal', 'amber_red', 'navy_solid', 'amber_soft', 'mint_green'])
   })
 
   it('"Llega" no se repite', () => {

@@ -2,23 +2,37 @@
 // con vista previa al ancho de una tarjeta en celular.
 import { useId, useState } from 'react'
 import { PriceBadges, Tag } from '../catalog/Badges.jsx'
-import { BADGE_LABEL_MAX, BADGE_VARIANTS, DEFAULT_BADGE_VARIANT, autoBadge, badgeSettings, priceBadges } from '../../shared/priceBadge.js'
+import { ACTIVE_BADGE_VARIANTS, BADGE_LABEL_MAX, DEFAULT_BADGE_VARIANT, autoBadge, badgeSettings, badgeVariant, priceBadges } from '../../shared/priceBadge.js'
 import { useLocale } from '../../lib/locale.jsx'
 
-/** Muestras de color de la paleta fija (radios: se recorren con las flechas). */
-function VariantPicker({ value, onChange, label }) {
+/**
+ * Los 3 colores vigentes (radios: se recorren con las flechas). Si la etiqueta tiene uno que ya no se ofrece, no se
+ * cambia sola: se avisa cuál es y se conserva hasta elegir otro. `byDefault`: nadie lo eligió, es el de la automática.
+ */
+function VariantPicker({ value, onChange, label, byDefault = false }) {
   const { t } = useLocale()
   const name = useId()
+  const retired = !ACTIVE_BADGE_VARIANTS.includes(value)
   return (
-    <div role="radiogroup" aria-label={label} className="flex flex-wrap">
-      {BADGE_VARIANTS.map((v) => (
-        <label key={v} title={t(`admin.badge.variant.${v}`)} className="relative flex h-11 w-11 cursor-pointer items-center justify-center">
-          <input type="radio" name={name} checked={value === v} onChange={() => onChange(v)} aria-label={t(`admin.badge.variant.${v}`)} className="peer sr-only" />
-          <span className="rounded-brand p-[3px] peer-checked:bg-[var(--color-primary)] peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-navy">
-            <Tag variant={v} aria-hidden="true">Aa</Tag>
+    <div className="min-w-0">
+      <div role="radiogroup" aria-label={label} className="flex flex-wrap">
+        {ACTIVE_BADGE_VARIANTS.map((v) => (
+          <label key={v} title={t(`admin.badge.variant.${v}`)} className="relative flex h-11 w-11 cursor-pointer items-center justify-center">
+            <input type="radio" name={name} checked={value === v} onChange={() => onChange(v)} aria-label={t(`admin.badge.variant.${v}`)} className="peer sr-only" />
+            <span className="rounded-brand p-[3px] peer-checked:bg-[var(--color-primary)] peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-navy">
+              <Tag variant={v} aria-hidden="true">Aa</Tag>
+            </span>
+          </label>
+        ))}
+      </div>
+      {retired && (
+        <p className="flex flex-wrap items-center gap-1.5 text-xs text-muted" data-testid="retired-color">
+          <Tag variant={value} aria-hidden="true">Aa</Tag>
+          <span className="min-w-0 flex-1 basis-40">
+            {t(byDefault ? 'admin.badge.defaultColor' : 'admin.badge.retiredColor', { color: t(`admin.badge.variant.${value}`) })}
           </span>
-        </label>
-      ))}
+        </p>
+      )}
     </div>
   )
 }
@@ -46,7 +60,7 @@ function BadgeRow({ badge, n, first, last, inputClass, onChange, onMove, onRemov
         </div>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-x-3">
-        <VariantPicker value={badge.variant ?? DEFAULT_BADGE_VARIANT} onChange={(variant) => onChange({ variant })} label={t('admin.badge.color', { n })} />
+        <VariantPicker value={badgeVariant(badge.variant)} onChange={(variant) => onChange({ variant })} label={t('admin.badge.color', { n })} />
         <button type="button" aria-expanded={english} onClick={() => setEnglish((v) => !v)} className="min-h-[44px] text-xs font-bold text-primary-dark underline">
           {t('admin.badge.english')} {english ? '−' : '+'}
         </button>
@@ -71,7 +85,7 @@ let nextKey = 0
 /** Móntalo con key={producto.id}: las claves de las filas son de un solo producto. */
 export default function BadgeBuilder({ value, set, inputClass }) {
   const { t } = useLocale()
-  const { badges, showAuto, forcePreorder } = badgeSettings(value)
+  const { badges, showAuto, autoVariant, forcePreorder } = badgeSettings(value)
   // Clave estable por fila: al subir o bajar, el foco y el "Inglés" abierto siguen a su etiqueta.
   const [keys, setKeys] = useState(() => badges.map(() => ++nextKey))
   const preview = { ...value, status: 'published' }
@@ -116,7 +130,7 @@ export default function BadgeBuilder({ value, set, inputClass }) {
             {t('admin.badge.showAuto')}
           </label>
           {showAuto && (automatic
-            ? <VariantPicker value={automatic.variant} onChange={(v) => save({ auto_badge_variant: v })} label={t('admin.badge.autoColor')} />
+            ? <VariantPicker value={automatic.variant} byDefault={!autoVariant} onChange={(v) => save({ auto_badge_variant: v })} label={t('admin.badge.autoColor')} />
             : <p className="text-xs text-muted">{t('admin.badge.autoNone')}</p>)}
         </div>
         <div data-testid="badge-preview">

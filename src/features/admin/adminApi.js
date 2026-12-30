@@ -8,6 +8,7 @@ import { parseRate } from '../../shared/currency.js'
 import { parseDhlForm, parseUsd } from '../../shared/dhl.js'
 import { parseDhlParams } from '../../shared/dhlMargin.js'
 import { DHL_ZONES } from '../../shared/orderTotals.js'
+import { publisherLabel } from '../../shared/publisherLabel.js'
 import { categoryImageError, categoryImagePath } from '../../shared/categoryImage.js'
 import { readHead } from './imageProbe.js'
 import { courtesyForm, courtesyPatch, isOwnCourtesyImage, parseCourtesyMin, toCourtesyPatch } from '../../shared/courtesies.js'
@@ -60,7 +61,7 @@ export const EDITABLE = [
   'tags', 'variants', 'editorial', 'year', 'weight', 'extras', 'stock', 'is_preorder', 'preorder_eta', 'images', 'image_url',
   'featured_rank', 'file_hashes', 'title_en', 'extras_en', 'condition_en', 'complementary_product_ids',
   'subcategory_id', 'filter_ids', 'product_type', 'is_most_requested', 'badge_mode', 'badge_label', 'badge_label_en',
-  'custom_badges', 'show_auto_badge', 'auto_badge_variant', 'is_in_promo', 'video_url',
+  'custom_badges', 'show_auto_badge', 'auto_badge_variant', 'is_in_promo', 'video_url', 'publisher_label',
 ]
 
 /** Columnas editables de un banner. */
@@ -121,6 +122,7 @@ export function toPatch(form) {
   if ('product_type' in patch) patch.product_type = PRODUCT_TYPES.includes(patch.product_type) ? patch.product_type : DEFAULT_PRODUCT_TYPE
   if ('is_most_requested' in patch) patch.is_most_requested = !!patch.is_most_requested
   if ('is_in_promo' in patch) patch.is_in_promo = !!patch.is_in_promo
+  if ('publisher_label' in patch) patch.publisher_label = publisherLabel(patch.publisher_label)
   if ('badge_mode' in patch) {
     patch.badge_mode = BADGE_MODES.includes(patch.badge_mode) ? patch.badge_mode : 'auto'
   }

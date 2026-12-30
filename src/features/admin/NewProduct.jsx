@@ -39,9 +39,10 @@ export function formFromOcr(reads, md5s) {
     is_original: parsed.isOriginalHint ?? licenseFromText(raw),
     license_type: licenseFromBool(parsed.isOriginalHint ?? licenseFromText(raw)),
     era: null,
-    condition: parsed.condition ?? '',
+    condition: '', // Nuevo o Usado se elige a mano; lo que lee el OCR ("Sellado", "Set a pegar"…) ya va en las etiquetas
     tags: parsed.tags ?? [],
     editorial: parsed.editorial ?? '',
+    publisher_label: 'editorial',
     year: parsed.year ?? '',
     weight: '',
     video_url: '',
