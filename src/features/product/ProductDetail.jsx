@@ -15,7 +15,9 @@ import { categoryLabel } from '../../shared/labels.js'
 import { useCategoryList } from '../../lib/categories.js'
 import { useFilterGroup, useLicenseFilters } from '../../lib/filterPanel.js'
 import { licenseOf } from '../../shared/license.js'
-import { conditionLabel } from '../../shared/condition.js'
+import { useConditions } from '../../lib/conditions.js'
+import { conditionLabel, conditionName } from '../../shared/condition.js'
+import { originName } from '../../shared/originCountries.js'
 import { publisherLabelKey } from '../../shared/publisherLabel.js'
 import { licenseName, taxonName } from '../../shared/taxonomy.js'
 import { productHead } from '../../shared/seo.js'
@@ -79,7 +81,8 @@ export default function ProductDetail({ product, modal = false, titleId, onLeave
   const licenses = useLicenseFilters()
   const licenseGroup = useFilterGroup('license')
   const title = text(product, 'title')
-  useHead(productHead(product, title))
+  const conditions = useConditions()
+  useHead(productHead({ ...product, condition: conditionName(product.condition, conditions) }, title))
   const Title = modal ? 'h2' : 'h1'
   const multi = hasVariants(product)
   const needsVariant = multi && !variant
@@ -93,9 +96,10 @@ export default function ProductDetail({ product, modal = false, titleId, onLeave
     [t('fact.category'), product.category ? categoryLabel(t, product.category, categories, lang) : null],
     [taxonName(licenseGroup, lang) || t('fact.license'), license ? licenseName(t, license, licenses, lang) : null],
     [t(publisherLabelKey(product.publisher_label)), product.editorial],
+    [t('fact.origin'), originName(product.origin_country, lang)],
     [t('fact.year'), product.year],
     [t('fact.weight'), product.weight],
-    [t('fact.condition'), conditionLabel(t, product, text)],
+    [t('fact.condition'), conditionLabel(product, conditions, lang, text)],
     [t('fact.eta'), product.is_preorder ? product.preorder_eta : null],
   ].filter(([, v]) => v != null && v !== '')
 

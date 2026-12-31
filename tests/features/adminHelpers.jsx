@@ -67,6 +67,10 @@ export const TAXONOMY = {
     { id: 's-ella', category_id: 'c-va', slug: 'para-ella', name_es: 'Para ella', name_en: 'For her', sort_order: 10, is_active: true },
     { id: 's-mus', category_id: 'c-va', slug: 'musical', name_es: 'Musical', name_en: 'Music', sort_order: 20, is_active: true },
   ],
+  conditions: [
+    { id: 'co-nuevo', slug: 'nuevo', name_es: 'Nuevo', name_en: 'New', sort_order: 10 },
+    { id: 'co-usado', slug: 'usado', name_es: 'Usado', name_en: 'Used', sort_order: 20 },
+  ],
   groups: [
     { id: 'g-cat', slug: 'categoria', name_es: 'Categoría', name_en: 'Category', source: 'category', is_system: true, sort_order: 10, in_panel: true },
     { id: 'g-lic', slug: 'licencia', name_es: 'Licencia (¿Original?)', name_en: 'License', source: 'license', is_system: true, sort_order: 20, in_panel: true },

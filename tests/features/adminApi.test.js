@@ -353,11 +353,33 @@ describe('adminApi — taxonomía, metadatos de producto y apariencia', () => {
     expect(toPatch({ product_type: 'pirata' }).product_type).toBe('album')
   })
 
-  it('listTaxonomy trae las cuatro tablas ordenadas', async () => {
+  it('listTaxonomy trae las cinco tablas ordenadas', async () => {
     const { client, calls, op } = fakeClient({ data: [], error: null })
-    expect(await createAdminApi(client).listTaxonomy()).toEqual({ categories: [], subcategories: [], filters: [], groups: [] })
-    expect(calls.map((c) => c.table)).toEqual(['categories', 'subcategories', 'catalog_filters', 'filter_groups'])
+    expect(await createAdminApi(client).listTaxonomy()).toEqual({ categories: [], subcategories: [], filters: [], groups: [], conditions: [] })
+    expect(calls.map((c) => c.table)).toEqual(['categories', 'subcategories', 'catalog_filters', 'filter_groups', 'product_conditions'])
     expect(op(calls[0], 'order')).toEqual(['order', 'sort_order', { ascending: true }])
+  })
+
+  it('sin la tabla de estados (migración pendiente), el resto de la taxonomía se lee igual', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const { client } = fakeClient((q) => (q.table === 'product_conditions' ? { data: null, error: { code: 'PGRST205', message: 'no existe' } } : { data: [], error: null }))
+    expect(await createAdminApi(client).listTaxonomy()).toEqual({ categories: [], subcategories: [], filters: [], groups: [], conditions: undefined })
+    expect(warn).toHaveBeenCalled()
+  })
+
+  it('estados: van a product_conditions; el slug no viaja al renombrar y el motivo de la base se muestra tal cual', async () => {
+    const { client, calls, op } = fakeClient({ data: {}, error: null })
+    const api = createAdminApi(client)
+    await api.createTaxon('condition', { name_es: ' Como nuevo ', name_en: 'Like new', sort_order: 30 })
+    expect(calls[0].table).toBe('product_conditions')
+    expect(op(calls[0], 'insert')[1]).toEqual({ name_es: 'Como nuevo', name_en: 'Like new', slug: 'como-nuevo', sort_order: 30 })
+    await api.updateTaxon('condition', 'c1', { slug: 'nuevo', name_es: 'Nuevo de fábrica', sort_order: 10 })
+    expect(op(calls[1], 'update')[1]).toEqual({ name_es: 'Nuevo de fábrica', name_en: null, sort_order: 10 })
+    const message = '«Nuevo» está en uso en 92 producto(s): elige otro estado en ellos antes de eliminarlo.'
+    const used = fakeClient({ data: null, error: { code: '23503', message } })
+    await expect(createAdminApi(used.client).deleteTaxon('condition', 'c1')).rejects.toThrow(message)
+    const dup = fakeClient({ data: null, error: { code: '23505', message: 'dup' } })
+    await expect(createAdminApi(dup.client).createTaxon('condition', { name_es: 'Nuevo' })).rejects.toThrow('Ya existe un estado con ese nombre.')
   })
 
   it('createTaxon valida (claves de i18n) antes de tocar la base y genera el slug del nombre', async () => {

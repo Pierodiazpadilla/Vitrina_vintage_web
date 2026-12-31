@@ -1,16 +1,19 @@
-// "Gestionar etiquetas", dentro del formulario del producto: crea, renombra y elimina las mismas opciones del grupo
-// "Estado" del Panel de filtros (catalog_filters). No hay otra lista: lo que se cambia aquí se ve en ese panel y en la tienda.
+// "Gestionar etiquetas" y "Gestionar estados", dentro del formulario del producto: crear, renombrar y eliminar.
+//   TagManager: las opciones del grupo "Estado" del Panel de filtros (catalog_filters), que en el producto son las Etiquetas.
+//   ConditionManager: las opciones del selector Estado (product_conditions: Nuevo, Usado…).
 // Los productos guardan el slug, que nunca cambia: renombrar llega a todos sin tocar ninguno.
 // No es un <form> y sus teclas no salen de aquí: Enter en la revisión rápida aprueba y publica.
 import { useEffect, useId, useState } from 'react'
 import { useLocale } from '../../lib/locale.jsx'
+import { notifyTaxonomyChanged } from '../../lib/taxonomyRefresh.js'
+import { findCondition, newConditionSlug } from '../../shared/condition.js'
 import { parseTaxonForm } from '../../shared/taxonomy.js'
 import { useAdminApi } from './adminApi.js'
 
 const button = 'vv-btn vv-btn-ghost min-h-[44px] px-3 text-sm'
 const EMPTY = { name_es: '', name_en: '' }
 
-function TagFields({ initial = EMPTY, label, submitText, busy, onSubmit, onCancel }) {
+function OptionFields({ initial = EMPTY, label, submitText, busy, onSubmit, onCancel }) {
   const { t } = useLocale()
   const id = useId()
   const [form, setForm] = useState(initial)
@@ -47,10 +50,12 @@ function TagFields({ initial = EMPTY, label, submitText, busy, onSubmit, onCance
 }
 
 /**
- * @param {{ filters: object[], rows: object[], reload: () => Promise<void>, onDeleted: (slug: string) => void }} props
- *   filters: todos los del gestor; rows: las etiquetas (opciones principales de "estado"), en orden.
+ * @param {object} props
+ *   kind: tipo de registro (createTaxon, updateTaxon…); texts: prefijo de sus textos; testId: prefijo de data-testid
+ *   rows: las opciones, en orden; isUsed(producto, fila); blockedBy(fila): otro motivo para no eliminar, o null
+ *   newFields(nombres): lo que lleva una opción nueva además del nombre y el orden
  */
-export default function TagManager({ filters, rows, reload, onDeleted }) {
+function OptionManager({ kind, texts, testId, rows, isUsed, blockedBy, newFields, reload, onDeleted }) {
   const api = useAdminApi()
   const { t } = useLocale()
   const [usage, setUsage] = useState(null)
@@ -73,6 +78,7 @@ export default function TagManager({ filters, rows, reload, onDeleted }) {
     try {
       await action()
       await reload()
+      notifyTaxonomyChanged()
       setNotice(done)
       return true
     } catch (e) {
@@ -84,7 +90,7 @@ export default function TagManager({ filters, rows, reload, onDeleted }) {
   }
 
   const save = (form, action, done) => {
-    const parsed = parseTaxonForm('filter', form)
+    const parsed = parseTaxonForm(kind, form)
     if (!parsed.ok) {
       setNotice(null)
       setErrors(parsed.errors)
@@ -96,17 +102,15 @@ export default function TagManager({ filters, rows, reload, onDeleted }) {
   const create = (names) => {
     const form = {
       ...names,
-      filter_group: 'estado',
-      parent_id: null,
-      in_panel: true,
+      ...newFields?.(names),
       sort_order: Math.max(0, ...rows.map((r) => Number(r.sort_order) || 0)) + 10,
     }
-    return save(form, () => api.createTaxon('filter', form), t('admin.taxonomy.created', { name: names.name_es.trim() }))
+    return save(form, () => api.createTaxon(kind, form), t('admin.taxonomy.created', { name: names.name_es.trim() }))
   }
 
   const rename = async (row, names) => {
     const form = { ...row, ...names }
-    const ok = await save(form, () => api.updateTaxon('filter', row.id, form), t('admin.taxonomy.saved', { name: names.name_es.trim() }))
+    const ok = await save(form, () => api.updateTaxon(kind, row.id, form), t('admin.taxonomy.saved', { name: names.name_es.trim() }))
     if (ok) setEditing(null)
     return ok
   }
@@ -114,29 +118,28 @@ export default function TagManager({ filters, rows, reload, onDeleted }) {
   const remove = (row) => {
     if (!window.confirm(t('admin.taxonomy.confirmDelete', { name: row.name_es }))) return
     run(async () => {
-      await api.deleteTaxon('filter', row.id)
+      await api.deleteTaxon(kind, row.id)
       onDeleted(row.slug)
     }, t('admin.taxonomy.deleted', { name: row.name_es }))
   }
 
   return (
     <section
-      aria-label={t('admin.tags.manage')}
+      aria-label={t(`${texts}.manage`)}
       onKeyDown={(e) => e.stopPropagation()}
       className="space-y-3 rounded-brand bg-surface p-3"
       style={{ border: 'var(--border-hard)' }}
-      data-testid="tag-manager"
+      data-testid={`${testId}-manager`}
     >
-      <p className="text-xs text-muted">{t('admin.tags.hint')}</p>
+      <p className="text-xs text-muted">{t(`${texts}.hint`)}</p>
       <ul className="space-y-2">
         {rows.map((row) => {
-          const used = usage?.filter((p) => (p.tags ?? []).includes(row.slug) || (p.filter_ids ?? []).includes(row.id)).length
-          const hasChildren = filters.some((f) => f.parent_id === row.id)
-          const blocked = used > 0 ? t('admin.tags.inUse', { n: used }) : hasChildren ? t('admin.tags.hasChildren') : null
+          const used = usage?.filter((p) => isUsed(p, row)).length
+          const blocked = used > 0 ? t(`${texts}.inUse`, { n: used }) : blockedBy?.(row) ?? null
           return (
-            <li key={row.id} data-testid={`tag-row-${row.slug}`} className="space-y-1 pb-2" style={{ borderBottom: 'var(--border-hard)' }}>
+            <li key={row.id} data-testid={`${testId}-row-${row.slug}`} className="space-y-1 pb-2" style={{ borderBottom: 'var(--border-hard)' }}>
               {editing === row.id ? (
-                <TagFields
+                <OptionFields
                   initial={{ name_es: row.name_es, name_en: row.name_en ?? '' }}
                   label={`${t('admin.tags.rename')} ${row.name_es}`}
                   submitText={t('admin.taxonomy.save')}
@@ -159,19 +162,19 @@ export default function TagManager({ filters, rows, reload, onDeleted }) {
                     disabled={busy || used == null || !!blocked}
                     onClick={() => remove(row)}
                     aria-label={`${t('admin.taxonomy.delete')} ${row.name_es}`}
-                    aria-describedby={blocked ? `tag-blocked-${row.id}` : undefined}
+                    aria-describedby={blocked ? `${testId}-blocked-${row.id}` : undefined}
                     className={button}
                   >
                     {t('admin.taxonomy.delete')}
                   </button>
                 </div>
               )}
-              {blocked && <p id={`tag-blocked-${row.id}`} className="text-xs text-muted">{blocked}</p>}
+              {blocked && <p id={`${testId}-blocked-${row.id}`} className="text-xs text-muted">{blocked}</p>}
             </li>
           )
         })}
       </ul>
-      <TagFields label={t('admin.tags.new')} submitText={t('admin.tags.create')} busy={busy} onSubmit={create} />
+      <OptionFields label={t(`${texts}.new`)} submitText={t(`${texts}.create`)} busy={busy} onSubmit={create} />
       {errors.length > 0 && (
         <ul role="alert" className="rounded-brand bg-[var(--color-accent-tint)] p-2 text-sm font-bold" style={{ border: 'var(--border-hard)' }}>
           {errors.map((e) => <li key={e}>{t(e, null, e)}</li>)}
@@ -179,5 +182,35 @@ export default function TagManager({ filters, rows, reload, onDeleted }) {
       )}
       <p role="status" className="text-sm font-bold empty:hidden">{notice}</p>
     </section>
+  )
+}
+
+/** filters: todos los del gestor; rows: las etiquetas (opciones principales de "estado"), en orden. */
+export function TagManager({ filters, ...props }) {
+  const { t } = useLocale()
+  return (
+    <OptionManager
+      {...props}
+      kind="filter"
+      texts="admin.tags"
+      testId="tag"
+      isUsed={(p, row) => (p.tags ?? []).includes(row.slug) || (p.filter_ids ?? []).includes(row.id)}
+      blockedBy={(row) => (filters.some((f) => f.parent_id === row.id) ? t('admin.tags.hasChildren') : null)}
+      newFields={() => ({ filter_group: 'estado', parent_id: null, in_panel: true })}
+    />
+  )
+}
+
+/** rows: las opciones de Estado. "NUEVO" y los demás textos equivalentes a una opción cuentan como uso. */
+export function ConditionManager(props) {
+  return (
+    <OptionManager
+      {...props}
+      kind="condition"
+      texts="admin.conditions"
+      testId="condition"
+      isUsed={(p, row) => findCondition(p.condition, props.rows)?.slug === row.slug}
+      newFields={({ name_es }) => ({ slug: newConditionSlug(name_es, props.rows) })}
+    />
   )
 }

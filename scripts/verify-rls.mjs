@@ -157,18 +157,19 @@ async function checkDhlWrites(client, who) {
 await checkDhlWrites(supabase, 'anon')
 
 // ─────────────── Fase 1: taxonomía (categories, subcategories, catalog_filters) y apariencia ───────────────
-const TAXONOMY_TABLES = ['categories', 'subcategories', 'catalog_filters', 'filter_groups']
+const TAXONOMY_TABLES = ['categories', 'subcategories', 'catalog_filters', 'filter_groups', 'product_conditions']
 const taxonomyRows = {
   categories: { name_es: 'rls', slug: 'rls-test' },
   subcategories: { category_id: '00000000-0000-0000-0000-000000000000', name_es: 'rls', slug: 'rls-test' },
   // un grupo que existe: con uno inventado fallaría la clave foránea y taparía un hueco en la RLS
   catalog_filters: { name_es: 'rls', slug: 'rls-test', filter_group: 'estado' },
   filter_groups: { name_es: 'rls', slug: 'rls-test' },
+  product_conditions: { name_es: 'rls', slug: 'rls-test' },
 }
 /** Lectura pública solo de activos; insertar, editar y borrar exclusivo de is_admin(). */
 async function checkTaxonomy(client, who) {
   for (const table of TAXONOMY_TABLES) {
-    if (table !== 'filter_groups') { // los grupos no tienen is_active: los ocultos se leen (nombres de la ficha)
+    if (!['filter_groups', 'product_conditions'].includes(table)) { // sin is_active: se leen todos (nombres de la ficha)
       const hidden = await client.from(table).select('id').eq('is_active', false)
       if (!blocked(hidden)) failures.push(`${who} ve ${hidden.data.length} registros inactivos de ${table}`)
     }
@@ -204,6 +205,13 @@ else {
     failures.push('hay subfiltros fuera de los 3 niveles o en otro grupo')
   }
 }
+// Estado y Procedencia: la tienda lee las opciones y el país; nadie más que el administrador los cambia
+const conditions = await supabase.from('product_conditions').select('slug, name_es, name_en')
+if (conditions.error) failures.push(`la tienda no puede leer product_conditions: ${conditions.error.message}`)
+const origins = await supabase.from('products').select('code, origin_country').limit(1)
+if (origins.error) failures.push(`la tienda no puede leer products.origin_country: ${origins.error.message}`)
+const conditionSlug = await supabase.rpc('condition_slug', { p_value: 'x' })
+if (!conditionSlug.error) failures.push('anon pudo ejecutar condition_slug')
 const usageRpc = await supabase.rpc('catalog_filter_usage', { p_filter: null })
 if (!usageRpc.error) failures.push('anon pudo ejecutar catalog_filter_usage')
 

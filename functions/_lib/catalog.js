@@ -1,9 +1,11 @@
 // Lectura del catálogo público desde las Pages Functions: REST de Supabase con la clave anónima (misma RLS que la
 // tienda: solo published/sold). Devuelve null si falta una variable o algo falla; nunca lanza.
+import { conditionName } from '../../src/shared/condition.js'
+
 const TIMEOUT_MS = 4000
 const PAGE = 1000
 
-async function get(env, query) {
+async function get(env, query, table = 'products') {
   const base = String(env?.VITE_SUPABASE_URL ?? '').replace(/\/+$/, '')
   const key = env?.VITE_SUPABASE_ANON_KEY
   if (!base || !key) {
@@ -11,7 +13,7 @@ async function get(env, query) {
     return null
   }
   try {
-    const res = await fetch(`${base}/rest/v1/products?${query}`, {
+    const res = await fetch(`${base}/rest/v1/${table}?${query}`, {
       headers: { apikey: key, Authorization: `Bearer ${key}`, Accept: 'application/json' },
       signal: AbortSignal.timeout(TIMEOUT_MS),
     })
@@ -20,7 +22,7 @@ async function get(env, query) {
     if (!Array.isArray(rows)) throw new Error('respuesta inesperada')
     return rows
   } catch (e) {
-    console.warn(`functions: no se pudo leer el catálogo (${e.message})`)
+    console.warn(`functions: no se pudo leer ${table} (${e.message})`)
     return null
   }
 }
@@ -42,6 +44,12 @@ const COLUMNS = 'code,title,price,discount_percent,variants,condition,editorial,
 export async function productByCode(env, code) {
   const wanted = String(code ?? '').trim().toUpperCase()
   if (!wanted || wanted.length > 80) return null
-  const rows = await get(env, `select=${COLUMNS}&code=eq.${encodeURIComponent(wanted)}&status=in.(published,sold)&limit=1`)
-  return rows?.[0] ?? null
+  const [rows, conditions] = await Promise.all([
+    get(env, `select=${COLUMNS}&code=eq.${encodeURIComponent(wanted)}&status=in.(published,sold)&limit=1`),
+    get(env, 'select=slug,name_es', 'product_conditions'),
+  ])
+  const product = rows?.[0]
+  if (!product) return null
+  // products.condition guarda el código de la opción ("como-nuevo"): en los metadatos va su nombre
+  return { ...product, condition: conditionName(product.condition, conditions ?? undefined) || null }
 }

@@ -22,7 +22,7 @@ export const DEFAULT_MASCOT_VARIANT = 'christmas'
 export const NEW_GROUP_SOURCES = ['custom', 'year', 'price']
 
 /** Tablas por tipo de registro del gestor de taxonomía. */
-export const TAXON_TABLES = { category: 'categories', subcategory: 'subcategories', filter: 'catalog_filters', group: 'filter_groups' }
+export const TAXON_TABLES = { category: 'categories', subcategory: 'subcategories', filter: 'catalog_filters', group: 'filter_groups', condition: 'product_conditions' }
 
 const SLUG_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/
 
@@ -34,10 +34,10 @@ export function slugify(value) {
 export const isSlug = (s) => SLUG_RE.test(String(s ?? ''))
 
 /**
- * Valida el formulario de una categoría, subcategoría, filtro o grupo de filtros.
+ * Valida el formulario de una categoría, subcategoría, filtro, grupo de filtros o estado del producto.
  * Filtro: `parent_id` + `parent_slug` lo hacen subfiltro (su slug automático lleva el del padre, para poder repetir
  * "Otros" en varias opciones); con `ranged`, range_min / range_max (vacío = extremo abierto).
- * @param {'category'|'subcategory'|'filter'|'group'} kind
+ * @param {'category'|'subcategory'|'filter'|'group'|'condition'} kind
  * @returns {{ ok: true, value: object } | { ok: false, errors: string[] }}  (errores: claves de i18n)
  */
 export function parseTaxonForm(kind, form = {}) {
@@ -78,8 +78,8 @@ export function parseTaxonForm(kind, form = {}) {
       Object.assign(value, { range_min: min, range_max: max })
     }
   }
+  if (kind === 'group' || kind === 'condition') delete value.is_active
   if (kind === 'group') {
-    delete value.is_active
     value.source = NEW_GROUP_SOURCES.includes(form.source) ? form.source : 'custom'
     value.in_panel = form.in_panel === undefined ? true : !!form.in_panel
   }

@@ -11,8 +11,9 @@ import { useLocale } from '../../lib/locale.jsx'
 import ComplementarySelector from './ComplementarySelector.jsx'
 import { useTaxonomy } from './taxonomy.jsx'
 import BadgeBuilder from './BadgeBuilder.jsx'
-import TagManager from './TagManager.jsx'
-import { conditionLabel, conditionValue, isLegacyCondition } from '../../shared/condition.js'
+import { ConditionManager, TagManager } from './OptionManager.jsx'
+import { DEFAULT_CONDITIONS, conditionName, conditionValue, isLegacyCondition } from '../../shared/condition.js'
+import { FREQUENT_ORIGINS, originCode, originCountries, originName } from '../../shared/originCountries.js'
 import { PUBLISHER_LABELS, publisherLabel, publisherLabelKey } from '../../shared/publisherLabel.js'
 import { isBadVideoUrl } from '../../shared/video.js'
 import { isProductCode } from '../../shared/productCode.js'
@@ -37,7 +38,7 @@ export const warningLabel = (w) => WARNING_LABELS[w] ?? w
 const CompactContext = createContext(false)
 
 // Clases completas (Tailwind no ve clases armadas con plantillas).
-const SPAN = { 2: 'sm:col-span-2', 3: 'sm:col-span-3', 4: 'sm:col-span-4', 6: 'sm:col-span-6', 8: 'sm:col-span-8', 12: 'sm:col-span-12' }
+const SPAN = { 2: 'sm:col-span-2', 3: 'sm:col-span-3', 4: 'sm:col-span-4', 6: 'sm:col-span-6', 7: 'sm:col-span-7', 8: 'sm:col-span-8', 12: 'sm:col-span-12' }
 
 /** span: columnas que ocupa en la grilla de 12 (3 = un cuarto, 4 = un tercio, 6 = mitad, 12 = toda la fila). */
 function Field({ label, children, span = 6, wide = false, hint, className = '' }) {
@@ -74,15 +75,15 @@ function Accordion({ title, summary, children, testId, defaultOpen = false }) {
 }
 
 const EN_FIELDS = ['title_en', 'extras_en', 'condition_en']
-const hasEnglish = (value) => EN_FIELDS.some((k) => (k !== 'condition_en' || isLegacyCondition(value.condition)) && String(value[k] ?? '').trim())
+const hasEnglish = (value, conditions) => EN_FIELDS.some((k) => (k !== 'condition_en' || isLegacyCondition(value.condition, conditions)) && String(value[k] ?? '').trim())
 
 /** Traducción al inglés: plegada por defecto; abierta si ya hay algo escrito. */
-function EnglishFields({ value, set }) {
+function EnglishFields({ value, set, conditions }) {
   const compact = useContext(CompactContext)
   const inputClass = `vv-input ${compact ? 'vv-input-compact' : ''}`
-  const [open, setOpen] = useState(() => hasEnglish(value))
-  // Nuevo y Usado se traducen solos: la traducción del estado solo hace falta con un texto anterior
-  const legacyCondition = isLegacyCondition(value.condition)
+  const [open, setOpen] = useState(() => hasEnglish(value, conditions))
+  // Las opciones de Estado llevan su propia traducción: esta solo hace falta con un texto anterior
+  const legacyCondition = isLegacyCondition(value.condition, conditions)
   const field = (key, label, props = {}) => (
     <Field label={label} wide hint={props.hint}>
       {props.multiline ? (
@@ -115,20 +116,32 @@ function EnglishFields({ value, set }) {
 }
 
 /**
- * Estado: Sin especificar / Nuevo / Usado. Un texto libre de antes sigue elegido, marcado "(anterior)", y la opción
- * queda en la lista mientras se edita: se puede volver a él. Móntalo con key={producto.id}.
+ * Estado: Sin especificar y las opciones de "Gestionar estados". Un texto libre de antes sigue elegido, marcado
+ * "(anterior)", y la opción queda en la lista mientras se edita: se puede volver a él. Móntalo con key={producto.id}.
  */
-function ConditionSelect({ value, onChange, className }) {
-  const { t } = useLocale()
-  const current = conditionValue(value)
+function ConditionSelect({ value, rows, onChange, className }) {
+  const { t, lang } = useLocale()
+  const current = conditionValue(value, rows)
   const [previous, setPrevious] = useState(null)
-  if (isLegacyCondition(current) && previous !== current) setPrevious(current)
+  if (isLegacyCondition(current, rows) && previous !== current) setPrevious(current)
   return (
     <select value={current} onChange={(e) => onChange(e.target.value)} className={className}>
       <option value="">{t('admin.condition.none')}</option>
-      <option value="Nuevo">{t('condition.new')}</option>
-      <option value="Usado">{t('condition.used')}</option>
-      {previous && <option value={previous}>{t('admin.condition.previous', { value: previous })}</option>}
+      {rows.map((r) => <option key={r.slug} value={r.slug}>{taxonName(r, lang)}</option>)}
+      {previous && isLegacyCondition(previous, rows) && <option value={previous}>{t('admin.condition.previous', { value: previous })}</option>}
+    </select>
+  )
+}
+
+/** Procedencia: los países más usados arriba y luego todos, en orden alfabético. Guarda el código ISO ("PE"). */
+function OriginSelect({ value, onChange, className }) {
+  const { t, lang } = useLocale()
+  const option = (code, name) => <option key={code} value={code}>{name}</option>
+  return (
+    <select value={originCode(value) ?? ''} onChange={(e) => onChange(e.target.value || null)} className={className}>
+      <option value="">{t('admin.origin.none')}</option>
+      <optgroup label={t('admin.origin.frequent')}>{FREQUENT_ORIGINS.map((code) => option(code, originName(code, lang)))}</optgroup>
+      <optgroup label={t('admin.origin.all')}>{originCountries(lang).map((c) => option(c.code, c.name))}</optgroup>
     </select>
   )
 }
@@ -148,6 +161,15 @@ function PublisherField({ label, value, onLabel, onValue, inputClass }) {
         <input id={id} type="text" value={value ?? ''} onChange={(e) => onValue(e.target.value)} className={`${inputClass} min-w-0 flex-1`} />
       </div>
     </div>
+  )
+}
+
+/** "Gestionar etiquetas +" / "Gestionar estados +": abre o cierra su panel. */
+function ManageToggle({ open, onToggle, children }) {
+  return (
+    <button type="button" aria-expanded={open} onClick={onToggle} className="block min-h-[44px] text-sm font-bold text-primary-dark underline">
+      {children} {open ? '−' : '+'}
+    </button>
   )
 }
 
@@ -321,6 +343,14 @@ export default function ProductForm({ value, onChange, errors = [], compact = fa
     if ((now.tags ?? []).includes(slug)) setNow({ tags: now.tags.filter((x) => x !== slug) })
   }
 
+  const conditions = taxonomy.conditions ?? DEFAULT_CONDITIONS
+  const [managingConditions, setManagingConditions] = useState(false)
+  // Solo se puede eliminar una opción sin productos: aquí únicamente puede quedar elegida sin guardar
+  const dropCondition = (slug) => {
+    const { value: now, set: setNow } = latest.current
+    if (conditionValue(now.condition, conditions) === slug) setNow({ condition: '' })
+  }
+
   const categories = categoryOptions(taxonomy.categories, value.category)
   const subcategories = subcategoryOptions(taxonomy.categories, taxonomy.subcategories, value.category, value.subcategory_id)
   const extraFilters = filters.filter(isExtraFilter)
@@ -352,12 +382,11 @@ export default function ProductForm({ value, onChange, errors = [], compact = fa
   const retiredLicense = activeLicenses.length && !activeLicenses.some((f) => f.slug === license) ? license : null
   const gap = compact ? 'gap-2' : 'gap-3'
 
-  const condition = conditionValue(value.condition)
-  const tagSummary = [condition && conditionLabel(t, value, () => condition), ...tags.map(tagText)].filter(Boolean).join(' · ')
+  const tagSummary = [conditionName(value.condition, conditions, lang), ...tags.map(tagText)].filter(Boolean).join(' · ')
   const moreSummary = [
     String(value.extras ?? '').trim() && t('admin.form.hasExtras'),
     (value.complementary_product_ids ?? []).length > 0 && t('admin.form.complementsCount', { n: value.complementary_product_ids.length }),
-    hasEnglish(value) && 'EN',
+    hasEnglish(value, conditions) && 'EN',
   ].filter(Boolean).join(' · ')
 
   return (
@@ -415,7 +444,7 @@ export default function ProductForm({ value, onChange, errors = [], compact = fa
         <Field label="Año" span={2}>{input('year', { type: 'number', className: 'font-mono' })}</Field>
         <Field label="Peso" span={3}>{input('weight', { type: 'text', placeholder: '350 g', className: 'font-mono' })}</Field>
 
-        {/* Fila 4: licencia, época, editorial */}
+        {/* Fila 4: licencia, época, procedencia; luego los subfiltros de la licencia; fila 5: editorial y video */}
         <Field label={groupNames.get('licencia') ?? t('admin.license.label')} span={4}>
           <select
             value={license}
@@ -434,13 +463,19 @@ export default function ProductForm({ value, onChange, errors = [], compact = fa
             ))}
           </select>
         </Field>
-        <Field label={groupNames.get('epoca') ?? 'Época'} span={3}>
+        <Field label={groupNames.get('epoca') ?? 'Época'} span={4}>
           <select value={value.era ?? ''} onChange={(e) => set({ era: e.target.value || null })} className={inputClass}>
             <option value="">Sin definir</option>
             <option value="retro">{eraName('retro', 'Retro')}</option>
             <option value="moderna">{eraName('moderna', 'Moderna')}</option>
           </select>
         </Field>
+        <Field label={t('fact.origin')} span={4}>
+          <OriginSelect value={value.origin_country} onChange={(origin_country) => set({ origin_country })} className={inputClass} />
+        </Field>
+        <div className="empty:hidden sm:col-span-12">
+          <SubfilterPicker parent={licenseRow} filters={filters} value={filterIds} onChange={(ids) => set({ filter_ids: ids })} />
+        </div>
         <PublisherField
           label={value.publisher_label}
           value={value.editorial}
@@ -448,13 +483,9 @@ export default function ProductForm({ value, onChange, errors = [], compact = fa
           onValue={(editorial) => set({ editorial })}
           inputClass={inputClass}
         />
-        <div className="empty:hidden sm:col-span-12">
-          <SubfilterPicker parent={licenseRow} filters={filters} value={filterIds} onChange={(ids) => set({ filter_ids: ids })} />
-        </div>
-
         <Field
           label={t('admin.video.label')}
-          wide
+          span={7}
           hint={badVideo ? <span role="alert" className="font-bold text-navy">{t('admin.video.invalid')}</span> : t('admin.video.hint')}
         >
           {input('video_url', { type: 'text', inputMode: 'url', autoComplete: 'off', placeholder: t('admin.video.placeholder'), 'aria-invalid': badVideo || undefined })}
@@ -476,8 +507,12 @@ export default function ProductForm({ value, onChange, errors = [], compact = fa
 
       <Accordion title={t('admin.form.tagsState')} summary={tagSummary || t('admin.form.none')} testId="tags-accordion">
         <Field label="Estado" wide>
-          <ConditionSelect key={value.id ?? 'new'} value={value.condition} onChange={(condition) => set({ condition })} className={inputClass} />
+          <ConditionSelect key={value.id ?? 'new'} value={value.condition} rows={conditions} onChange={(condition) => set({ condition })} className={inputClass} />
         </Field>
+        {taxonomy.live && taxonomy.conditions && (
+          <ManageToggle open={managingConditions} onToggle={() => setManagingConditions((v) => !v)}>{t('admin.conditions.manage')}</ManageToggle>
+        )}
+        {managingConditions && <ConditionManager rows={conditions} reload={taxonomy.reload} onDeleted={dropCondition} />}
         <fieldset>
           <legend className="mb-1 text-xs font-bold">Etiquetas</legend>
           <div className="flex flex-wrap gap-1.5">
@@ -490,14 +525,7 @@ export default function ProductForm({ value, onChange, errors = [], compact = fa
           </div>
         </fieldset>
         {taxonomy.live && (
-          <button
-            type="button"
-            aria-expanded={managingTags}
-            onClick={() => setManagingTags((v) => !v)}
-            className="min-h-[44px] text-sm font-bold text-primary-dark underline"
-          >
-            {t('admin.tags.manage')} {managingTags ? '−' : '+'}
-          </button>
+          <ManageToggle open={managingTags} onToggle={() => setManagingTags((v) => !v)}>{t('admin.tags.manage')}</ManageToggle>
         )}
         {managingTags && <TagManager filters={filters} rows={tagRows} reload={taxonomy.reload} onDeleted={dropTag} />}
         {tagRows.filter((f) => tags.includes(f.slug)).map((f) => (
@@ -541,7 +569,7 @@ export default function ProductForm({ value, onChange, errors = [], compact = fa
           onChange={(ids) => set({ complementary_product_ids: ids })}
           compact={compact}
         />
-        <EnglishFields value={value} set={set} />
+        <EnglishFields value={value} set={set} conditions={conditions} />
       </Accordion>
 
       {errors.length > 0 && (

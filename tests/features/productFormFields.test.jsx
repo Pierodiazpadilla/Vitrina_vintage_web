@@ -75,7 +75,7 @@ describe('Estado: Nuevo / Usado', () => {
     const box = select(form.row)
     expect([...box.options].map((o) => o.text)).toEqual(['Sin especificar', 'Nuevo', 'Usado', 'Set completo a pegar (anterior)'])
     expect(box).toHaveValue('Set completo a pegar')
-    await userEvent.selectOptions(box, 'Usado')
+    await userEvent.selectOptions(box, 'usado')
     await userEvent.selectOptions(box, 'Set completo a pegar')
     await userEvent.type(form.row.getByRole('textbox', { name: 'Título' }), ' 2')
     expect((await save(form)).condition).toBe('Set completo a pegar')
@@ -83,10 +83,10 @@ describe('Estado: Nuevo / Usado', () => {
 
   it('"NUEVO" cuenta como Nuevo y se puede cambiar', async () => {
     const form = await edit({ condition: 'NUEVO' })
-    expect(select(form.row)).toHaveValue('Nuevo')
+    expect(select(form.row)).toHaveValue('nuevo')
     expect(select(form.row).options).toHaveLength(3)
     await userEvent.selectOptions(select(form.row), 'Usado')
-    expect((await save(form)).condition).toBe('Usado')
+    expect((await save(form)).condition).toBe('usado')
   })
 })
 

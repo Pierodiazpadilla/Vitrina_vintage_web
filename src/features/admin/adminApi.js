@@ -9,6 +9,7 @@ import { parseDhlForm, parseUsd } from '../../shared/dhl.js'
 import { parseDhlParams } from '../../shared/dhlMargin.js'
 import { DHL_ZONES } from '../../shared/orderTotals.js'
 import { publisherLabel } from '../../shared/publisherLabel.js'
+import { originCode } from '../../shared/originCountries.js'
 import { categoryImageError, categoryImagePath } from '../../shared/categoryImage.js'
 import { readHead } from './imageProbe.js'
 import { courtesyForm, courtesyPatch, isOwnCourtesyImage, parseCourtesyMin, toCourtesyPatch } from '../../shared/courtesies.js'
@@ -61,7 +62,7 @@ export const EDITABLE = [
   'tags', 'variants', 'editorial', 'year', 'weight', 'extras', 'stock', 'is_preorder', 'preorder_eta', 'images', 'image_url',
   'featured_rank', 'file_hashes', 'title_en', 'extras_en', 'condition_en', 'complementary_product_ids',
   'subcategory_id', 'filter_ids', 'product_type', 'is_most_requested', 'badge_mode', 'badge_label', 'badge_label_en',
-  'custom_badges', 'show_auto_badge', 'auto_badge_variant', 'is_in_promo', 'video_url', 'publisher_label',
+  'custom_badges', 'show_auto_badge', 'auto_badge_variant', 'is_in_promo', 'video_url', 'publisher_label', 'origin_country',
 ]
 
 /** Columnas editables de un banner. */
@@ -123,6 +124,7 @@ export function toPatch(form) {
   if ('is_most_requested' in patch) patch.is_most_requested = !!patch.is_most_requested
   if ('is_in_promo' in patch) patch.is_in_promo = !!patch.is_in_promo
   if ('publisher_label' in patch) patch.publisher_label = publisherLabel(patch.publisher_label)
+  if ('origin_country' in patch) patch.origin_country = originCode(patch.origin_country)
   if ('badge_mode' in patch) {
     patch.badge_mode = BADGE_MODES.includes(patch.badge_mode) ? patch.badge_mode : 'auto'
   }
@@ -146,7 +148,7 @@ function must({ data, error }) {
 /** Errores de la taxonomía en palabras del panel. */
 function mustTaxon({ data, error }, kind) {
   if (error) {
-    if (error.code === '23505') throw new Error('Ya existe otro registro con ese slug.')
+    if (error.code === '23505') throw new Error(kind === 'condition' ? 'Ya existe un estado con ese nombre.' : 'Ya existe otro registro con ese slug.')
     // los triggers de la base ya explican qué está en uso, dónde y qué hacer («Navarrete» está en uso en 7 producto(s)…)
     if (error.code === '23503' && error.message?.includes('«')) throw new Error(error.message)
     if (error.code === '23503') {
@@ -744,13 +746,16 @@ export function createAdminApi(client = supabase, deps = {}) {
     /** Todo, activos e inactivos (la RLS solo se los muestra completos a is_admin()). */
     async listTaxonomy() {
       const order = (table) => client.from(table).select('*').order('sort_order', { ascending: true }).order('name_es', { ascending: true })
-      const [categories, subcategories, filters, groups] = await Promise.all([
+      const [categories, subcategories, filters, groups, conditions] = await Promise.all([
         order('categories').then(must),
         order('subcategories').then(must),
         order('catalog_filters').then(must),
         order('filter_groups').then(must),
+        order('product_conditions'),
       ])
-      return { categories, subcategories, filters, groups }
+      // sin esta tabla (migración pendiente) el panel sigue: Estado usa Nuevo y Usado, sin su gestor
+      if (conditions.error) console.warn('No se pudieron leer los estados:', conditions.error.message)
+      return { categories, subcategories, filters, groups, conditions: conditions.error ? undefined : conditions.data ?? [] }
     },
 
     /** Lo justo de cada producto (en cualquier estado) para contar cuántos usan cada filtro. */
@@ -758,7 +763,7 @@ export function createAdminApi(client = supabase, deps = {}) {
       const rows = []
       for (let from = 0; ; from += 1000) {
         const page = must(await table()
-          .select('id,category,subcategory_id,license_type,is_original,era,year,tags,filter_ids,price,discount_percent,variants,is_preorder,is_in_promo')
+          .select('id,category,subcategory_id,license_type,is_original,era,condition,year,tags,filter_ids,price,discount_percent,variants,is_preorder,is_in_promo')
           .order('id', { ascending: true })
           .range(from, from + 999))
         rows.push(...page)
@@ -766,7 +771,7 @@ export function createAdminApi(client = supabase, deps = {}) {
       }
     },
 
-    /** kind: 'category' | 'subcategory' | 'filter' | 'group'. Valida (parseTaxonForm) y crea. */
+    /** kind: 'category' | 'subcategory' | 'filter' | 'group' | 'condition'. Valida (parseTaxonForm) y crea. */
     async createTaxon(kind, form) {
       const parsed = parseTaxonForm(kind, form)
       if (!parsed.ok) throw new ValidationError(parsed.errors)

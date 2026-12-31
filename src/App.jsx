@@ -6,6 +6,8 @@ import { BannersProvider } from './lib/banners.js'
 import { DEFAULT_SETTINGS, StoreSettingsProvider } from './lib/storeSettings.js'
 import { CategoriesProvider, defaultCategories } from './lib/categories.js'
 import { FilterPanelProvider } from './lib/filterPanel.js'
+import { ConditionsProvider } from './lib/conditions.js'
+import { DEFAULT_CONDITIONS } from './shared/condition.js'
 import { LocaleProvider } from './lib/locale.jsx'
 import { ThemeProvider } from './lib/theme.jsx'
 import { DhlRatesProvider } from './lib/dhlRates.js'
@@ -42,11 +44,11 @@ function WithCart({ children }) {
 }
 
 /**
- * `catalog` / `banners` / `settings` / `categories` / `customer` / `dhlRates` / `wishlist` / `courtesies` / `filterPanel` inyectan datos en pruebas; en la app se cargan de Supabase.
+ * `catalog` / `banners` / `settings` / `categories` / `customer` / `dhlRates` / `wishlist` / `courtesies` / `filterPanel` / `conditions` inyectan datos en pruebas; en la app se cargan de Supabase.
  * Con catálogo inyectado y sin el resto, no hay banners, el tipo de cambio es el default y no hay sesión de cliente
  * (las pruebas nunca tocan la red).
  */
-export default function App({ catalog, banners, settings, categories, customer, dhlRates, wishlist, courtesies, policyImages, filterPanel }) {
+export default function App({ catalog, banners, settings, categories, customer, dhlRates, wishlist, courtesies, policyImages, filterPanel, conditions }) {
   const location = useLocation()
   // Con la vista rápida abierta, las rutas siguen mostrando la página de fondo (catálogo, filtros, scroll)
   const background = location.state?.background
@@ -57,6 +59,7 @@ export default function App({ catalog, banners, settings, categories, customer, 
       <StoreSettingsProvider value={settings ?? (catalog ? DEFAULT_SETTINGS : undefined)}>
       <CategoriesProvider value={categories ?? (catalog ? defaultCategories() : undefined)}>
       <FilterPanelProvider value={filterPanel ?? (catalog ? {} : undefined)}>
+      <ConditionsProvider value={conditions ?? (catalog ? DEFAULT_CONDITIONS : undefined)}>
       <LocaleProvider>
       <CustomerProvider value={customer ?? (catalog ? staticCustomer() : undefined)}>
       {/* favoritos: con catálogo inyectado y sin API, se guardan solo en el navegador (sin red) */}
@@ -84,6 +87,7 @@ export default function App({ catalog, banners, settings, categories, customer, 
       </WishlistProvider>
       </CustomerProvider>
       </LocaleProvider>
+      </ConditionsProvider>
       </FilterPanelProvider>
       </CategoriesProvider>
       </StoreSettingsProvider>
