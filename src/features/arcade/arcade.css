@@ -144,6 +144,66 @@
 /* Portada y encendido: la imagen entera, lo más grande que quepa sin recortarla (1000 × 1230) */
 .vv-arc-cover { display: flex; align-items: center; justify-content: center; container-type: size; }
 .vv-arc-cover-box { position: relative; width: min(100cqw, 100cqh * 1000 / 1230); height: auto; aspect-ratio: 1000 / 1230; overflow: hidden; border-radius: 6px 6px 14px 6px; }
+/* Escena de la portada: solo transform y opacity, en la GPU. Medidas en % de la caja (cqw = 1 % de su ancho) */
+.vv-arc-scene { position: absolute; inset: 0; container-type: inline-size; visibility: hidden; pointer-events: none; }
+.vv-arc-scene[data-ready] { visibility: visible; }
+.vv-arc-layer { position: absolute; inset: 0; width: 100%; height: 100%; }
+.vv-arc-layer-vin { animation: vv-arc-idle 850ms cubic-bezier(0.37, 0, 0.63, 1) infinite alternate; will-change: transform; }
+.vv-arc-layer-title { transform-origin: 50% 65%; animation: vv-arc-title 1300ms ease-in-out infinite alternate; will-change: transform; }
+.vv-arc-sun {
+  position: absolute;
+  left: 43%;
+  top: 23.5%;
+  width: 36%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--color-brand-white) 45%, transparent);
+  opacity: 0;
+  animation: vv-arc-glow 2300ms ease-in-out infinite alternate;
+}
+.vv-arc-star { position: absolute; width: 0.9cqw; aspect-ratio: 1; background: var(--color-brand-white); opacity: 0.1; animation: vv-arc-twinkle 1650ms ease-in-out infinite alternate; }
+/* El piso: una carretera que avanza hacia quien mira.
+   ▸ VELOCIDAD: --grid-speed. 1 = una línea nueva cada 1.7 s; 1.7 = una por segundo. Más alto, más rápido.
+   Es un plano inclinado con el punto de fuga 8cqw sobre el piso, detrás de las montañas: el borde cercano se ve 6 veces más
+   grande que el lejano, así que las líneas salen juntas y lentas y se separan y aceleran al acercarse. Se corre justo una
+   casilla (--deep) y vuelve a empezar: la costura no se nota. */
+.vv-arc-floor {
+  --grid-speed: 1.7;
+  --deep: 3cqw;
+  position: absolute;
+  inset: 67.2% 0 0;
+  overflow: hidden;
+  perspective: 40cqw;
+  perspective-origin: 50% 4.94cqw;
+  background: linear-gradient(var(--color-brand-navy), color-mix(in srgb, var(--color-brand-navy) 86%, var(--color-primary)));
+}
+/* 320 % de ancho: a lo lejos el plano se ve a un tercio y aun así llega a los dos lados */
+.vv-arc-grid {
+  --line: max(1px, 0.3cqw);
+  position: absolute;
+  left: -110%;
+  top: -73.9cqw;
+  width: 320%;
+  height: 114cqw;
+  transform-origin: 50% 90cqw;
+  background-image:
+    linear-gradient(var(--color-arcade-grid) var(--line), transparent var(--line)),
+    linear-gradient(90deg, var(--color-arcade-grid) var(--line), transparent var(--line));
+  background-size: 6cqw var(--deep);
+  background-position: 50% 0;
+  opacity: 0.42;
+  transform: rotateX(72deg);
+  animation: vv-arc-ride calc(1700ms / var(--grid-speed)) linear infinite;
+  will-change: transform;
+}
+/* las líneas nuevas aparecen de a poco desde el horizonte */
+.vv-arc-floor::after { content: ''; position: absolute; inset: 0 0 45%; background: linear-gradient(var(--color-brand-navy) 6%, transparent); }
+@keyframes vv-arc-idle { to { transform: translateY(-1.6%); } }
+@keyframes vv-arc-title { from { transform: scale(0.995); } to { transform: scale(1.022); } }
+@keyframes vv-arc-glow { to { opacity: 0.6; } }
+@keyframes vv-arc-twinkle { to { opacity: 0.95; } }
+@keyframes vv-arc-ride { from { transform: rotateX(72deg); } to { transform: rotateX(72deg) translateY(var(--deep)); } }
+@media (prefers-reduced-motion: reduce) { .vv-arc-scene { display: none; } }
 .vv-arc-boot {
   --cell: calc(100% / 10) calc(100% / 12);
   background-color: var(--color-surface);
@@ -203,6 +263,42 @@
   .vv-arc-round { --size: 42px; }
   .vv-arc-round-a { --size: 58px; }
 }
+
+/* JUGAR: el botón grande de la portada, de la misma familia que A y B */
+.vv-arc-play {
+  --size: 88px;
+  --key: var(--color-navy);
+  position: relative;
+  flex-shrink: 0;
+  width: var(--size);
+  height: var(--size);
+  border: 3px solid var(--color-navy-deep);
+  border-radius: 50%;
+  background: var(--key);
+  color: var(--color-card);
+  font: 700 17px/1 'Chakra Petch', system-ui, sans-serif;
+  text-transform: uppercase;
+  box-shadow: inset 0 0 0 3px var(--color-navy-hi), inset 0 7px 0 color-mix(in srgb, var(--key) 78%, var(--color-card)), 0 5px 0 var(--color-navy-deep);
+  transition: transform 90ms ease-out, box-shadow 90ms ease-out;
+  user-select: none;
+}
+.vv-arcade .vv-arc-play { touch-action: none; }
+.vv-arc-play::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border: 3px solid var(--color-card);
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: 0;
+  animation: vv-arc-ring 1900ms ease-out infinite;
+}
+@media (hover: hover) { .vv-arc-play:hover { box-shadow: inset 0 0 0 3px var(--color-card), inset 0 7px 0 color-mix(in srgb, var(--key) 78%, var(--color-card)), 0 5px 0 var(--color-navy-deep); } }
+.vv-arc-play:active, .vv-arc-play[data-pressed] { transform: translateY(4px); box-shadow: inset 0 0 0 3px var(--color-navy-hi), 0 1px 0 var(--color-navy-deep); }
+@keyframes vv-arc-ring { 0% { transform: none; opacity: 0.85; } 70%, 100% { transform: scale(1.14); opacity: 0; } }
+@media (min-width: 380px) { .vv-arc-play { --size: 96px; font-size: 18px; } }
+@media (min-width: 1024px) { .vv-arc-play { --size: 84px; font-size: 16px; } }
+@media (prefers-reduced-motion: reduce) { .vv-arc-play { transition: none; } .vv-arc-play::after { animation: none; } }
 
 /* Menú */
 .vv-arc-menu { background: var(--color-header); }

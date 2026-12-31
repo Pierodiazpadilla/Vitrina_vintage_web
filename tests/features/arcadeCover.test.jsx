@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Arcade, { GAMES } from '../../src/features/arcade/Arcade.jsx'
-import { BOOT_MS, BOOT_PHASES, COVER_IMAGE, SKIP_GUARD, spiral } from '../../src/features/arcade/ConsoleCover.jsx'
+import { BOOT_MS, BOOT_PHASES, COVER_IMAGE, COVER_LAYERS, SKIP_GUARD, spiral } from '../../src/features/arcade/ConsoleCover.jsx'
 import { SOUNDS, soundLength } from '../../src/features/arcade/retroAudio.js'
 import { cue } from '../../src/features/arcade/vin.js'
 import { forgetRecords } from '../../src/features/arcade/records.js'
@@ -90,6 +90,84 @@ describe('Portada', () => {
     expect(screen.getByTestId('arcade')).not.toHaveAttribute('data-expanded')
     delete HTMLDialogElement.prototype.showModal
     delete HTMLDialogElement.prototype.close
+  })
+})
+
+describe('Portada en movimiento', () => {
+  const css = readFileSync('src/features/arcade/arcade.css', 'utf8')
+  const scene = () => screen.queryByTestId('arcade-scene')
+  const load = () => scene().querySelectorAll('img').forEach((img) => fireEvent.load(img))
+
+  it('las capas esperan a estar todas cargadas; un solo Vin y un solo título, decorativos', () => {
+    render(<Arcade />)
+    expect(scene()).not.toHaveAttribute('data-ready')
+    const layers = [...scene().querySelectorAll('img')]
+    expect(layers.map((i) => i.getAttribute('src'))).toEqual([COVER_LAYERS.back, COVER_LAYERS.vin, COVER_LAYERS.title])
+    fireEvent.load(layers[0])
+    fireEvent.load(layers[1])
+    expect(scene()).not.toHaveAttribute('data-ready')
+    fireEvent.load(layers[2])
+    expect(scene()).toHaveAttribute('data-ready')
+    expect(scene()).toHaveAttribute('aria-hidden', 'true')
+    expect(screen.getAllByRole('img')).toHaveLength(1)
+  })
+
+  it('sigue mientras no se juegue y se detiene al pulsar JUGAR; al volver a la portada, regresa', () => {
+    render(<Arcade />)
+    load()
+    tick(60000)
+    expect(status()).toBe('cover')
+    expect(scene()).toBeInTheDocument()
+    down(action())
+    expect(status()).toBe('boot')
+    expect(scene()).toBeNull()
+    for (const [, ms] of BOOT_PHASES) tick(ms)
+    expect(status()).toBe('menu')
+    expect(screen.getAllByTestId(/^arcade-game-/)).toHaveLength(16)
+    down(home())
+    expect(scene()).toBeInTheDocument()
+  })
+
+  it('con prefers-reduced-motion queda la imagen fija y no se descargan las capas', () => {
+    vi.stubGlobal('matchMedia', (q) => ({ matches: q.includes('reduce'), addEventListener() {}, removeEventListener() {} }))
+    render(<Arcade />)
+    expect(scene()).toBeNull()
+    expect(screen.getByTestId('arcade-cover')).toHaveAttribute('src', COVER_IMAGE)
+    expect(css).toMatch(/reduce\) \{ \.vv-arc-scene \{ display: none; \} \}/)
+    expect(css).toMatch(/reduce\) \{ \.vv-arc-play \{ transition: none; \} \.vv-arc-play::after \{ animation: none; \} \}/)
+  })
+
+  it('solo anima transform y opacity', () => {
+    for (const name of ['idle', 'title', 'glow', 'twinkle', 'ride', 'ring']) {
+      const frames = css.match(new RegExp(`@keyframes vv-arc-${name} \\{(.*)\\}`))[1]
+      expect([...frames.matchAll(/([a-z-]+):/g)].every(([, prop]) => ['transform', 'opacity'].includes(prop)), name).toBe(true)
+    }
+  })
+
+  it('el piso es una carretera en perspectiva, con la velocidad en una sola variable y un bucle de una casilla', () => {
+    const rule = (name) => css.match(new RegExp(`^\\.${name} \\{([^}]*)\\}`, 'm'))[1]
+    expect(css.match(/--grid-speed:/g)).toHaveLength(1)
+    expect(Number(rule('vv-arc-floor').match(/--grid-speed: ([\d.]+)/)[1])).toBeGreaterThan(1)
+    expect(rule('vv-arc-floor')).toMatch(/perspective: \d/)
+    expect(rule('vv-arc-grid')).toContain('animation: vv-arc-ride calc(1700ms / var(--grid-speed)) linear infinite')
+    // se corre exactamente el alto de una casilla: sin costura
+    expect(rule('vv-arc-grid')).toMatch(/background-size: \S+ var\(--deep\)/)
+    expect(css).toMatch(/@keyframes vv-arc-ride \{ from \{ transform: rotateX\(72deg\); \} to \{ transform: rotateX\(72deg\) translateY\(var\(--deep\)\); \} \}/)
+  })
+
+  it('las tres capas pesan poco', () => {
+    const total = Object.values(COVER_LAYERS).reduce((n, src) => n + readFileSync(`public${src}`).length, 0)
+    expect(total).toBeLessThan(60 * 1024)
+  })
+
+  it('JUGAR es redondo, con al menos 84 px, y se hunde al tocarlo', () => {
+    render(<Arcade />)
+    expect(action()).toHaveClass('vv-arc-play')
+    const rules = [...css.matchAll(/\.vv-arc-play \{([^}]*)\}/g)].map((m) => m[1])
+    expect(rules[0]).toContain('border-radius: 50%')
+    const sizes = rules.flatMap((r) => [...r.matchAll(/--size: (\d+)px/g)].map((m) => Number(m[1])))
+    expect(sizes).toEqual([88, 96, 84])
+    expect(css).toMatch(/\.vv-arc-play:active, \.vv-arc-play\[data-pressed\]/)
   })
 })
 

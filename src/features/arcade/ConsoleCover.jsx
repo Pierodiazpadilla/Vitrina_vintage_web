@@ -1,10 +1,15 @@
-// La consola antes del menú: la portada estática y, al pulsar JUGAR, el encendido de Brick Game (~3 s).
+// La consola antes del menú: la portada, con su escena en movimiento, y, al pulsar JUGAR, el encendido de Brick Game (~3 s).
 // Ocupa justo el sitio de la barra de Vin, el marcador y la pantalla: el alto de la consola no cambia.
 import { useEffect, useRef, useState } from 'react'
 import { useLocale } from '../../lib/locale.jsx'
 import { playSound } from './retroAudio.js'
 
 export const COVER_IMAGE = '/images/portadaconsola.webp'
+/**
+ * La portada es una sola imagen. Encima van, recortados de ella (scripts/split-console-cover.mjs), el fondo que tapaban
+ * Vin y el título, Vin y el título: así se mueven los originales, sin duplicarlos. El piso lo dibuja el CSS.
+ */
+export const COVER_LAYERS = { back: '/images/portada-fondo.webp', vin: '/images/portada-vin.webp', title: '/images/portada-titulo.webp' }
 /** Prueba de la pantalla, gusanito e inversión de color. */
 export const BOOT_PHASES = [['test', 800], ['worm', 1700], ['invert', 700]]
 export const BOOT_MS = BOOT_PHASES.reduce((ms, [, d]) => ms + d, 0)
@@ -42,12 +47,34 @@ export function CoverPanel({ children, ...props }) {
   )
 }
 
-/** Tocarla equivale a JUGAR (que es el botón que se anuncia). */
+/** Estrellas del cielo libre: [izquierda %, arriba %, turno]. */
+const STARS = [[9, 7, 0], [27, 14, 3], [46, 5, 1], [63, 13, 4], [81, 6, 2], [92, 19, 5], [14, 23, 2], [73, 21, 0]]
+
+/** Las capas aparecen juntas y ya cargadas; mientras tanto (o si una falla) se ve la imagen fija de siempre. */
+function LiveScene() {
+  const [loaded, setLoaded] = useState(0)
+  const layer = (name) => <img src={COVER_LAYERS[name]} alt="" width="1000" height="1230" draggable={false} decoding="async" onLoad={() => setLoaded((n) => n + 1)} data-layer={name} className={`vv-arc-layer vv-arc-layer-${name}`} />
+  return (
+    <div aria-hidden="true" data-testid="arcade-scene" data-ready={loaded >= 3 || undefined} className="vv-arc-scene">
+      {layer('back')}
+      <span className="vv-arc-sun" />
+      {STARS.map(([left, top, turn]) => <span key={left} className="vv-arc-star" style={{ left: `${left}%`, top: `${top}%`, animationDelay: `${turn * -0.55}s` }} />)}
+      <span className="vv-arc-floor"><span className="vv-arc-grid" /></span>
+      {layer('vin')}
+      {layer('title')}
+    </div>
+  )
+}
+
+/** Tocarla equivale a JUGAR (que es el botón que se anuncia). Con movimiento reducido queda la imagen fija. */
 export function Cover({ onStart }) {
   const { t } = useLocale()
   return (
     <CoverPanel data-testid="arcade-screen" data-status="cover" onClick={onStart}>
-      <img src={COVER_IMAGE} alt={t('arcade.coverAlt')} width="1000" height="1230" draggable={false} decoding="async" data-testid="arcade-cover" className="vv-arc-cover-box cursor-pointer select-none" />
+      <div className="vv-arc-cover-box cursor-pointer select-none">
+        <img src={COVER_IMAGE} alt={t('arcade.coverAlt')} width="1000" height="1230" draggable={false} decoding="async" data-testid="arcade-cover" className="block h-full w-full select-none" />
+        {!prefersReducedMotion() && <LiveScene />}
+      </div>
     </CoverPanel>
   )
 }

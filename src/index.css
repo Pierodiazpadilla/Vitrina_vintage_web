@@ -39,6 +39,7 @@
   --dots-opacity: 0.75; /* patrón de puntos bajo el header */
   --color-arcade-coral: #F0705F; /* minijuegos de la consola: piezas y stickers */
   --color-arcade-mint: #5FCFA8;
+  --color-arcade-grid: #B77FD9; /* líneas del piso en la portada de la consola (el lila de la imagen) */
   --color-eta-red: #D7263D; /* números altos del Buscaminas */
 
   /* Logos multicolor de "dónde leer reseñas" (footer) */

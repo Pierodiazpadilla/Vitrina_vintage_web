@@ -320,11 +320,10 @@ export default function ArcadeFrame({
           keepFocus
         />
         {off ? (
-          <div className="flex min-w-0 flex-1 flex-col justify-between gap-2.5 self-stretch pb-2">
-            <div className="flex justify-end">{expandButton}</div>
-            <button {...actionProps} className="vv-btn vv-btn-navy vv-key3d min-h-[48px] w-full select-none whitespace-nowrap px-1.5 py-2.5 text-sm uppercase leading-none tracking-wide lg:min-h-[40px] lg:py-2 lg:text-xs xl:text-sm">
-              {t('arcade.choose')}
-            </button>
+          // JUGAR redondo, a la altura del centro de la cruceta; Ampliar, en la esquina
+          <div className="relative flex min-w-0 flex-1 items-center justify-center self-stretch pr-7 lg:pr-0">
+            <div className="absolute right-0 top-0">{expandButton}</div>
+            <button {...actionProps} className="vv-arc-play">{t('arcade.choose')}</button>
           </div>
         ) : (
           // Celular: casita y Ampliar arriba, B y A debajo. Escritorio (controles más bajos): a su izquierda.
