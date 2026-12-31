@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import Gallery from '../../src/features/product/Gallery.jsx'
 import { zoomOrigin, ZOOM } from '../../src/features/product/ZoomImage.jsx'
@@ -150,5 +150,55 @@ describe('Fila de miniaturas con 5 fotos o más', () => {
     measure(strip(), 600)
     fireEvent.click(screen.getByRole('button', { name: 'Foto anterior' }))
     expect(strip().scrollTo).not.toHaveBeenCalled()
+  })
+})
+
+describe('Miniaturas que cargan en blanco (Chrome con HTTP/3)', () => {
+  const thumbs = () => [...screen.getByRole('list', { name: 'Elegir foto' }).querySelectorAll('img')]
+  let alpha
+  beforeEach(() => {
+    alpha = 0
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => ({
+      drawImage: vi.fn(),
+      getImageData: () => ({ data: new Uint8ClampedArray(64).fill(alpha) }),
+    }))
+    Object.defineProperty(HTMLImageElement.prototype, 'currentSrc', { configurable: true, get() { return this.src } })
+  })
+  afterEach(() => {
+    vi.restoreAllMocks()
+    delete HTMLImageElement.prototype.currentSrc
+  })
+  const load = (img) => act(async () => { fireEvent.load(img) })
+
+  it('una foto en blanco se vuelve a pedir con otra URL; las demás no se tocan', async () => {
+    setup()
+    await load(thumbs()[1])
+    await waitFor(() => expect(thumbs()[1]).toHaveAttribute('src', '/t2.webp?r=1'))
+    expect(thumbs()[0]).toHaveAttribute('src', '/t1.webp')
+    alpha = 255
+    await load(thumbs()[1])
+    expect(thumbs()[1]).toHaveAttribute('src', '/t2.webp?r=1')
+  })
+
+  it('una foto sana no se vuelve a pedir', async () => {
+    alpha = 255
+    setup()
+    await load(thumbs()[0])
+    expect(thumbs()[0]).toHaveAttribute('src', '/t1.webp')
+  })
+
+  it('deja de insistir tras dos reintentos', async () => {
+    setup()
+    for (let i = 0; i < 4; i++) await load(thumbs()[0])
+    expect(thumbs()[0]).toHaveAttribute('src', '/t1.webp?r=2')
+  })
+
+  it('si el servidor no admite crossOrigin, la foto se carga sin él y no se comprueba', async () => {
+    setup()
+    expect(thumbs()[0]).toHaveAttribute('crossorigin', 'anonymous')
+    fireEvent.error(thumbs()[0])
+    expect(thumbs()[0]).not.toHaveAttribute('crossorigin')
+    await load(thumbs()[0])
+    expect(thumbs()[0]).toHaveAttribute('src', '/t1.webp')
   })
 })
