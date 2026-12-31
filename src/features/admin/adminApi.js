@@ -4,6 +4,7 @@ import { supabase } from '../../lib/supabase.js'
 import { validateForPublish } from '../../shared/validation.js'
 import { removedImages, storagePathsOf } from '../../shared/imageList.js'
 import { BANNER_EDGE_STYLES, DEFAULT_EDGE_STYLE, normalizeLink, storagePathFromUrl } from '../../shared/banners.js'
+import { toPopupPatch } from '../../shared/popup.js'
 import { parseRate } from '../../shared/currency.js'
 import { parseDhlForm, parseUsd } from '../../shared/dhl.js'
 import { parseDhlParams } from '../../shared/dhlMargin.js'
@@ -27,6 +28,8 @@ export const BUCKET = 'catalog'
 export const CLOSED_ORDER_STATUSES = ['cancelled', 'failed', 'expired']
 /** Lado mayor de la imagen de banner: el de la medida recomendada (1920×1080). */
 export const BANNER_MAX = 1920
+/** Lado mayor del anuncio emergente: el doble de lo que se muestra (420 px de ancho), para pantallas de alta densidad. */
+export const POPUP_MAX = 1200
 /** Lado mayor de la imagen de fondo global (se muestra con background-size: cover). */
 export const BACKGROUND_MAX = 1920
 /** Lado mayor de la foto propia de una cortesía (se muestra en una tarjeta). */
@@ -571,6 +574,44 @@ export function createAdminApi(client = supabase, deps = {}) {
         const { error } = await client.storage.from(BUCKET).remove([path])
         if (error) console.warn('No se pudo borrar la imagen del banner:', error.message)
       }
+    },
+
+    // ─────────────── Anuncio emergente (public.site_popups + catalog/popups/) ───────────────
+
+    listPopups() {
+      return client.from('site_popups').select('*').order('created_at', { ascending: false }).then(must)
+    },
+
+    /** Sube la imagen a catalog/popups/ y crea la fila. Si la fila falla, borra la imagen subida. */
+    async createPopup(form, file) {
+      if (!file) throw new Error('admin.popup.err.image')
+      const patch = toPopupPatch(form)
+      const convert = deps.toWebpVariants ?? (await import('./browserImages.js')).toWebpVariants
+      const { full } = await convert(file, {}, { fullMax: POPUP_MAX })
+      const path = `popups/${deps.randomId?.() ?? globalThis.crypto.randomUUID()}.webp`
+      const up = await client.storage.from(BUCKET).upload(path, full, { contentType: full?.type || 'image/webp', upsert: false })
+      if (up.error) throw new Error(`No se pudo subir la imagen: ${up.error.message}`)
+      const image_url = client.storage.from(BUCKET).getPublicUrl(path).data.publicUrl
+      try {
+        return must(await client.from('site_popups').insert({ ...patch, image_url }).select('*').single())
+      } catch (e) {
+        await client.storage.from(BUCKET).remove([path])
+        throw e
+      }
+    },
+
+    /** Edita o enciende/apaga. Al activar uno, la base apaga el anterior. */
+    async updatePopup(id, form) {
+      return must(await client.from('site_popups').update(toPopupPatch(form)).eq('id', id).select('*').single())
+    },
+
+    /** Borra la fila y su imagen (solo si vive en catalog/popups/). */
+    async deletePopup(popup) {
+      must(await client.from('site_popups').delete().eq('id', popup.id))
+      const path = storagePathFromUrl(popup.image_url, BUCKET)
+      if (!path?.startsWith('popups/')) return
+      const { error } = await client.storage.from(BUCKET).remove([path])
+      if (error) console.warn('No se pudo borrar la imagen del anuncio:', error.message)
     },
 
     // ─────────────── Cortesías (public.courtesies + catalog/courtesies/) ───────────────

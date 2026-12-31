@@ -1021,3 +1021,52 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .vv-caret { transition: none; }
 }
+
+/* ───────── Anuncio emergente (SitePopup) ─────────
+   La tarjeta mide lo mismo que la imagen: hasta 86 % del ancho (máx. 420 px) y 82 % del alto, sin recortar ni deformar.
+   La vista previa de /admin usa las mismas reglas con una pantalla simulada (.vv-popup-screen). */
+.vv-popup-card {
+  position: relative;
+  width: min(86 * var(--vw, 1vw), 420 * var(--px, 1px), 82 * var(--vh, 1vh) * var(--ratio));
+  aspect-ratio: var(--ratio);
+}
+.vv-popup-screen {
+  position: relative;
+  container-type: size;
+  overflow: hidden;
+}
+.vv-popup-screen > * {
+  --px: calc(100cqw / var(--screen-w));
+  --vw: calc(var(--px) * var(--screen-w) / 100);
+  --vh: calc(var(--px) * var(--screen-h) / 100);
+}
+.vv-popup-link { display: block; height: 100%; }
+.vv-popup-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: calc(6 * var(--px, 1px));
+  box-shadow: calc(6 * var(--px, 1px)) calc(6 * var(--px, 1px)) 0 var(--color-shadow);
+}
+/* Sobresale de la esquina: dentro de la imagen ocupa menos de 72 × 72 px del diseño de 800 × 1000 */
+.vv-popup-close {
+  position: absolute;
+  top: calc(-18 * var(--px, 1px));
+  right: calc(-18 * var(--px, 1px));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(44 * var(--px, 1px));
+  height: calc(44 * var(--px, 1px));
+  border: calc(2 * var(--px, 1px)) solid var(--color-brand-white);
+  border-radius: 50%;
+  background: var(--color-brand-navy);
+  color: var(--color-brand-white);
+}
+.vv-popup-close svg { width: 50%; height: 50%; }
+button.vv-popup-close:hover { background: var(--color-primary-dark); }
+.vv-popup-in :focus-visible { outline: 3px solid var(--color-brand-white); outline-offset: 2px; }
+@media (prefers-reduced-motion: no-preference) {
+  .vv-popup-in { animation: vv-pop 160ms ease-out; }
+}

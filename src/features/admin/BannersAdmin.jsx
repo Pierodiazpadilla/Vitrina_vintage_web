@@ -96,7 +96,7 @@ function BannerPreviews({ banner }) {
 }
 
 /** Aviso que no impide guardar: enlace a una copia vieja de la tienda o con nuestro dominio escrito. */
-function LinkHint({ url, onUse }) {
+export function LinkHint({ url, onUse }) {
   const hint = linkHint(url)
   if (!hint) return null
   return (

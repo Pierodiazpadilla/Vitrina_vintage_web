@@ -20,6 +20,7 @@ import Home from './pages/Home.jsx'
 import ProductPage from './pages/ProductPage.jsx'
 import LoadingFace from './features/catalog/LoadingFace.jsx'
 import QuickView from './features/product/QuickView.jsx'
+import SitePopup from './features/popup/SitePopup.jsx'
 import { useQuickView } from './lib/quickView.js'
 
 const PoliciesPage = lazy(() => import('./features/policies/PoliciesPage.jsx'))
@@ -44,11 +45,11 @@ function WithCart({ children }) {
 }
 
 /**
- * `catalog` / `banners` / `settings` / `categories` / `customer` / `dhlRates` / `wishlist` / `courtesies` / `filterPanel` / `conditions` inyectan datos en pruebas; en la app se cargan de Supabase.
+ * `catalog` / `banners` / `settings` / `categories` / `customer` / `dhlRates` / `wishlist` / `courtesies` / `filterPanel` / `conditions` / `popup` inyectan datos en pruebas; en la app se cargan de Supabase.
  * Con catálogo inyectado y sin el resto, no hay banners, el tipo de cambio es el default y no hay sesión de cliente
  * (las pruebas nunca tocan la red).
  */
-export default function App({ catalog, banners, settings, categories, customer, dhlRates, wishlist, courtesies, policyImages, filterPanel, conditions }) {
+export default function App({ catalog, banners, settings, categories, customer, dhlRates, wishlist, courtesies, policyImages, filterPanel, conditions, popup }) {
   const location = useLocation()
   // Con la vista rápida abierta, las rutas siguen mostrando la página de fondo (catálogo, filtros, scroll)
   const background = location.state?.background
@@ -80,6 +81,7 @@ export default function App({ catalog, banners, settings, categories, customer, 
             </Route>
           </Routes>
         <QuickViewHost />
+        <SitePopup value={popup ?? (catalog ? null : undefined)} />
       </WithCart>
       </PolicyImagesProvider>
       </CourtesiesProvider>

@@ -40,6 +40,23 @@ const hiddenBanners = await supabase.from('banners').select('id').eq('is_active'
 if (hiddenBanners.error) failures.push(`select de banners devolvió error inesperado: ${hiddenBanners.error.message}`)
 else if (hiddenBanners.data.length > 0) failures.push(`anon ve ${hiddenBanners.data.length} banners inactivos`)
 
+// Anuncio emergente: el público solo lee el que está activo y vigente; no crea, edita, borra ni ve los demás
+async function checkPopups(client, who) {
+  const read = await client.from('site_popups').select('id, is_active, starts_at, ends_at')
+  if (read.error) failures.push(`${who} no puede leer site_popups: ${read.error.message}`)
+  else if (read.data.length > 1) failures.push(`${who} ve ${read.data.length} anuncios: solo puede haber uno activo`)
+  else if (read.data.some((p) => !p.is_active || new Date(p.starts_at ?? 0) > Date.now() + 6e4 || (p.ends_at && new Date(p.ends_at) < Date.now() - 6e4))) failures.push(`${who} ve un anuncio inactivo o fuera de fecha`)
+  const insert = await client.from('site_popups').insert({ image_url: 'https://x.test/rls.webp' })
+  if (insert.error?.code !== '42501') failures.push(`${who} pudo insertar en site_popups (o no lo frenó la RLS): ${insert.error?.message ?? 'sin error'}`)
+  const nobody = '00000000-0000-0000-0000-000000000000'
+  // sobre el anuncio visible, con su mismo valor: si la RLS fallara, no cambia nada
+  const update = await client.from('site_popups').update({ is_active: true }).eq('id', read.data?.[0]?.id ?? nobody).select('id')
+  if (who === 'anon' ? !update.error : update.data?.length) failures.push(`${who} pudo editar site_popups`)
+  const del = await client.from('site_popups').delete().eq('id', nobody).select('id')
+  if (who === 'anon' ? !del.error : del.data?.length) failures.push(`${who} pudo borrar en site_popups`)
+}
+await checkPopups(supabase, 'anon')
+
 const settings = await supabase.from('store_settings').select('usd_exchange_rate').eq('id', 1).maybeSingle()
 if (settings.error) failures.push(`select de store_settings devolvió error: ${settings.error.message}`)
 else if (!(Number(settings.data?.usd_exchange_rate) > 0)) failures.push('store_settings no tiene un tipo de cambio público válido')
@@ -457,6 +474,7 @@ if (customerEmail && customerPassword) {
     if (!blocked(custDhl)) failures.push('un cliente ve destinos DHL inactivos')
     await checkDhlWrites(client, 'un cliente')
     await checkTaxonomy(client, 'un cliente')
+    await checkPopups(client, 'un cliente')
     await checkCourtesies(client, 'un cliente')
     await checkPolicyImages(client, 'un cliente')
     await checkCatalogListing(client, 'un cliente')

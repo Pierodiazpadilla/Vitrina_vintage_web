@@ -30,6 +30,7 @@ export const SECTIONS = [
     labelKey: 'admin.nav.design',
     tabs: [
       { to: '/admin/diseno/banners', labelKey: 'admin.nav.banners' },
+      { to: '/admin/diseno/anuncio', labelKey: 'admin.nav.popup' },
       { to: '/admin/diseno/apariencia', labelKey: 'admin.nav.appearance' },
       { to: '/admin/diseno/politicas', labelKey: 'admin.nav.policies' },
     ],
