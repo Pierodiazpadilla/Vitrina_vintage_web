@@ -2,7 +2,8 @@ import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderApp } from './helpers.jsx'
 import { CART_KEY } from '../../src/features/cart/cartStore.js'
-import { splitExtras } from '../../src/features/product/ProductDetail.jsx'
+import { FIT_SCREEN } from '../../src/features/product/Gallery.jsx'
+import { PAGE_GRID, splitExtras } from '../../src/features/product/ProductDetail.jsx'
 
 beforeEach(() => localStorage.clear())
 
@@ -80,6 +81,18 @@ describe('Detalle de producto', () => {
     const bar = screen.getByTestId('buy-bar')
     expect(within(bar).getByRole('button', { name: 'Precio por confirmar' })).toBeDisabled()
     expect(within(bar).queryByRole('link')).toBeNull()
+  })
+
+  it('en escritorio la foto tiene tope (700 px de ancho y el alto de la ventana) y la ficha va centrada; en móvil, a todo el ancho', () => {
+    renderApp('/p/db1082')
+    const page = screen.getByRole('article')
+    expect(page).toHaveClass('mx-auto', 'w-full', 'lg:max-w-[1600px]')
+    const grid = page.querySelector(':scope > .grid')
+    expect(grid).toHaveClass(...PAGE_GRID.split(' '))
+    expect(PAGE_GRID).toContain('lg:grid-cols-[min(53%,700px)_minmax(0,1fr)]')
+    expect(PAGE_GRID).not.toMatch(/(^| )(sm:|md:)?grid-cols-/)
+    expect(grid.firstChild).toHaveClass('min-w-0')
+    expect(grid.querySelector('img.object-contain')).toHaveClass('aspect-square', 'w-full', FIT_SCREEN)
   })
 
   it('splitExtras separa por · + y comas fuera de paréntesis', () => {

@@ -8,7 +8,14 @@ import { useLocale } from '../../lib/locale.jsx'
 export const SWIPE_MIN = 40
 const reducedMotion = () => Boolean(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
 
-export default function Gallery({ images = [], title, children }) {
+/**
+ * Alto de la foto en la ficha de escritorio: crece con la ventana hasta 650 px y deja sitio a lo demás.
+ * 264 px = header, "volver", texto de ayuda, miniaturas y un respiro abajo.
+ */
+export const FIT_SCREEN = 'lg:max-h-[clamp(340px,calc(100vh-264px),650px)]'
+
+/** `fitScreen`: solo la ficha completa; la vista rápida conserva su foto cuadrada. */
+export default function Gallery({ images = [], title, fitScreen = false, children }) {
   const { t } = useLocale()
   const [index, setIndex] = useState(0)
   const [zoom, setZoom] = useState(null) // null | 'hover' | 'tap'
@@ -67,7 +74,7 @@ export default function Gallery({ images = [], title, children }) {
           image={current}
           alt={alt}
           onZoomChange={setZoom}
-          className="aspect-square w-full bg-card object-contain"
+          className={`aspect-square w-full bg-card object-contain ${fitScreen ? FIT_SCREEN : ''}`}
         />
         {!tapZoom && children}
         {count > 1 && !tapZoom && (
@@ -104,13 +111,14 @@ export default function Gallery({ images = [], title, children }) {
       {count > 1 && (
         <ul ref={strip} className="vv-scroll-x mt-3 flex max-w-full snap-x gap-2 overflow-x-auto pb-1 pr-0.5" aria-label={t('gallery.pick')}>
           {images.map((img, i) => (
+            // en escritorio angosto, 7 fotos entran enteras bajo la principal con miniaturas de 56 px
             <li key={img.full ?? i} className="shrink-0 snap-start">
               <button
                 type="button"
                 onClick={() => pick(i)}
                 aria-label={t('gallery.view', { n: i + 1 })}
                 aria-pressed={i === safeIndex}
-                className={`relative block h-16 w-16 overflow-hidden rounded-brand bg-card ${i === safeIndex ? 'shadow-hard-sm' : 'opacity-60'}`}
+                className={`relative block h-16 w-16 ${count > 6 ? 'lg:max-xl:h-14 lg:max-xl:w-14' : ''} overflow-hidden rounded-brand bg-card ${i === safeIndex ? 'shadow-hard-sm' : 'opacity-60'}`}
                 style={{ border: 'var(--border-hard)' }}
               >
                 <ProductImage image={img} alt="" className="h-full w-full object-cover" />

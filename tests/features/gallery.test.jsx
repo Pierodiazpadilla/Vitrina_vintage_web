@@ -130,6 +130,9 @@ describe('Fila de miniaturas con 5 fotos o más', () => {
     expect(strip().children).toHaveLength(n)
     expect(strip()).toHaveClass('overflow-x-auto', 'max-w-full')
     for (const li of strip().children) expect(li).toHaveClass('shrink-0')
+    // con 7, miniaturas más chicas solo en escritorio angosto
+    for (const li of strip().children) expect(li.firstChild.classList.contains('lg:max-xl:h-14')).toBe(n > 6)
+    expect(strip().firstChild.firstChild).toHaveClass('h-16', 'w-16')
     // la galería es una celda de grid: sin min-w-0 ensancha la página
     expect(container.firstChild).toHaveClass('min-w-0')
   })

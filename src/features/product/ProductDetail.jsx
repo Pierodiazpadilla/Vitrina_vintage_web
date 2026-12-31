@@ -74,6 +74,9 @@ function AddButton({ product, variant, needsVariant, onLeave }) {
   )
 }
 
+/** Escritorio: la galería ocupa el 53 % de la ficha, con tope de 700 px; el texto se lleva el resto. */
+export const PAGE_GRID = 'grid gap-8 lg:grid-cols-[min(53%,700px)_minmax(0,1fr)] lg:gap-12'
+
 /** `modal`: la misma ficha dentro de la vista rápida (sin "volver"). */
 export default function ProductDetail({ product, modal = false, titleId, onLeave }) {
   const [variant, setVariant] = useState(null)
@@ -116,13 +119,13 @@ export default function ProductDetail({ product, modal = false, titleId, onLeave
   )
 
   return (
-    <article className={modal ? '' : 'w-full px-4 pb-32 pt-4 md:px-6 lg:px-8 lg:pb-12'}>
+    <article className={modal ? '' : 'mx-auto w-full px-4 pb-32 pt-4 md:px-6 lg:max-w-[1600px] lg:px-10 lg:pb-12'}>
       {!modal && <Link to="/#catalogo" className="mb-4 inline-flex min-h-[44px] items-center gap-1 font-bold text-primary-dark">
         <IconArrow dir="left" width="16" height="16" /> {t('detail.back')}
       </Link>}
 
-      <div className={modal ? 'grid gap-5 p-4 md:grid-cols-2 md:gap-6 md:p-5' : 'grid gap-8 lg:grid-cols-2 lg:gap-12'}>
-        <Gallery images={product.images ?? []} title={title}>
+      <div className={modal ? 'grid gap-5 p-4 md:grid-cols-2 md:gap-6 md:p-5' : PAGE_GRID}>
+        <Gallery images={product.images ?? []} title={title} fitScreen={!modal}>
           <OverlayBadges product={product} />
         </Gallery>
 
