@@ -141,6 +141,19 @@ const ART = {
   cactus2: <><path fill={N} d="M2 2h4v14h-4zM0 5h3v4h-3zM0 7h3v3h-3zM5 3h3v4h-3zM5 5h3v3h-3zM10 6h4v10h-4zM8 9h3v4h-3zM8 11h3v3h-3zM13 7h3v4h-3zM13 9h3v3h-3z" /><path fill={M} d="M3 3h2v13h-2zM1 6h1v3h-1zM1 8h2v1h-2zM6 4h1v3h-1zM5 6h2v1h-2zM11 7h2v9h-2zM9 10h1v3h-1zM9 12h2v1h-2zM14 8h1v3h-1zM13 10h2v1h-2z" /></>,
   flyerUp: flyer(true),
   flyerDown: flyer(false),
+  // Gol Retro: el arco con la pelota (menú), la pelota y los dos rivales
+  soccer: (
+    <>
+      <path fill={N} d="M0 1h16v11h-2V3H2v9H0z" />
+      <path fill={T} d="M4 3h1v7H4zM7 3h1v3H7zM11 3h1v7h-1zM2 5h12v1H2zM2 8h3v1H2zM11 8h3v1h-3z" />
+      <path fill={N} d="M6 7h4v1h1v1h1v4h-1v1h-1v1H6v-1H5v-1H4V9h1V8h1z" />
+      <path fill={W} d="M6 8h4v1h1v4h-1v1H6v-1H5V9h1z" />
+      <path fill={N} d="M7 10h2v2H7zM5 9h1v1H5zM10 9h1v1h-1zM7 13h2v1H7z" />
+    </>
+  ),
+  ball: <><path fill={N} d="M5 0h6v1h2v2h2v2h1v6h-1v2h-2v2h-2v1H5v-1H3v-2H1v-2H0V5h1V3h2V1h2z" /><path fill={W} d="M5 1h6v1h2v3h2v6h-2v2h-2v2H5v-2H3v-2H1V5h2V2h2z" /><path fill={N} d="M6 6h4v4H6zM6 1h4v2H6zM1 6h2v3H1zM13 6h2v3h-2zM3 12h3v2H3zM10 12h3v2h-3z" /></>,
+  rival: <><path fill={N} d="M5 0h6v5H5zM3 5h10v6H3zM4 11h3v5H4zM9 11h3v5H9z" /><path fill={W} d="M6 2h4v2H6z" /><path fill={C} d="M4 6h8v4H4z" /><path fill={W} d="M7 6h2v4H7z" /></>,
+  rivalKeeper: <><path fill={N} d="M5 1h6v4H5zM0 3h3v3h10V3h3v5h-3v4H3V8H0zM4 12h3v4H4zM9 12h3v4H9z" /><path fill={W} d="M6 3h1v1H6zM9 3h1v1H9zM1 4h1v2H1zM14 4h1v2h-1z" /><path fill={C} d="M4 7h8v4H4z" /></>,
   carMe: car(T, true),
   carCoral: car(C),
   carAmber: car(A),
@@ -159,5 +172,5 @@ export const FACE_ICONS = ['console', 'star', 'pack', 'heart', 'bolt', 'coin', '
 export const GAME_ICONS = {
   snake: 'snake', mines: 'mine', blocks: 'blocks', memory: 'pairs', bricks: 'bricks', road: 'road', defense: 'defense', duel: 'duel',
   tanks: 'tankMe', cross: 'cross', jump: 'jump', fill: 'fill',
-  maze: 'maze', boom: 'bomb', echo: 'echo',
+  maze: 'maze', boom: 'bomb', echo: 'echo', soccer: 'soccer',
 }

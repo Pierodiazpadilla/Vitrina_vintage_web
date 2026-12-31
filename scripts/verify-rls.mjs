@@ -343,7 +343,7 @@ if (!sheetUpload.error) failures.push('anon pudo subir una lámina')
 
 // ─────────────── Consola arcade: récords (arcade_scores) y ranking público ───────────────
 // Ningún intento es válido aunque la RLS fallara (usuario inexistente, puntaje 0): no ensucia el ranking real.
-const ARCADE_GAMES = ['snake', 'mines', 'blocks', 'memory', 'bricks', 'road', 'defense', 'duel', 'tanks', 'cross', 'jump', 'fill', 'maze', 'boom', 'echo']
+const ARCADE_GAMES = ['snake', 'mines', 'blocks', 'memory', 'bricks', 'road', 'defense', 'duel', 'tanks', 'cross', 'jump', 'fill', 'maze', 'boom', 'echo', 'soccer']
 const NO_USER = '00000000-0000-0000-0000-000000000000'
 async function checkArcade(client, who) {
   const insert = await client.from('arcade_scores').insert({ user_id: NO_USER, game_id: 'snake', best_score: 1 })

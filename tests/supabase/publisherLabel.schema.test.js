@@ -10,8 +10,9 @@ const rollback = read(`rollbacks/${FILE}`)
 const schema = read('schema.sql')
 
 describe('Editorial / Marca y turquesa → verde (SQL)', () => {
-  it('schema.sql termina con la migración tal cual (después del respaldo antiguo que escribía turquesa)', () => {
-    expect(schema.endsWith(sql)).toBe(true)
+  it('schema.sql trae la migración tal cual, y nada posterior vuelve a escribir turquesa', () => {
+    expect(schema).toContain(sql)
+    expect(schema.slice(schema.indexOf(sql) + sql.length)).not.toContain('teal_solid')
   })
 
   it('publisher_label: "editorial" por defecto y solo los valores del formulario', () => {

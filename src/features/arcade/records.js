@@ -7,13 +7,13 @@ import { safeStorage } from '../../lib/storage.js'
 export const RECORD_KIND = {
   snake: 'high', blocks: 'high', mines: 'low', memory: 'low', bricks: 'high', road: 'high', defense: 'high', duel: 'high',
   tanks: 'high', cross: 'high', jump: 'high', fill: 'high',
-  maze: 'high', boom: 'high', echo: 'high',
+  maze: 'high', boom: 'high', echo: 'high', soccer: 'high',
 }
 /** Los mismos topes que arcade_score_limit() en la base. */
 export const SCORE_LIMITS = {
   snake: 5000, mines: 999, memory: 999, duel: 200, jump: 100000, road: 500000, bricks: 500000, defense: 500000,
   tanks: 500000, cross: 500000, blocks: 1000000, fill: 1000000, maze: 1000000, boom: 1000000,
-  echo: 100000,
+  echo: 100000, soccer: 500000,
 }
 export const recordKey = (game) => `vv:arcade:${game}`
 

@@ -15,6 +15,8 @@ const REACTIONS = {
   level: ['happy', 'level'],
   hurt: ['surprised', 'almost'],
   line: ['happy', 'nice'],
+  goal: ['happy', 'goal'],
+  save: ['happy', 'save'],
   match: ['happy', 'nice'],
   safe: ['happy', 'phew'],
   miss: ['surprised', 'almost'],

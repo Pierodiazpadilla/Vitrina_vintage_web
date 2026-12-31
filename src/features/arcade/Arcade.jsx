@@ -22,6 +22,7 @@ import MemoryGame from './MemoryGame.jsx'
 import MinesGame from './MinesGame.jsx'
 import RoadGame from './RoadGame.jsx'
 import SnakeGame from './SnakeGame.jsx'
+import SoccerGame from './SoccerGame.jsx'
 import TanksGame from './TanksGame.jsx'
 import { moveMenu } from './hooks.js'
 import { enterAccount } from './account.js'
@@ -47,9 +48,13 @@ export const GAMES = [
   { id: 'maze', Game: MazeGame },
   { id: 'boom', Game: BoomGame },
   { id: 'echo', Game: EchoGame },
+  { id: 'soccer', Game: SoccerGame },
 ]
-/** 15 juegos: 5 filas completas de 3. */
-export const MENU_COLS = 3
+/** 16 juegos: 4 filas completas de 4. */
+export const MENU_COLS = 4
+/** Palabras más anchas que una tecla: guion invisible para que, si no caben, se partan por donde toca. */
+const SPLIT = [['Rompebloques', 'Rompe\u00ADbloques'], ['Buscaminas', 'Busca\u00ADminas'], ['Minesweeper', 'Mine\u00ADsweeper']]
+const cardLabel = (name) => SPLIT.reduce((text, [word, parts]) => text.replace(word, parts), name)
 
 function Menu({ selected, onSelect, onPlay }) {
   const { t } = useLocale()
@@ -83,12 +88,13 @@ function Menu({ selected, onSelect, onPlay }) {
               onClick={() => onPlay(i)}
               onFocus={() => onSelect(i)}
               onPointerEnter={() => onSelect(i)}
+              aria-label={t(`arcade.${id}`)}
               data-selected={selected === i || undefined}
               data-testid={`arcade-game-${id}`}
               className="vv-arc-card flex h-full w-full flex-col items-center justify-center gap-0.5 rounded-brand px-0.5 font-title text-[11px] font-bold leading-[1.05] xl:text-xs 2xl:gap-1"
             >
-              <ArcadeIcon name={GAME_ICONS[id]} className="h-5 w-5 shrink-0 min-[380px]:h-6 min-[380px]:w-6 lg:h-4 lg:w-4 xl:h-5 xl:w-5 2xl:h-7 2xl:w-7" />
-              <span className="vv-arc-card-label min-w-0 max-w-full text-center">{t(`arcade.${id}`)}</span>
+              <ArcadeIcon name={GAME_ICONS[id]} className="h-7 w-7 shrink-0 2xl:h-8 2xl:w-8" />
+              <span className="vv-arc-card-label min-w-0 max-w-full text-center">{cardLabel(t(`arcade.${id}`))}</span>
             </button>
           </li>
         ))}

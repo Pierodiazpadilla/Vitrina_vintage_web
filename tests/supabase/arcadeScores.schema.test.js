@@ -3,7 +3,7 @@ import { RECORD_KIND, isValidScore } from '../../src/features/arcade/records.js'
 
 const read = (f) => readFileSync(f, 'utf8').replace(/\r\n/g, '\n')
 const migration = read('supabase/migrations/20261224120000_arcade_scores.sql')
-const added = read('supabase/migrations/20261228190000_arcade_echo.sql')
+const added = read('supabase/migrations/20261230210000_arcade_soccer.sql')
 const strip = (sql) => sql.replace(/--[^\n]*/g, '').replace(/\s+/g, ' ')
 const flat = migration.replace(/--[^\n]*/g, '').replace(/\s+/g, ' ')
 const ids = (s) => [...s.matchAll(/'([a-z]+)'/g)].map((m) => m[1]).sort()
@@ -14,10 +14,10 @@ describe('arcade_scores (migración y schema.sql)', () => {
     expect(read('supabase/schema.sql')).toContain(migration.trim())
   })
 
-  it('los mismos 15 juegos, topes y dirección que la consola', () => {
+  it('los mismos 16 juegos, topes y dirección que la consola', () => {
     const latest = strip(added)
     expect(read('supabase/schema.sql')).toContain(added.trim())
-    expect(games).toHaveLength(15)
+    expect(games).toHaveLength(16)
     expect(ids(latest.match(/check \(game_id in \(([^)]*)\)/)[1])).toEqual([...games].sort())
     expect(ids(flat.match(/p_game_id in \(([^)]*)\) then p_score else -p_score/)[1])).toEqual(games.filter((g) => RECORD_KIND[g] === 'low').sort())
     const limits = [...latest.matchAll(/when '([a-z]+)' then (\d+)/g)].map((m) => [m[1], Number(m[2])])
@@ -25,6 +25,16 @@ describe('arcade_scores (migración y schema.sql)', () => {
     for (const [game, limit] of limits) expect([game, isValidScore(game, limit), isValidScore(game, limit + 1)]).toEqual([game, true, false])
     expect(latest).toContain("set search_path = ''")
     expect(latest).toContain('revoke execute on function public.arcade_score_limit(text) from public, anon, authenticated')
+  })
+
+  it('sumar un juego no toca récords, y volver atrás guarda los suyos antes de quitarlos', () => {
+    expect(strip(added)).not.toMatch(/\b(update|delete|insert|truncate|drop table)\b/i)
+    const back = strip(read('supabase/rollbacks/20261230210000_arcade_soccer.sql'))
+    expect(back).toMatch(/^ ?begin;.*commit; ?$/)
+    expect(back.indexOf('insert into vv_backup.arcade_soccer_scores')).toBeLessThan(back.indexOf('delete from public.arcade_scores'))
+    expect(back.match(/delete from[^;]*/g)).toEqual(["delete from public.arcade_scores where game_id = 'soccer'"])
+    expect(ids(back.match(/check \(game_id in \(([^)]*)\)/)[1])).toEqual(games.filter((g) => g !== 'soccer').sort())
+    expect(back).toContain('revoke all on vv_backup.arcade_soccer_scores from public, anon, authenticated')
   })
 
   it('el cliente lee lo suyo y no escribe la tabla; borra solo el administrador', () => {

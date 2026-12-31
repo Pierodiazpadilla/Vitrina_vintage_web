@@ -29,6 +29,12 @@ export const SOUNDS = {
   'echo-down': { priority: 2, level: 0.8, notes: [[392, 170]] },
   'echo-left': { priority: 2, level: 0.8, notes: [[440, 170]] },
   'echo-a': { priority: 2, level: 0.8, notes: [[880, 170]] },
+  // Gol Retro: silbato corto, patada, gol y atajada
+  whistle: { priority: 1, level: 0.4, notes: [[2093, 45], [1976, 25], [2093, 45], [1976, 25], [2093, 80]] },
+  tick: { priority: 1, level: 0.35, notes: [[1319, 35]] },
+  kick: { priority: 1, level: 0.7, notes: [[392, 18], [294, 24], [196, 40]] },
+  goal: { priority: 2, level: 0.9, notes: [[523, 55], [659, 55], [784, 55], [1047, 90], [784, 45], [1047, 170]] },
+  save: { priority: 2, level: 0.8, notes: [[294, 30], [587, 45], [880, 100]] },
   move: { priority: 0, level: 0.3, wave: 'triangle', notes: [[660, 22]] },
   rotate: { priority: 0, level: 0.35, wave: 'triangle', notes: [[880, 18], [1175, 22]] },
   bounce: { priority: 0, level: 0.4, notes: [[440, 26]] },

@@ -1,5 +1,5 @@
 // Tanques, Barreras y Salto con Vin: reglas puras (colisiones, oleadas, aberturas, salto y separación justa) y su
-// integración con la consola (menú de 15, controles, vidas, récords).
+// integración con la consola (menú de 16, controles, vidas, récords).
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Arcade, { GAMES, MENU_COLS } from '../../src/features/arcade/Arcade.jsx'
@@ -343,10 +343,12 @@ describe('Salto con Vin', () => {
   })
 })
 
-describe('menú de 15 juegos', () => {
-  it('15 juegos en 3 columnas; la cruceta también recorre una fila incompleta', () => {
-    expect(GAMES.map((g) => g.id)).toEqual(['snake', 'mines', 'blocks', 'memory', 'bricks', 'road', 'defense', 'duel', 'tanks', 'cross', 'jump', 'fill', 'maze', 'boom', 'echo'])
-    expect(MENU_COLS).toBe(3)
+describe('menú de 16 juegos', () => {
+  it('16 juegos en 4 columnas; la cruceta también recorre una fila incompleta', () => {
+    expect(GAMES.map((g) => g.id)).toEqual(['snake', 'mines', 'blocks', 'memory', 'bricks', 'road', 'defense', 'duel', 'tanks', 'cross', 'jump', 'fill', 'maze', 'boom', 'echo', 'soccer'])
+    expect(MENU_COLS).toBe(4)
+    expect([8, 9, 10, 11].map((i) => moveMenu(i, 'down', 16, 4))).toEqual([12, 13, 14, 15])
+    // el cursor sirve para cualquier cantidad de teclas
     expect([9, 10, 11].map((i) => moveMenu(i, 'down', 15, 3))).toEqual([12, 13, 14])
     // con 14: la última fila son dos teclas centradas
     expect([9, 10, 11].map((i) => moveMenu(i, 'down', 14, 3))).toEqual([12, 12, 13])
@@ -378,12 +380,12 @@ describe('menú de 15 juegos', () => {
     expect(keys('es')).toHaveLength(23)
   })
 
-  it('5 filas completas de 3', () => {
+  it('4 filas completas de 4', () => {
     renderOn(<Arcade />)
     const items = screen.getAllByTestId(/^arcade-game-/).map((b) => b.closest('li'))
-    expect(items).toHaveLength(15)
+    expect(items).toHaveLength(16)
     const grid = items[0].closest('ul').style
-    expect([grid.gridTemplateColumns, grid.gridTemplateRows]).toEqual(['repeat(3, minmax(0, 1fr))', 'repeat(5, minmax(0, 1fr))'])
+    expect([grid.gridTemplateColumns, grid.gridTemplateRows]).toEqual(['repeat(4, minmax(0, 1fr))', 'repeat(4, minmax(0, 1fr))'])
     expect(within(screen.getByTestId('arcade-game-echo')).getByText('Eco de Luz')).toBeInTheDocument()
     expect(within(screen.getByTestId('arcade-game-maze')).getByText('Come-Fichas')).toBeInTheDocument()
     expect(within(screen.getByTestId('arcade-game-boom')).getByText('Muro Boom')).toBeInTheDocument()
